@@ -1,0 +1,255 @@
+# Loon 个人定制配置 - 基于可莉自动配置（Loon_Auto_Select_Config_By_iKeLee.lcf）定制
+# Upstream Author: https://t.me/iKeLee
+# Base Date: 2025-11-08 00:21:37
+# Customized: 2026-11-27 (新增英国/德国/荷兰/土耳其/尼日利亚/菲律宾、保留韩国、移除游戏与3个无效优选组、统一12区正则排除词、增加日常代理/AI策略/Apple服务/PT站点并内嵌132条PT规则、300s测速、精简默认插件)
+# 更多插件可前往 https://hub.kelee.one 安装
+
+[General]
+ip-mode=v4-only
+ipv6-vif=off
+dns-server=system
+sni-sniffing=true
+disable-stun=true
+dns-reject-mode=LoopbackIP
+domain-reject-mode=DNS
+udp-fallback-mode=REJECT
+wifi-access-http-port=7222
+wifi-access-socks5-port=7221
+allow-wifi-access=false
+interface-mode=auto
+test-timeout=5
+disconnect-on-policy-change=false
+internet-test-url=http://connectivitycheck.platform.hicloud.com/generate_24
+proxy-test-url=http://www.gstatic.com/generate_24
+resource-parser=https://raw.githubusercontent.com/sub-store-org/Sub-Store/release/sub-store-parser.loon.min.js
+geoip-url=https://geodata.kelee.one/Country-Masaiki.mmdb
+ipasn-url=https://geodata.kelee.one/GeoLite2-ASN-P3TERX.mmdb
+skip-proxy=192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12, localhost, *.local, e.crashlynatics.com
+bypass-tun=10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.88.99.0/24, 192.168.0.0/16, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/4, 255.255.255.255/32
+
+[Proxy]
+
+[Remote Proxy]
+
+[Remote Filter]
+香港节点=NameRegex, FilterKey="^(?=.*((?i)🇭🇰|香港|(\b(HK|HKG|Hong)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+台湾节点=NameRegex, FilterKey="^(?=.*((?i)🇹🇼|台湾|(\b(TW|TWN|Tai|Taiwan)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+日本节点=NameRegex, FilterKey="^(?=.*((?i)🇯🇵|日本|川日|东京|大阪|泉日|埼玉|(\b(JP|JPN|Japan)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+韩国节点=NameRegex, FilterKey="^(?=.*((?i)🇰🇷|韩国|韓|首尔|(\b(KR|KOR|Korea)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+新国节点=NameRegex, FilterKey="^(?=.*((?i)🇸🇬|新加坡|狮|(\b(SG|SGP|Singapore)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+美国节点=NameRegex, FilterKey="^(?=.*((?i)🇺🇸|美国|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|(\b(US|USA|United States)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+英国节点=NameRegex, FilterKey="^(?=.*((?i)🇬🇧|英国|伦敦|英格兰|苏格兰|(\b(UK|GB|GBR|United Kingdom|Britain)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+德国节点=NameRegex, FilterKey="^(?=.*((?i)🇩🇪|德国|法兰克福|柏林|慕尼黑|汉堡|(\b(DE|DEU|Germany)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+荷兰节点=NameRegex, FilterKey="^(?=.*((?i)🇳🇱|荷兰|阿姆斯特丹|(\b(NL|NLD|Netherlands|Holland)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+土耳其节点=NameRegex, FilterKey="^(?=.*((?i)🇹🇷|土耳其|伊斯坦布尔|(\b(TR|TUR|Turkey|Turkiye)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+尼日利亚节点=NameRegex, FilterKey="^(?=.*((?i)🇳🇬|尼日利亚|拉各斯|(\b(NG|NGA|Nigeria)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+菲律宾节点=NameRegex, FilterKey="^(?=.*((?i)🇵🇭|菲律宾|马尼拉|(\b(PH|PHL|Philippines)(\d+)?\b)))(?!.*((?i)回国|校园|游戏|🎮|流量|剩余|到期|过期|官网|群|频道|(\b(GAME|TOTAL|USE|USED|EXPIRE|Traffic)(\d+)?\b))).*$"
+全球节点=NameRegex, FilterKey="^(?=.*(.))(?!.*((?i)群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|超时|收藏|福利|邀请|好友|失联|(\b(USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author|Traffic)(\d+)?\b|(\d{4}-\d{2}-\d{2}|\dG)))).*$"
+
+[Proxy Group]
+# 主控与业务策略组
+日常代理=select, 兜底后备策略, 香港手动策略, 台湾手动策略, 日本手动策略, 韩国手动策略, 新国手动策略, 美国手动策略, 英国手动策略, 德国手动策略, 荷兰手动策略, 土耳其手动策略, 尼日利亚手动策略, 菲律宾手动策略, 全球手动策略, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/Global.png
+AI策略=select, 美国时延优选, 日本时延优选, 新国时延优选, 台湾时延优选, 英国时延优选, 德国时延优选, 荷兰时延优选, 美国手动策略, 日本手动策略, 新国手动策略, 台湾手动策略, 英国手动策略, 德国手动策略, 荷兰手动策略, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/OpenAI.png
+Apple服务=select, DIRECT, 日常代理, 美国手动策略, 土耳其手动策略, 尼日利亚手动策略, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/Apple.png
+PT站点=select, DIRECT, 日常代理, 香港手动策略, 台湾手动策略, 日本手动策略, 韩国手动策略, 新国手动策略, 美国手动策略, 英国手动策略, 德国手动策略, 荷兰手动策略, 全球手动策略, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/Direct.png
+# --------------------------------
+# 兜底策略后备
+兜底后备策略=fallback, 香港时延优选, 新国时延优选, 日本时延优选, 台湾时延优选, 韩国时延优选, 美国时延优选, 英国时延优选, 德国时延优选, 荷兰时延优选, interval=300, max-timeout=2000, img-url=https://github.com/shindgewongxj/WHATSINStash/raw/main/icon/fallback.png
+# --------------------------------
+# 时延优选策略组
+香港时延优选=url-test, 香港节点, interval=300, tolerance=100, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/HK.png
+台湾时延优选=url-test, 台湾节点, interval=300, tolerance=100, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/TW.png
+日本时延优选=url-test, 日本节点, interval=300, tolerance=100, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/JP.png
+韩国时延优选=url-test, 韩国节点, interval=300, tolerance=100, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/KR.png
+新国时延优选=url-test, 新国节点, interval=300, tolerance=100, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/SG.png
+美国时延优选=url-test, 美国节点, interval=300, tolerance=100, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/US.png
+英国时延优选=url-test, 英国节点, interval=300, tolerance=100, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/UK.png
+德国时延优选=url-test, 德国节点, interval=300, tolerance=100, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/DE.png
+荷兰时延优选=url-test, 荷兰节点, interval=300, tolerance=100, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/NL.png
+# --------------------------------
+# 手动策略组
+香港手动策略=select, 香港节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/HK.png
+台湾手动策略=select, 台湾节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/TW.png
+日本手动策略=select, 日本节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/JP.png
+韩国手动策略=select, 韩国节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/KR.png
+新国手动策略=select, 新国节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/SG.png
+美国手动策略=select, 美国节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/US.png
+英国手动策略=select, 英国节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/UK.png
+德国手动策略=select, 德国节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/DE.png
+荷兰手动策略=select, 荷兰节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/NL.png
+土耳其手动策略=select, 土耳其节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/TR.png
+尼日利亚手动策略=select, 尼日利亚节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/NG.png
+菲律宾手动策略=select, 菲律宾节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/PH.png
+全球手动策略=select, 全球节点, img-url=https://raw.githubusercontent.com/Orz-3/mini/master/Color/Global.png
+
+[Rule]
+# 当配置文件中没有任何有效策略组时，Loon将使用内置的PROXY策略组
+# 当配置文件中存在有效的策略组时，内置的PROXY策略组将不再允许被调用，仅可使用用户配置的策略组
+# 配置文件已自带远程GEOIP, cn, DIRECT规则，请勿在此添加
+# 请勿修改远程CN REGION规则的排序甚至删除
+# PT 站点规则（转换自 JCC101/tools/PT/PT-PROXY.yaml，已去重 132 条；优先级高于远程规则）
+DOMAIN-SUFFIX,pt.btschool.club, PT站点
+DOMAIN-SUFFIX,byr.pt, PT站点
+DOMAIN-SUFFIX,dmhy.org, PT站点
+DOMAIN-SUFFIX,star-space.net, PT站点
+DOMAIN-SUFFIX,monikadesign.uk, PT站点
+DOMAIN-SUFFIX,hdbits.org, PT站点
+DOMAIN-SUFFIX,torrentleech.org, PT站点
+DOMAIN-SUFFIX,passthepopcorn.me, PT站点
+DOMAIN-SUFFIX,broadcasthe.net, PT站点
+DOMAIN-SUFFIX,beyond-hd.me, PT站点
+DOMAIN-SUFFIX,redacted.sh, PT站点
+DOMAIN-SUFFIX,empornium.is, PT站点
+DOMAIN-SUFFIX,blutopia.cc, PT站点
+DOMAIN-SUFFIX,cinematik.net, PT站点
+DOMAIN-SUFFIX,karagarga.in, PT站点
+DOMAIN-SUFFIX,animebytes.tv, PT站点
+DOMAIN-SUFFIX,filelist.io, PT站点
+DOMAIN-SUFFIX,ipt.lol, PT站点
+DOMAIN-SUFFIX,anthelion.me, PT站点
+DOMAIN-SUFFIX,aither.cc, PT站点
+DOMAIN-SUFFIX,ianon.app, PT站点
+DOMAIN-SUFFIX,uhdbits.org, PT站点
+DOMAIN-SUFFIX,pussytorrents.org, PT站点
+DOMAIN-SUFFIX,speedapp.io, PT站点
+DOMAIN-SUFFIX,sportscult.org, PT站点
+DOMAIN-SUFFIX,teamhd.org, PT站点
+DOMAIN-SUFFIX,happyfappy.org, PT站点
+DOMAIN-SUFFIX,v2.nzbs.in, PT站点
+DOMAIN-SUFFIX,digitalcore.club, PT站点
+DOMAIN-SUFFIX,bitporn.eu, PT站点
+DOMAIN-SUFFIX,pandahd.cc, PT站点
+DOMAIN-SUFFIX,cinemaz.to, PT站点
+DOMAIN-SUFFIX,lst.gg, PT站点
+DOMAIN-SUFFIX,iptorrents.com, PT站点
+DOMAIN-SUFFIX,jpopsuki.eu, PT站点
+DOMAIN-SUFFIX,api.m-team.cc, PT站点
+DOMAIN-SUFFIX,api.m-team.io, PT站点
+DOMAIN-SUFFIX,ptchdbits.co, PT站点
+DOMAIN-SUFFIX,pterclub.com, PT站点
+DOMAIN-SUFFIX,hdhome.org, PT站点
+DOMAIN-SUFFIX,audiences.me, PT站点
+DOMAIN-SUFFIX,pt.keepfrds.com, PT站点
+DOMAIN-SUFFIX,hdsky.me, PT站点
+DOMAIN-SUFFIX,totheglory.im, PT站点
+DOMAIN-SUFFIX,ourbits.club, PT站点
+DOMAIN-SUFFIX,open.cd, PT站点
+DOMAIN-SUFFIX,ubits.club, PT站点
+DOMAIN-SUFFIX,hdarea.club, PT站点
+DOMAIN-SUFFIX,pthome.net, PT站点
+DOMAIN-SUFFIX,hdatmos.club, PT站点
+DOMAIN-SUFFIX,zmpt.cc, PT站点
+DOMAIN-SUFFIX,lemonhd.club, PT站点
+DOMAIN-SUFFIX,zhuque.in, PT站点
+DOMAIN-SUFFIX,et8.org, PT站点
+DOMAIN-SUFFIX,dicmusic.com, PT站点
+DOMAIN-SUFFIX,greatposterwall.com, PT站点
+DOMAIN-SUFFIX,www.haidan.video, PT站点
+DOMAIN-SUFFIX,ultrahd.net, PT站点
+DOMAIN-SUFFIX,discfan.net, PT站点
+DOMAIN-SUFFIX,hdpt.xyz, PT站点
+DOMAIN-SUFFIX,sunnypt.top, PT站点
+DOMAIN-SUFFIX,www.pttime.org, PT站点
+DOMAIN-SUFFIX,hudbt.hust.edu.cn, PT站点
+DOMAIN-SUFFIX,www.hdkyl.in, PT站点
+DOMAIN-SUFFIX,xingtan.one, PT站点
+DOMAIN-SUFFIX,hdfans.org, PT站点
+DOMAIN-SUFFIX,icc2022.com, PT站点
+DOMAIN-SUFFIX,pt.hdclone.org, PT站点
+DOMAIN-SUFFIX,hdvideo.one, PT站点
+DOMAIN-SUFFIX,hdcity.city, PT站点
+DOMAIN-SUFFIX,ptlgs.org, PT站点
+DOMAIN-SUFFIX,dragonhd.xyz, PT站点
+DOMAIN-SUFFIX,pt.hdpost.top, PT站点
+DOMAIN-SUFFIX,share.ilolicon.com, PT站点
+DOMAIN-SUFFIX,1ptba.com, PT站点
+DOMAIN-SUFFIX,52pt.site, PT站点
+DOMAIN-SUFFIX,pt.gtk.pw, PT站点
+DOMAIN-SUFFIX,www.okpt.net, PT站点
+DOMAIN-SUFFIX,www.hitpt.com, PT站点
+DOMAIN-SUFFIX,www.htpt.cc, PT站点
+DOMAIN-SUFFIX,www.oshen.win, PT站点
+DOMAIN-SUFFIX,pandapt.net, PT站点
+DOMAIN-SUFFIX,ptchina.org, PT站点
+DOMAIN-SUFFIX,ptsbao.club, PT站点
+DOMAIN-SUFFIX,rousi.zip, PT站点
+DOMAIN-SUFFIX,pt.soulvoice.club, PT站点
+DOMAIN-SUFFIX,ptvicomo.net, PT站点
+DOMAIN-SUFFIX,wintersakura.net, PT站点
+DOMAIN-SUFFIX,ptzone.xyz, PT站点
+DOMAIN-SUFFIX,ptcafe.club, PT站点
+DOMAIN-SUFFIX,hspt.club, PT站点
+DOMAIN-SUFFIX,pt.eastgame.org, PT站点
+DOMAIN-SUFFIX,cyanbug.net, PT站点
+DOMAIN-SUFFIX,kufei.org, PT站点
+DOMAIN-SUFFIX,hdtime.org, PT站点
+DOMAIN-SUFFIX,www.agsvpt.com, PT站点
+DOMAIN-SUFFIX,carpt.net, PT站点
+DOMAIN-SUFFIX,njtupt.top, PT站点
+DOMAIN-SUFFIX,crabpt.vip, PT站点
+DOMAIN-SUFFIX,www.qingwapt.com, PT站点
+DOMAIN-SUFFIX,pt.hdupt.com, PT站点
+DOMAIN-SUFFIX,pt.0ff.cc, PT站点
+DOMAIN-SUFFIX,nanyangpt.com, PT站点
+DOMAIN-SUFFIX,tjupt.org, PT站点
+DOMAIN-SUFFIX,www.joyhd.net, PT站点
+DOMAIN-SUFFIX,wukongwendao.top, PT站点
+DOMAIN-SUFFIX,ptfans.cc, PT站点
+DOMAIN-SUFFIX,www.yemapt.org, PT站点
+DOMAIN-SUFFIX,xingyunge.top, PT站点
+DOMAIN-SUFFIX,cspt.top, PT站点
+DOMAIN-SUFFIX,raingfh.top, PT站点
+DOMAIN-SUFFIX,tmpt.top, PT站点
+DOMAIN-SUFFIX,www.ptlover.cc, PT站点
+DOMAIN-SUFFIX,hdbao.cc, PT站点
+DOMAIN-SUFFIX,sanpro.pw, PT站点
+DOMAIN-SUFFIX,tracker.ldo.pics, PT站点
+DOMAIN-SUFFIX,pt.itzmx.com, PT站点
+DOMAIN-SUFFIX,pt.cdfile.org, PT站点
+DOMAIN-SUFFIX,torrenthub.club, PT站点
+DOMAIN-SUFFIX,mckk88.top, PT站点
+DOMAIN-SUFFIX,sewerpt.com, PT站点
+DOMAIN-SUFFIX,lemonhd.net, PT站点
+DOMAIN-SUFFIX,bilibili.download, PT站点
+DOMAIN-SUFFIX,kamept.com, PT站点
+DOMAIN-SUFFIX,nicept.net, PT站点
+DOMAIN-SUFFIX,gazellegames.net, PT站点
+DOMAIN-SUFFIX,torrenthub.cc, PT站点
+DOMAIN-SUFFIX,springsunday.net, PT站点
+DOMAIN-SUFFIX,piggo.me, PT站点
+DOMAIN-SUFFIX,hddolby.com, PT站点
+DOMAIN-SUFFIX,hhanclub.top, PT站点
+DOMAIN-SUFFIX,hhanclub.net, PT站点
+FINAL, 日常代理
+
+[Remote Rule]
+https://rule.kelee.one/Loon/Telegram.lsr, policy=日常代理, tag=Telegram, enabled=true
+https://kelee.one/Tool/Loon/Lsr/TikTok.lsr, policy=新国手动策略, tag=TikTok, enabled=true
+https://kelee.one/Tool/Loon/Lsr/AI.lsr, policy=AI策略, tag=AI, enabled=true
+https://rule.kelee.one/Loon/Apple.lsr, policy=Apple服务, tag=Apple, enabled=true
+https://kelee.one/Tool/Loon/Lsr/SpeedtestInternational.lsr, policy=全球手动策略, tag=Speedtest Intl, enabled=true
+https://kelee.one/Tool/Loon/Lsr/LAN_SPLITTER.lsr, policy=DIRECT, tag=LAN, enabled=true
+https://kelee.one/Tool/Loon/Lsr/REGION_SPLITTER.lsr, policy=DIRECT, tag=CN REGION, enabled=true
+
+[Host]
+
+[Rewrite]
+
+[Script]
+
+[Plugin]
+https://kelee.one/Tool/Loon/Lpx/Block_HTTPDNS.lpx, pin=true, enabled=true
+https://kelee.one/Tool/Loon/Lpx/BlockAdvertisers.lpx, pin=true, enabled=true
+https://kelee.one/Tool/Loon/Lpx/QuickSearch.lpx, enabled=false
+https://kelee.one/Tool/Loon/Lpx/Prevent_DNS_Leaks.lpx, policy=日常代理, enabled=true
+https://kelee.one/Tool/Loon/Lpx/Node_detection_tool.lpx, enabled=false
+https://kelee.one/Tool/Loon/Lpx/TestFlightRegionUnlock.lpx, policy=DIRECT, enabled=false
+https://kelee.one/Tool/Loon/Lpx/BoxJs.lpx, policy=日常代理, enabled=false
+https://kelee.one/Tool/Loon/Lpx/Sub-Store.lpx, policy=日常代理, enabled=false
+https://kelee.one/Tool/Loon/Lpx/Script-Hub.lpx, policy=日常代理, enabled=false
+
+[Mitm]
+hostname=
+ca-p12=
+ca-passphrase=
+skip-server-cert-verify=false
