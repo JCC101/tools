@@ -1,0 +1,67 @@
+name: Sync PT Rules to Loon
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - PT/PT-PROXY.yaml
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  sync-pt-list:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Convert PT-PROXY.yaml to loon/PT-PROXY.list
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          src = Path("PT/PT-PROXY.yaml")
+          dst = Path("loon/PT-PROXY.list")
+          dst.parent.mkdir(parents=True, exist_ok=True)
+
+          seen = set()
+          rules = []
+          for raw in src.read_text(encoding="utf-8").splitlines():
+              line = raw.strip()
+              if not line or line.startswith("#") or line == "payload:":
+                  continue
+              if line.startswith("- "):
+                  item = line[2:].strip()
+              elif line.startswith("-"):
+                  item = line[1:].strip()
+              else:
+                  continue
+              if " #" in item:
+                  item = item.split(" #", 1)[0].strip()
+              if (item.startswith('"') and item.endswith('"')) or (item.startswith("'") and item.endswith("'")):
+                  item = item[1:-1].strip()
+              if item and item not in seen:
+                  seen.add(item)
+                  rules.append(item)
+
+          header = [
+              "# Loon 远程规则文件 - 自动同步自 PT/PT-PROXY.yaml（请勿手动编辑，直接修改 PT/PT-PROXY.yaml 即可）",
+              f"# Total: {len(rules)} unique rules",
+          ]
+          dst.write_text("\n".join(header + rules) + "\n", encoding="utf-8")
+          EOF
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet -- loon/PT-PROXY.list && [ -z "$(git ls-files --others --exclude-standard -- loon/PT-PROXY.list)" ]; then
+            echo "No changes to loon/PT-PROXY.list"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add loon/PT-PROXY.list
+          git commit -m "chore(loon): sync PT-PROXY.list from PT/PT-PROXY.yaml"
+          git push
