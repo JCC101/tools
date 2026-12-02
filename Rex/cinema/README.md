@@ -11,6 +11,7 @@ Rex/cinema/
 ├── test-cinema.js                   # 本地离线回测脚本（Node 沙盒并发、豆瓣校准、模板与 .fwd 测试）
 ├── src/
 │   ├── engine-core.js               # 双端共享核心引擎（近3月热门+最新双轨 + 防403豆瓣高命中 + TMDB无字剧照）
+│   ├── icon.png                     # 自定义 256×256 首页与模块图标（Rex 播放器图标）
 │   ├── layout-ios.json              # iOS 首页布局（manifest v2 + HTML 模板映射）
 │   ├── layout-tvos.json             # tvOS 首页布局（manifest v1 + 原生巨幕横卡）
 │   └── html/

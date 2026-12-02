@@ -1315,6 +1315,10 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   assert.equal(oldVersionedRex.length, 0, `unexpected versioned .rex artifacts left in dist/: ${oldVersionedRex.join(", ")}`);
   const iconHeader = fs.readFileSync(iconPath).subarray(0, 8);
   assert.equal(iconHeader.toString("hex"), "89504e470d0a1a0a", "dist/icon.png must have valid PNG header");
+  const customIconPath = path.join(BASE_DIR, "src", "icon.png");
+  if (fs.existsSync(customIconPath)) {
+    assert.ok(fs.readFileSync(iconPath).equals(fs.readFileSync(customIconPath)), "dist/icon.png must match src/icon.png");
+  }
 
   const fwd = JSON.parse(fs.readFileSync(fwdPath, "utf8"));
   assert.ok(Array.isArray(fwd.widgets) && fwd.widgets.length === 2, "cinema.fwd must list 2 widgets");
@@ -1323,7 +1327,7 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   assert.ok(fwdIos && fwdIos.version === metaIos.version && fwdIos.url === "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js");
   assert.ok(fwdTvos && fwdTvos.version === metaTv.version && fwdTvos.url === "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.tv.js");
 
-  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.2.1 tests passed");
+  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.2.2 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);

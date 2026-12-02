@@ -14,13 +14,14 @@ import zipfile
 import zlib
 from pathlib import Path
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
 SRC_DIR = BASE_DIR / "src"
 HTML_DIR = SRC_DIR / "html"
 DIST_DIR = BASE_DIR / "dist"
+CUSTOM_ICON_PATH = SRC_DIR / "icon.png"
 
 
 def _png_chunk(tag: bytes, data: bytes) -> bytes:
@@ -586,7 +587,11 @@ def validate_fwd_index(fwd_path: Path, expected_metas: dict | None = None) -> di
 def main() -> None:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     engine_core = (SRC_DIR / "engine-core.js").read_text(encoding="utf-8")
-    icon_bytes = generate_dark_cinema_icon_png(256)
+    if CUSTOM_ICON_PATH.exists():
+        icon_bytes = CUSTOM_ICON_PATH.read_bytes()
+        _validate_png_bytes(icon_bytes, (256, 256))
+    else:
+        icon_bytes = generate_dark_cinema_icon_png(256)
     icon_b64 = base64.b64encode(icon_bytes).decode("ascii")
 
     specs = [
