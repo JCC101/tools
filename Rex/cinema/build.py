@@ -12,8 +12,9 @@ import zipfile
 import zlib
 from pathlib import Path
 
-VERSION = "1.1.2"
+VERSION = "1.1.3"
 AUTHOR = "JCC101"
+RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
 SRC_DIR = BASE_DIR / "src"
 HTML_DIR = SRC_DIR / "html"
@@ -173,6 +174,7 @@ def build_widget_metadata(platform: str) -> dict:
         "description": description,
         "author": AUTHOR,
         "site": "https://www.themoviedb.org",
+        "icon": f"{RAW_DIST_BASE}/icon.png",
         "version": VERSION,
         "requiredVersion": "0.0.1",
         "globalParams": [
@@ -507,7 +509,10 @@ def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_sc
                     _require(fn in modules_by_fn, f"{rex_path.name}: unknown functionId {fn}")
                     _require(item.get("widgetId") == meta_obj["id"], f"{rex_path.name}: widgetId mismatch on {fn}")
                     _require(item.get("widgetBundleId") == meta_obj["id"], f"{rex_path.name}: widgetBundleId mismatch on {fn}")
-                    _require(item.get("widgetURL") == f"file:///{expected_script_name}", f"{rex_path.name}: widgetURL mismatch on {fn}")
+                    _require(
+                        item.get("widgetURL") == f"{RAW_DIST_BASE}/{expected_script_name}",
+                        f"{rex_path.name}: widgetURL mismatch on {fn}: {item.get('widgetURL')!r}",
+                    )
 
                     mod_params = {p.get("name"): p for p in modules_by_fn[fn].get("params", [])}
                     for lp in item.get("params", []):
@@ -523,17 +528,33 @@ def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_sc
                     _require(f"rex-html/{tpl}" in names, f"{rex_path.name}: missing rex-html/{tpl}")
 
 
+def validate_fwd_index(fwd_path: Path) -> dict:
+    fwd_obj = json.loads(fwd_path.read_text(encoding="utf-8"))
+    _require(isinstance(fwd_obj, dict), "cinema.fwd must be a JSON object")
+    _require(fwd_obj.get("icon") == f"{RAW_DIST_BASE}/icon.png", "cinema.fwd icon mismatch")
+    widgets = fwd_obj.get("widgets")
+    _require(isinstance(widgets, list) and len(widgets) == 2, f"cinema.fwd must contain 2 widgets, got {widgets}")
+    for w in widgets:
+        for req_key in ("id", "title", "description", "requiredVersion", "version", "author", "url"):
+            _require(isinstance(w.get(req_key), str) and bool(w[req_key]), f"cinema.fwd widget missing {req_key}")
+        _require(w["version"] == VERSION, f"cinema.fwd widget version mismatch: {w['version']!r}")
+        _require(w["author"] == AUTHOR, f"cinema.fwd widget author mismatch: {w['author']!r}")
+        _require(w["url"].startswith(f"{RAW_DIST_BASE}/"), f"cinema.fwd unexpected url: {w['url']!r}")
+    return fwd_obj
+
+
 def main() -> None:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     engine_core = (SRC_DIR / "engine-core.js").read_text(encoding="utf-8")
-    icon_b64 = base64.b64encode(generate_dark_cinema_icon_png(256)).decode("ascii")
+    icon_bytes = generate_dark_cinema_icon_png(256)
+    icon_b64 = base64.b64encode(icon_bytes).decode("ascii")
 
     specs = [
         {
             "platform": "ios",
             "manifest_version": 2,
             "script_name": "jcc.private.cinema.js",
-            "rex_name": f"jcc-private-cinema-v{VERSION}-iOS.rex",
+            "rex_name": "jcc-private-cinema-iOS.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
             "home_title": "私人影院 (iOS)",
             "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜极简版：Emby 最近入库 + 9大精品分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
@@ -543,7 +564,7 @@ def main() -> None:
             "platform": "tvos",
             "manifest_version": 1,
             "script_name": "jcc.private.cinema.tv.js",
-            "rex_name": f"jcc-private-cinema-v{VERSION}-tvOS.rex",
+            "rex_name": "jcc-private-cinema-tvOS.rex",
             "layout_file": SRC_DIR / "layout-tvos.json",
             "home_title": "私人影院 (tvOS)",
             "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：Emby 最近入库 + 9大精品分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
@@ -554,11 +575,27 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix=".rex_stage_", dir=DIST_DIR) as tmp:
         stage_dir = Path(tmp)
         staged_outputs = []
+        fwd_widgets = []
+
+        icon_stage = stage_dir / "icon.png"
+        icon_stage.write_bytes(icon_bytes)
 
         for spec in specs:
-            script_code, _ = generate_script(spec["platform"], engine_core)
+            script_code, meta = generate_script(spec["platform"], engine_core)
             script_stage = stage_dir / spec["script_name"]
             script_stage.write_text(script_code, encoding="utf-8")
+
+            fwd_widgets.append(
+                {
+                    "id": meta["id"],
+                    "title": meta["title"],
+                    "description": meta["description"],
+                    "requiredVersion": meta["requiredVersion"],
+                    "version": meta["version"],
+                    "author": meta["author"],
+                    "url": f"{RAW_DIST_BASE}/{spec['script_name']}",
+                }
+            )
 
             manifest_bytes = json.dumps(
                 {"format": "video.fika.rex.home-package", "version": spec["manifest_version"]},
@@ -593,7 +630,19 @@ def main() -> None:
             validate_rex_package(rex_stage, spec["manifest_version"], spec["script_name"])
             staged_outputs.append((script_stage, DIST_DIR / spec["script_name"], rex_stage, DIST_DIR / spec["rex_name"]))
 
-        # Stage in same filesystem (DIST_DIR) so os.replace performs atomic swaps after both platforms validate
+        fwd_stage = stage_dir / "cinema.fwd"
+        fwd_payload = {
+            "title": "私人影院 · JCC101",
+            "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：Emby/Jellyfin 最近入库 + 9大精品分类",
+            "icon": f"{RAW_DIST_BASE}/icon.png",
+            "widgets": fwd_widgets,
+        }
+        fwd_stage.write_text(json.dumps(fwd_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        validate_fwd_index(fwd_stage)
+
+        # Stage in same filesystem (DIST_DIR) so os.replace performs atomic swaps after all validations pass
+        os.replace(icon_stage, DIST_DIR / "icon.png")
+        os.replace(fwd_stage, DIST_DIR / "cinema.fwd")
         new_rex_names = {rex_dst.name for _, _, _, rex_dst in staged_outputs}
         for script_src, script_dst, rex_src, rex_dst in staged_outputs:
             os.replace(script_src, script_dst)
@@ -602,6 +651,7 @@ def main() -> None:
                 f"✅ Validation passed: {rex_dst.name} "
                 f"({rex_dst.stat().st_size} bytes, script {script_dst.stat().st_size} bytes)"
             )
+        print(f"✅ Validation passed: cinema.fwd ({(DIST_DIR / 'cinema.fwd').stat().st_size} bytes, icon.png {(DIST_DIR / 'icon.png').stat().st_size} bytes)")
         for old_rex in DIST_DIR.glob("jcc-private-cinema-v*-*.rex"):
             if old_rex.name not in new_rex_names:
                 old_rex.unlink()

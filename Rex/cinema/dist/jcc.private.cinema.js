@@ -1,13 +1,14 @@
-// 私人影院数据模块 (jcc.private.cinema) v1.1.2 · iOS 暗夜极简版
+// 私人影院数据模块 (jcc.private.cinema) v1.1.3 · iOS 暗夜极简版
 // 作者：JCC101
 
 WidgetMetadata = {
   "id": "jcc.private.cinema",
   "title": "私人影院 (iOS)",
-  "description": "作者：JCC101｜v1.1.2 iOS 暗夜极简版：Emby 最近入库 + 9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
+  "description": "作者：JCC101｜v1.1.3 iOS 暗夜极简版：Emby 最近入库 + 9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
   "author": "JCC101",
   "site": "https://www.themoviedb.org",
-  "version": "1.1.2",
+  "icon": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/icon.png",
+  "version": "1.1.3",
   "requiredVersion": "0.0.1",
   "globalParams": [
     {
@@ -2605,8 +2606,8 @@ function buildEmbyHeaders(token, isJson, product) {
   const devId = getEmbyDeviceId();
   const cleanToken = String(token || "").replace(/[\r\n"]/g, "").trim();
   const authHeader = cleanToken
-    ? `${scheme} Client="Rex", Device="RexWidget", DeviceId="${devId}", Version="1.1.2", Token="${cleanToken}"`
-    : `${scheme} Client="Rex", Device="RexWidget", DeviceId="${devId}", Version="1.1.2"`;
+    ? `${scheme} Client="Rex", Device="RexWidget", DeviceId="${devId}", Version="1.1.3", Token="${cleanToken}"`
+    : `${scheme} Client="Rex", Device="RexWidget", DeviceId="${devId}", Version="1.1.3"`;
   const headers = {
     Accept: "application/json",
     "X-Emby-Authorization": authHeader,

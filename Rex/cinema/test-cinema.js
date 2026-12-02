@@ -1935,7 +1935,31 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
     assert.equal(t.elements.meta.style.display, "none", `${tpl} height < 160 must hide #meta`);
   }
 
-  console.log("✅ All iOS, tvOS, concurrency, mixed-ID, Douban-calibration, HTML-template, and Emby/Jellyfin v1.1.2 tests passed");
+  // --------------------------------------------------------------------------
+  // 6. Distribution & .fwd subscription index verification
+  // --------------------------------------------------------------------------
+  const distDir = path.join(BASE_DIR, "dist");
+  const fwdPath = path.join(distDir, "cinema.fwd");
+  const iconPath = path.join(distDir, "icon.png");
+  const iosRexPath = path.join(distDir, "jcc-private-cinema-iOS.rex");
+  const tvosRexPath = path.join(distDir, "jcc-private-cinema-tvOS.rex");
+  assert.ok(fs.existsSync(fwdPath), "dist/cinema.fwd missing");
+  assert.ok(fs.existsSync(iconPath), "dist/icon.png missing");
+  assert.ok(fs.existsSync(iosRexPath), "dist/jcc-private-cinema-iOS.rex missing");
+  assert.ok(fs.existsSync(tvosRexPath), "dist/jcc-private-cinema-tvOS.rex missing");
+  const oldVersionedRex = fs.readdirSync(distDir).filter((f) => /^jcc-private-cinema-v.*\.rex$/.test(f));
+  assert.equal(oldVersionedRex.length, 0, `unexpected versioned .rex artifacts left in dist/: ${oldVersionedRex.join(", ")}`);
+  const iconHeader = fs.readFileSync(iconPath).subarray(0, 8);
+  assert.equal(iconHeader.toString("hex"), "89504e470d0a1a0a", "dist/icon.png must have valid PNG header");
+
+  const fwd = JSON.parse(fs.readFileSync(fwdPath, "utf8"));
+  assert.ok(Array.isArray(fwd.widgets) && fwd.widgets.length === 2, "cinema.fwd must list 2 widgets");
+  const fwdIos = fwd.widgets.find((w) => w.id === "jcc.private.cinema");
+  const fwdTvos = fwd.widgets.find((w) => w.id === "jcc.private.cinema.tv");
+  assert.ok(fwdIos && fwdIos.version === metaIos.version && fwdIos.url === "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js");
+  assert.ok(fwdTvos && fwdTvos.version === metaTv.version && fwdTvos.url === "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.tv.js");
+
+  console.log("✅ All iOS, tvOS, concurrency, mixed-ID, Douban-calibration, HTML-template, Emby/Jellyfin, and .fwd distribution v1.1.3 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);

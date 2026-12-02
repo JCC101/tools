@@ -2011,8 +2011,8 @@ function buildEmbyHeaders(token, isJson, product) {
   const devId = getEmbyDeviceId();
   const cleanToken = String(token || "").replace(/[\r\n"]/g, "").trim();
   const authHeader = cleanToken
-    ? `${scheme} Client="Rex", Device="RexWidget", DeviceId="${devId}", Version="1.1.2", Token="${cleanToken}"`
-    : `${scheme} Client="Rex", Device="RexWidget", DeviceId="${devId}", Version="1.1.2"`;
+    ? `${scheme} Client="Rex", Device="RexWidget", DeviceId="${devId}", Version="1.1.3", Token="${cleanToken}"`
+    : `${scheme} Client="Rex", Device="RexWidget", DeviceId="${devId}", Version="1.1.3"`;
   const headers = {
     Accept: "application/json",
     "X-Emby-Authorization": authHeader,

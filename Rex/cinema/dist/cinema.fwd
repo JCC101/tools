@@ -1,0 +1,25 @@
+{
+  "title": "私人影院 · JCC101",
+  "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：Emby/Jellyfin 最近入库 + 9大精品分类",
+  "icon": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/icon.png",
+  "widgets": [
+    {
+      "id": "jcc.private.cinema",
+      "title": "私人影院 (iOS)",
+      "description": "作者：JCC101｜v1.1.3 iOS 暗夜极简版：Emby 最近入库 + 9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
+      "requiredVersion": "0.0.1",
+      "version": "1.1.3",
+      "author": "JCC101",
+      "url": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js"
+    },
+    {
+      "id": "jcc.private.cinema.tv",
+      "title": "私人影院 (tvOS)",
+      "description": "作者：JCC101｜v1.1.3 Apple TV 原生巨幕版：Emby 最近入库 + 9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
+      "requiredVersion": "0.0.1",
+      "version": "1.1.3",
+      "author": "JCC101",
+      "url": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.tv.js"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # 私人影院 · Rex 双端首页配置包（iOS & tvOS）
 
-基于仓库内 [SKILL.md](../SKILL.md) 规范及参考首页包结构定制的个人片单方案，提供 **iOS 暗夜影院极简版**（自定义 HTML 卡片）与 **tvOS 原生巨幕版**（大屏横卡）双端 `.rex` 整合包，共用同一套双源片单引擎（`v1.1.0` 起第 1 排支持直连本地 **Emby / Jellyfin 最近入库**，`v1.1.2` 进一步完成跨模型审查加固与并发分页/模板边缘修复）。
+基于仓库内 [SKILL.md](../SKILL.md) 规范及参考首页包结构定制的个人片单方案，提供 **iOS 暗夜影院极简版**（自定义 HTML 卡片）与 **tvOS 原生巨幕版**（大屏横卡）双端 `.rex` 整合包，共用同一套双源片单引擎（`v1.1.0` 起支持直连本地 **Emby / Jellyfin 最近入库**，`v1.1.3` 起采用固定无版本号 `.rex` 链接、远端 GitHub Raw `widgetURL` 及 `cinema.fwd` 订阅索引，实现日常在 Rex 内直接升级）。
 
 ## 1. 目录结构
 
@@ -18,19 +18,29 @@ Rex/cinema/
 │       ├── template-2.html          # 16:9 宽幅剧照卡（Emby 最近入库 / 纪录片 / 综艺）
 │       └── template-3.html          # 4:3 影院画廊卡（海外电影 / 国产电影）
 └── dist/
+    ├── cinema.fwd                   # ForwardWidget 订阅合集索引（指向远端最新 JS 与图标）
+    ├── icon.png                     # 模块 256×256 自托管图标
     ├── jcc.private.cinema.js        # iOS 独立数据模块
     ├── jcc.private.cinema.tv.js     # tvOS 独立数据模块
-    ├── jcc-private-cinema-v1.1.2-iOS.rex
-    └── jcc-private-cinema-v1.1.2-tvOS.rex
+    ├── jcc-private-cinema-iOS.rex   # 固定链接 iOS 首页包（内绑远端 widgetURL）
+    └── jcc-private-cinema-tvOS.rex  # 固定链接 tvOS 首页包（内绑远端 widgetURL）
 ```
 
-## 2. 导入到 Rex 与配置本地 Emby
+## 2. 导入到 Rex 与直接在线更新
 
-1. **导入整合包**：
-   - **iPhone / iPad (iOS / iPadOS)**：导入 `dist/jcc-private-cinema-v1.1.2-iOS.rex`。
-   - **Apple TV (tvOS)**：导入 `dist/jcc-private-cinema-v1.1.2-tvOS.rex`。
-   - **仅加载数据模块**：也可单独导入 `dist/jcc.private.cinema.js` 或 `dist/jcc.private.cinema.tv.js`。
-2. **填写 Emby / Jellyfin 参数（仅存在本机 Rex，不写入仓库）**：
+1. **首次导入（固定地址，以后无需换版本号链接）**：
+   - **iPhone / iPad (iOS / iPadOS)**：导入 `dist/jcc-private-cinema-iOS.rex`：
+     `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-iOS.rex`
+   - **Apple TV (tvOS)**：导入 `dist/jcc-private-cinema-tvOS.rex`：
+     `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-tvOS.rex`
+   - **`.fwd` 模块合集订阅**（可选，在模块订阅中一键拉取与检查版本更新）：
+     `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/cinema.fwd`
+   - **仅加载数据模块**：也可直接导入 `dist/jcc.private.cinema.js` 或 `dist/jcc.private.cinema.tv.js`。
+2. **后续在 Rex 内直接更新（无需重下 `.rex`）**：
+   - **日常 JS 引擎更新**：`.rex` 内各栏目已直接绑定固定的 GitHub Raw `widgetURL`（同时在 `.fwd` 中同步声明版本号）。当代码推送后，只需在 Rex 的**模块管理中点刷新 / 更新**即可直接拉取最新脚本，**不会覆盖或清空你已填好的 Emby 服务器地址、API Key / 账号密码等全局参数**。
+   - **何时才需重新导入 `.rex`**：仅当增删首页栏目（改动 `layout-*.json`）或修改 iOS 自定义 HTML 卡片外观（改动 `template-*.html`）时，直接用上方同一个固定 `.rex` 链接重新导入即可。
+   - *注*：不同版本的 Rex 对首页包内 `https://` `widgetURL` 的识别方式可能略有差异，建议首次导入新版固定 `.rex` 时实机确认模块列表可触发检查更新；若某版本仍单独隔离导入，可在模块订阅中添加 `cinema.fwd`（或单独添加远端 `.js` 链接）。
+3. **填写 Emby / Jellyfin 参数（仅存在本机 Rex，不写入仓库）**：
    导入后打开模块的**全局参数设置**，按以下任一方式填写：
    - **方式 A（推荐 · API Key）**：填写 `Emby 服务器地址`（例如 `http://192.168.1.10:8096` 或 `https://emby.example.com`）和 `Emby API Key`；若有多用户可按需填 `Emby 用户名`，或直接使用可选参数 `Emby 用户 ID`（`emby_user_id`：当非管理员静态 API Key 无法列出 `/Users` 且 `/Users/Me` 返回 HTTP 400 时，填写目标用户 ID 可直接跳过用户列表查询；若同时填了 `Emby 用户名` 仍会严格校验两者是否一致）。
    - **方式 B（账号密码）**：填写 `Emby 服务器地址`、`Emby 用户名` 和 `Emby 密码`（API Key 留空）。脚本仅在本地 `Widget.storage` 缓存登录后的临时 Token 与加盐凭据哈希（12 小时有效，401 或修改 `Emby 密码` 后自动失效并重新登录），不保存明文密码；iOS 与 tvOS 会生成并持久化各自独立的 `DeviceId`，避免双端互踢。
