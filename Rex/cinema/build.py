@@ -14,7 +14,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
-VERSION = "1.2.3"
+VERSION = "1.2.4"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -374,11 +374,19 @@ def _validate_png_bytes(png_bytes: bytes, expected_size: tuple[int, int] = (256,
         offset = data_end + 4
 
     _require(len(chunks) >= 3 and chunks[0][0] == b"IHDR" and chunks[-1][0] == b"IEND", "invalid PNG chunk structure")
+    _require(sum(1 for tag, _ in chunks if tag == b"IHDR") == 1, "expected exactly one PNG IHDR chunk")
+    _require(sum(1 for tag, _ in chunks if tag == b"IEND") == 1, "expected exactly one PNG IEND chunk")
     _require(len(chunks[-1][1]) == 0, "non-empty PNG IEND chunk")
     ihdr = chunks[0][1]
     _require(len(ihdr) == 13, "invalid PNG IHDR length")
-    ihdr_w, ihdr_h = struct.unpack(">II", ihdr[:8])
+    ihdr_w, ihdr_h, bit_depth, color_type, comp_method, filter_method, interlace = struct.unpack(">IIBBBBB", ihdr)
     _require((ihdr_w, ihdr_h) == expected_size, f"unexpected avatar dimensions: {ihdr_w}x{ihdr_h}")
+    _require(bit_depth == 8, f"unsupported PNG bit depth: {bit_depth}")
+    _require(color_type in (2, 6), f"unsupported PNG color type: {color_type}")
+    _require(
+        comp_method == 0 and filter_method == 0 and interlace == 0,
+        f"unsupported PNG IHDR compression/filter/interlace: {(comp_method, filter_method, interlace)}",
+    )
 
     idat_raw = b"".join(data for tag, data in chunks if tag == b"IDAT")
     _require(bool(idat_raw), "missing PNG IDAT chunks")
@@ -386,7 +394,12 @@ def _validate_png_bytes(png_bytes: bytes, expected_size: tuple[int, int] = (256,
         decompressed = zlib.decompress(idat_raw)
     except zlib.error as exc:
         raise ValueError(f"corrupted PNG IDAT stream: {exc}") from exc
-    _require(len(decompressed) > 0, "empty decompressed PNG IDAT stream")
+    channels = 4 if color_type == 6 else 3
+    expected_raw_len = ihdr_h * (1 + ihdr_w * channels)
+    _require(
+        len(decompressed) == expected_raw_len,
+        f"unexpected decompressed PNG scanline bytes: {len(decompressed)} != {expected_raw_len}",
+    )
 
 
 def validate_rex_package(
@@ -398,7 +411,9 @@ def validate_rex_package(
 ) -> dict:
     with zipfile.ZipFile(rex_path, "r") as zf:
         _require(zf.testzip() is None, f"{rex_path.name}: corrupted ZIP CRC")
-        names = set(zf.namelist())
+        raw_names = zf.namelist()
+        names = set(raw_names)
+        _require(len(raw_names) == len(names), f"{rex_path.name}: duplicate ZIP entries detected")
         for req in ("rex-manifest.json", "rex-layout.json", "rex-home.json", f"rex-scripts/{expected_script_name}"):
             _require(req in names, f"{rex_path.name}: missing {req}")
 
@@ -414,6 +429,11 @@ def validate_rex_package(
             _require(png_bytes == expected_icon_bytes, f"{rex_path.name}: avatarData mismatch vs icon.png")
 
         script_text = zf.read(f"rex-scripts/{expected_script_name}").decode("utf-8")
+        expected_platform = "tvos" if expected_script_name.endswith(".tv.js") else "ios"
+        _require(
+            f'const PLATFORM_TARGET = "{expected_platform}";' in script_text,
+            f"{expected_script_name}: missing or mismatched PLATFORM_TARGET ({expected_platform})",
+        )
         # Verify WidgetMetadata is the first non-comment, non-blank statement
         stripped_lines = [
             ln.strip()
@@ -562,6 +582,11 @@ def validate_fwd_index(fwd_path: Path, expected_metas: dict | None = None) -> di
         "jcc.private.cinema": f"{RAW_DIST_BASE}/jcc.private.cinema.js",
         "jcc.private.cinema.tv": f"{RAW_DIST_BASE}/jcc.private.cinema.tv.js",
     }
+    if expected_metas is not None:
+        _require(
+            set(expected_metas.keys()) == set(expected_urls.keys()),
+            f"cinema.fwd incomplete expected_metas: {sorted(expected_metas.keys())}",
+        )
     seen_ids: set[str] = set()
     for w in widgets:
         for req_key in ("id", "title", "description", "requiredVersion", "version", "author", "url"):
@@ -573,7 +598,7 @@ def validate_fwd_index(fwd_path: Path, expected_metas: dict | None = None) -> di
         _require(w["version"] == VERSION, f"cinema.fwd widget version mismatch: {w['version']!r}")
         _require(w["author"] == AUTHOR, f"cinema.fwd widget author mismatch: {w['author']!r}")
         _require(w["url"] == expected_urls[wid], f"cinema.fwd unexpected url for {wid}: {w['url']!r}")
-        if expected_metas and wid in expected_metas:
+        if expected_metas is not None:
             meta = expected_metas[wid]
             for cmp_key in ("title", "description", "requiredVersion", "version", "author"):
                 _require(
@@ -582,6 +607,35 @@ def validate_fwd_index(fwd_path: Path, expected_metas: dict | None = None) -> di
                 )
     _require(seen_ids == set(expected_urls.keys()), f"cinema.fwd incomplete widget set: {seen_ids}")
     return fwd_obj
+
+
+def _atomic_swap_files(swap_pairs: list[tuple[Path, Path]], backup_dir: Path) -> None:
+    """Replace staged output pairs into dst paths, restoring backups and surfacing rollback errors on failure."""
+    backup_dir.mkdir(exist_ok=True)
+    applied: list[tuple[Path, Path | None]] = []
+    try:
+        for src, dst in swap_pairs:
+            backup_path = None
+            if dst.exists():
+                backup_path = backup_dir / dst.name
+                shutil.copy2(dst, backup_path)
+            os.replace(src, dst)
+            applied.append((dst, backup_path))
+    except OSError as swap_err:
+        rollback_errors: list[str] = []
+        for dst, backup_path in reversed(applied):
+            try:
+                if backup_path is not None and backup_path.exists():
+                    os.replace(backup_path, dst)
+                elif dst.exists():
+                    dst.unlink()
+            except OSError as rb_err:
+                rollback_errors.append(f"{dst.name}: {rb_err}")
+        if rollback_errors:
+            raise OSError(
+                f"dist swap failed ({swap_err}); rollback errors: {'; '.join(rollback_errors)}"
+            ) from swap_err
+        raise
 
 
 def main() -> None:
@@ -699,28 +753,7 @@ def main() -> None:
             swap_pairs.append((script_src, script_dst))
             swap_pairs.append((rex_src, rex_dst))
         swap_pairs.append((fwd_stage, DIST_DIR / "cinema.fwd"))
-
-        backup_dir = stage_dir / "_backup"
-        backup_dir.mkdir(exist_ok=True)
-        applied = []
-        try:
-            for src, dst in swap_pairs:
-                backup_path = None
-                if dst.exists():
-                    backup_path = backup_dir / dst.name
-                    shutil.copy2(dst, backup_path)
-                os.replace(src, dst)
-                applied.append((dst, backup_path))
-        except OSError:
-            for dst, backup_path in reversed(applied):
-                try:
-                    if backup_path is not None and backup_path.exists():
-                        os.replace(backup_path, dst)
-                    elif dst.exists():
-                        dst.unlink()
-                except OSError:
-                    pass
-            raise
+        _atomic_swap_files(swap_pairs, stage_dir / "_backup")
 
         for _, script_dst, _, rex_dst in staged_outputs:
             print(

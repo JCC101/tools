@@ -23,8 +23,13 @@ const TODAY = bjDateShift(0);
 const YEST = bjDateShift(-1);
 const DAYS_10_AGO = bjDateShift(-10);
 const DAYS_20_AGO = bjDateShift(-20);
+const DAYS_120_AGO = bjDateShift(-120);
 const TOMORROW = bjDateShift(1);
 const CUR_YEAR = TODAY.slice(0, 4);
+const PREV_1_YEAR = String(Number(CUR_YEAR) - 1);
+const PREV_2_YEAR = String(Number(CUR_YEAR) - 2);
+const PREV_4_YEAR = String(Number(CUR_YEAR) - 4);
+const NEXT_1_YEAR = String(Number(CUR_YEAR) + 1);
 
 function delay(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -70,6 +75,17 @@ function createCatalogSandbox(scriptPath, opts = {}) {
   let failOnceUsed = false;
   let retryDetailCount = 0;
   const tmdbDelayMs = opts.tmdbDelayMs != null ? opts.tmdbDelayMs : 12;
+  const onTmdbGet = typeof opts.onTmdbGet === "function" ? opts.onTmdbGet : null;
+  const onHttpGet = typeof opts.onHttpGet === "function" ? opts.onHttpGet : null;
+  const onHttpPost = typeof opts.onHttpPost === "function" ? opts.onHttpPost : null;
+  const errorLogs = [];
+  const sandboxConsole = opts.captureErrors
+    ? {
+        log: console.log.bind(console),
+        warn: console.warn.bind(console),
+        error: (...args) => errorLogs.push(args.map(String).join(" "))
+      }
+    : console;
 
   const tmdbCalls = [];
   const httpCalls = [];
@@ -341,6 +357,10 @@ function createCatalogSandbox(scriptPath, opts = {}) {
         maxTmdbInFlight = Math.max(maxTmdbInFlight, tmdbInFlight);
         tmdbCalls.push({ path: apiPath, params: reqOpts.params || {} });
         try {
+          if (onTmdbGet) {
+            const custom = await onTmdbGet(apiPath, reqOpts.params || {});
+            if (custom !== undefined) return custom;
+          }
           await delay(tmdbDelayMs);
           if (apiPath === "discover/movie") {
             const p = reqOpts.params || {};
@@ -603,9 +623,14 @@ function createCatalogSandbox(scriptPath, opts = {}) {
         doubanInFlight++;
         maxDoubanInFlight = Math.max(maxDoubanInFlight, doubanInFlight);
         try {
+          if (onHttpGet) {
+            const custom = await onHttpGet(url, reqOpts);
+            if (custom !== undefined) return custom;
+          }
           await delay(15);
           if (url.includes("m.douban.com/rexxar/api/v2/tv/recommend") || url.includes("m.douban.com/rexxar/api/v2/movie/recommend")) {
             return {
+              status: 200,
               data: {
                 items: [
                   { title: "地球脉动：极境", original_title: "Planet Pulse", year: CUR_YEAR, rating: { value: 9.6, count: 5000 }, episodes_info: "全5集" },
@@ -616,6 +641,7 @@ function createCatalogSandbox(scriptPath, opts = {}) {
           }
           if (url.includes("m.douban.com/rexxar/api/v2/subject_collection/")) {
             return {
+              status: 200,
               data: {
                 subject_collection_items: [
                   { title: "暗夜追凶 第2季", original_title: "Night Tracker", year: CUR_YEAR, rating: { value: 8.9, count: 3200 }, episodes_info: "全12集" }
@@ -625,6 +651,7 @@ function createCatalogSandbox(scriptPath, opts = {}) {
           }
           if (url.includes("movie.douban.com/j/search_subjects")) {
             return {
+              status: 200,
               data: {
                 subjects: [
                   { title: "深海纪录：暗影", rate: "9.1", episodes_info: "" }
@@ -634,10 +661,11 @@ function createCatalogSandbox(scriptPath, opts = {}) {
           }
           if (url.includes("m.douban.com/rexxar/api/v2/search/weixin")) {
             if (url.includes(encodeURIComponent("长安长风"))) {
-              return { data: { subjects: { items: [] } } };
+              return { status: 200, data: { subjects: { items: [] } } };
             }
             if (url.includes(encodeURIComponent("归途风雪"))) {
               return {
+                status: 200,
                 data: {
                   subjects: {
                     items: [{ target: { id: "35002", type: "movie", title: "归途风雪", year: CUR_YEAR, rating: { value: 7.9, count: 1200 } } }]
@@ -645,36 +673,29 @@ function createCatalogSandbox(scriptPath, opts = {}) {
                 }
               };
             }
-            return { data: { subjects: { items: [] } } };
+            return { status: 200, data: { subjects: { items: [] } } };
           }
           if (url.includes("movie.douban.com/j/subject_suggest")) {
             if (url.includes("tt2001001")) {
-              return { data: [{ id: "36001", title: "暗夜追凶 第二季", year: CUR_YEAR, episode: "12" }] };
+              return { status: 200, data: [{ id: "36001", title: "暗夜追凶 第二季", year: CUR_YEAR, episode: "12" }] };
             }
             if (url.includes(encodeURIComponent("详情超时剧"))) {
-              return { data: [{ id: "99001", title: "详情超时剧", year: CUR_YEAR, episode: "10" }] };
+              return { status: 200, data: [{ id: "99001", title: "详情超时剧", year: CUR_YEAR, episode: "10" }] };
             }
-            if (url.includes(encodeURIComponent("复季错配剧"))) {
-              return { data: [{ id: "99002", title: "复季错配剧", year: CUR_YEAR, episode: "12" }] };
-            }
-            return { data: [] };
+            return { status: 200, data: [] };
           }
           if (url.includes("movie.douban.com/j/subject_abstract")) {
-            if (url.includes("36001")) return { data: { subject: { title: "暗夜追凶 第二季", rate: "8.9", episodes_count: "12" } } };
+            if (url.includes("36001")) return { status: 200, data: { subject: { title: "暗夜追凶 第二季", rate: "8.9", episodes_count: "12" } } };
             if (url.includes("99001")) {
               retryDetailCount++;
               if (retryDetailCount === 1) return { status: 503, data: {} };
-              return { data: { subject: { title: "详情超时剧", rate: "8.4", episodes_count: "10" } } };
+              return { status: 200, data: { subject: { title: "详情超时剧", rate: "8.4", episodes_count: "10" } } };
             }
-            if (url.includes("99002")) {
-              return { data: { subject: { title: "复季错配剧", rate: "8.1", episodes_count: "12" } } };
-            }
-            return { data: { subject: { rate: "", episodes_count: "" } } };
+            return { status: 200, data: { subject: { rate: "", episodes_count: "" } } };
           }
           if (url.includes("m.douban.com/rexxar/api/v2/")) {
             if (url.includes("99001") && retryDetailCount === 1) return { status: 503, data: {} };
-            if (url.includes("99002")) return { data: { id: "99002", title: "复季错配剧", rating: { value: 8.1, count: 500 }, episodes_info: "全12集" } };
-            return { data: { id: "36001", title: "暗夜追凶 第二季", rating: { value: 8.9, count: 3200 }, episodes_info: "全12集" } };
+            return { status: 200, data: { id: "36001", title: "暗夜追凶 第二季", rating: { value: 8.9, count: 3200 }, episodes_info: "全12集" } };
           }
           throw new Error(`unmocked http GET: ${url}`);
         } finally {
@@ -687,23 +708,27 @@ function createCatalogSandbox(scriptPath, opts = {}) {
         doubanInFlight++;
         maxDoubanInFlight = Math.max(maxDoubanInFlight, doubanInFlight);
         try {
+          if (onHttpPost) {
+            const custom = await onHttpPost(url, body, reqOpts);
+            if (custom !== undefined) return custom;
+          }
           await delay(12);
           if (url.includes("tt1001001")) {
-            return { data: { id: "https://api.douban.com/v2/movie/1001", rating: { average: "8.6", numRaters: 4000 } } };
+            return { status: 200, data: { id: "https://api.douban.com/v2/movie/1001", rating: { average: "8.6", numRaters: 4000 } } };
           }
           if (url.includes("tt2001001")) {
-            return { data: { id: "https://api.douban.com/v2/movie/2001", rating: { average: "8.9", numRaters: 3200 }, attrs: { episodes: ["12"] } } };
+            return { status: 200, data: { id: "https://api.douban.com/v2/movie/2001", rating: { average: "8.9", numRaters: 3200 }, attrs: { episodes: ["12"] } } };
           }
           if (url.includes("tt1003003") || url.includes("tt1003")) {
-            return { data: { id: "https://api.douban.com/v2/movie/1003", rating: { average: "9.1", numRaters: 2500 } } };
+            return { status: 200, data: { id: "https://api.douban.com/v2/movie/1003", rating: { average: "9.1", numRaters: 2500 } } };
           }
           if (url.includes("tt8880001") || url.includes("tt8880002") || url.includes("tt8880003") || url.includes("tt8880004")) {
             return { status: 404, data: { code: 5000, msg: "movie_not_found" } };
           }
           if (url.includes("tt8880005")) {
-            return { data: { id: "https://api.douban.com/v2/movie/8880005", rating: { average: "8.8", numRaters: 2000 } } };
+            return { status: 200, data: { id: "https://api.douban.com/v2/movie/8880005", rating: { average: "8.8", numRaters: 2000 } } };
           }
-          return { data: {} };
+          return { status: 200, data: {} };
         } finally {
           doubanInFlight--;
         }
@@ -714,7 +739,7 @@ function createCatalogSandbox(scriptPath, opts = {}) {
   const sandbox = {
     Widget,
     WidgetMetadata: {},
-    console,
+    console: sandboxConsole,
     setTimeout,
     clearTimeout,
     Date,
@@ -745,6 +770,7 @@ function createCatalogSandbox(scriptPath, opts = {}) {
     ctx,
     tmdbCalls,
     httpCalls,
+    errorLogs,
     evalInSandbox: (expr) => vm.runInContext(expr, ctx),
     stats: () => ({ maxTmdbInFlight, maxDoubanInFlight })
   };
@@ -785,7 +811,8 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   const html = fs.readFileSync(path.join(HTML_DIR, templateName), "utf8");
   assert.ok(html.includes('name="rex-widget"'), `${templateName} missing rex-widget meta`);
   assert.ok(html.includes('name="rex-artwork" content="palette,bottom-blur"'), `${templateName} missing rex-artwork meta`);
-  assert.ok(html.includes(".pill-ep") && html.includes("max-width:calc("), `${templateName} must cap pill max-width`);
+  assert.match(html, /\.pill-ep\{[^}]*max-width:calc\(/, `${templateName} .pill-ep must cap max-width`);
+  assert.match(html, /\.pill-rate\{[^}]*max-width:calc\(/, `${templateName} .pill-rate must cap max-width`);
   assert.ok(!html.includes(".pill-rate.is-local"), `${templateName} must remove dead .is-local rule`);
   const m = html.match(/<script>([\s\S]*?)<\/script>/);
   assert.ok(m, `${templateName} missing inline script`);
@@ -818,6 +845,16 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   let pendingResolvers = [];
   let artworkThrows = !!opts.artworkThrows;
   let artworkFn = opts.customArtwork || ((src) => ({ background: "#10141c", bottomBlur: src + "?blur=1" }));
+  let nextTimerId = 1;
+  const activeTimers = new Map();
+  const fakeSetTimeout = (fn, ms) => {
+    const id = nextTimerId++;
+    activeTimers.set(id, { fn, ms: Number(ms) || 0 });
+    return id;
+  };
+  const fakeClearTimeout = (id) => {
+    activeTimers.delete(id);
+  };
   const RexWidget = {
     content: { items: Array.isArray(item) ? item : (item ? [item] : []) },
     layout: { width: 240, height: 320, fontScale: 1, cornerRadius: 14 },
@@ -848,6 +885,8 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   const domSandbox = {
     window: { RexWidget },
     document: { getElementById: (id) => elements[id] },
+    setTimeout: fakeSetTimeout,
+    clearTimeout: fakeClearTimeout,
     Date,
     Math,
     Promise,
@@ -864,6 +903,15 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
     elements,
     openCalls,
     pendingCount: () => pendingResolvers.length,
+    activeTimerCount: () => activeTimers.size,
+    flushTimers: (minMs = 0) => {
+      for (const [id, entry] of Array.from(activeTimers.entries())) {
+        if (entry.ms >= minMs) {
+          activeTimers.delete(id);
+          entry.fn();
+        }
+      }
+    },
     setOpenShouldThrow: (v) => { openMode = v ? "sync-throw" : "resolve"; },
     setOpenMode: (mode) => { openMode = mode; },
     setArtworkThrows: (v) => { artworkThrows = !!v; },
@@ -1059,17 +1107,44 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
     await delay(5);
     assert.equal(t.openCalls.length, 4, `${tpl} Card B must remain clickable despite un-settled Card A open()`);
 
+    // Cross-media numeric ID isolation (movie:100 vs tv:100 must NOT share pending lock) + 10s fallback timer
+    const openBase = t.openCalls.length;
+    t.setOpenMode("async-pending");
+    t.triggerContent([{ id: 100, type: "tmdb", mediaType: "movie", title: "Movie100", posterPath: "https://img.test/m100.jpg" }]);
+    t.elements.open._listeners.click();
+    assert.equal(t.openCalls.length, openBase + 1);
+    assert.equal(t.activeTimerCount(), 1, `${tpl} pending open must register fallback timer`);
+    t.triggerContent([{ id: 100, type: "tmdb", mediaType: "tv", title: "Tv100", posterPath: "https://img.test/t100.jpg" }]);
+    t.setOpenMode("resolve");
+    t.elements.open._listeners.click();
+    await delay(5);
+    assert.equal(t.openCalls.length, openBase + 2, `${tpl} cross-media tv:100 must NOT share pending lock with movie:100`);
+    assert.equal(t.activeTimerCount(), 0, `${tpl} settled open must clearTimeout`);
+
+    // 10s fallback unlock clears pending lock when api.open never settles
+    t.setOpenMode("async-pending");
+    t.elements.open._listeners.click();
+    assert.equal(t.activeTimerCount(), 1);
+    t.elements.open._listeners.click();
+    assert.equal(t.openCalls.length, openBase + 3, `${tpl} second click while pending must be ignored`);
+    t.flushTimers(10000);
+    assert.equal(t.activeTimerCount(), 0, `${tpl} 10s fallback timer must fire and clear`);
+    t.setOpenMode("resolve");
+    t.elements.open._listeners.click();
+    await delay(5);
+    assert.equal(t.openCalls.length, openBase + 4, `${tpl} click must unlock after 10s fallback timeout`);
+
     // Missing item.id disables #open
     t.triggerContent([{ type: "tmdb", mediaType: "movie", title: "NoId" }]);
     assert.equal(t.elements.open.disabled, true, `${tpl} missing item.id must disable #open`);
 
-    // 2) Rating bounds & fallback order
-    for (const badRate of [0, -3, NaN, Infinity, 10.01]) {
+    // 2) Rating bounds & tiny positive rounding guard
+    for (const badRate of [0, -3, NaN, Infinity, 10.01, 0.01]) {
       t.triggerContent([{ id: 1, type: "tmdb", mediaType: "movie", title: "BadRate", rating: badRate, posterPath: "https://img.test/x.jpg", genreTitle: "2026" }]);
-      assert.equal(t.elements.rateBadge.textContent, "");
+      assert.equal(t.elements.rateBadge.textContent, "", `${tpl} rating ${badRate} must not render badge`);
     }
 
-    // 3) backdropPaths multi-entry fallback, background reset, & late onArtworkChanged recovery
+    // 3) backdropPaths multi-entry fallback, background reset, & late onArtworkChanged retry cap
     t.setCustomArtwork((src) => (src.includes("c1") ? { background: "#abcdef", bottomBlur: src + "?blur=1" } : null));
     t.triggerContent([{
       id: 2,
@@ -1080,43 +1155,52 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
       backdropPaths: ["https://img.test/b0.jpg", "https://img.test/b1.jpg"],
       genreTitle: "动作"
     }]);
-    if (tpl === "template-1.html") {
-      // order: c1, b0, b1
-      assert.equal(t.elements.card.style.backgroundColor, "#abcdef");
-      assert.equal(t.elements.art.getAttribute("src"), "https://img.test/c1.jpg?blur=1");
-      t.elements.art.onerror(); // -> raw c1
-      assert.equal(t.elements.art.getAttribute("src"), "https://img.test/c1.jpg");
-      t.elements.art.onerror(); // -> b0 (null artwork -> background must reset to DEFAULT_BG!)
-      assert.notEqual(t.elements.card.style.backgroundColor, "#abcdef", `${tpl} must reset backgroundColor when next candidate has null artwork`);
-      assert.equal(t.elements.art.getAttribute("src"), "https://img.test/b0.jpg");
-      t.elements.art.onerror(); // -> b1
-      assert.equal(t.elements.art.getAttribute("src"), "https://img.test/b1.jpg");
-      t.elements.art.onerror(); // -> all exhausted
-    } else {
-      // order: b0, b1, c1
-      assert.equal(t.elements.art.getAttribute("src"), "https://img.test/b0.jpg");
-      t.elements.art.onerror(); // -> b1
-      assert.equal(t.elements.art.getAttribute("src"), "https://img.test/b1.jpg");
-      t.elements.art.onerror(); // -> c1?blur=1
-      assert.equal(t.elements.card.style.backgroundColor, "#abcdef");
-      assert.equal(t.elements.art.getAttribute("src"), "https://img.test/c1.jpg?blur=1");
-      t.elements.art.onerror(); // -> raw c1
-      t.elements.art.onerror(); // -> all exhausted
-    }
-    assert.equal(t.elements.art.getAttribute("src"), undefined);
-    assert.equal(t.elements.art.style.display, "none");
+    const exhaustCoverFlow = () => {
+      if (tpl === "template-1.html") {
+        assert.equal(t.elements.card.style.backgroundColor, "#abcdef");
+        assert.equal(t.elements.art.getAttribute("src"), "https://img.test/c1.jpg?blur=1");
+        t.elements.art.onerror(); // -> raw c1
+        assert.equal(t.elements.art.getAttribute("src"), "https://img.test/c1.jpg");
+        t.elements.art.onerror(); // -> b0
+        assert.notEqual(t.elements.card.style.backgroundColor, "#abcdef", `${tpl} must reset backgroundColor when next candidate has null artwork`);
+        assert.equal(t.elements.art.getAttribute("src"), "https://img.test/b0.jpg");
+        t.elements.art.onerror(); // -> b1
+        assert.equal(t.elements.art.getAttribute("src"), "https://img.test/b1.jpg");
+        t.elements.art.onerror(); // -> exhausted
+      } else {
+        assert.equal(t.elements.art.getAttribute("src"), "https://img.test/b0.jpg");
+        t.elements.art.onerror(); // -> b1
+        assert.equal(t.elements.art.getAttribute("src"), "https://img.test/b1.jpg");
+        t.elements.art.onerror(); // -> c1?blur=1
+        assert.equal(t.elements.card.style.backgroundColor, "#abcdef");
+        assert.equal(t.elements.art.getAttribute("src"), "https://img.test/c1.jpg?blur=1");
+        t.elements.art.onerror(); // -> raw c1
+        t.elements.art.onerror(); // -> exhausted
+      }
+      assert.equal(t.elements.art.getAttribute("src"), undefined);
+      assert.equal(t.elements.art.style.display, "none");
+    };
+    exhaustCoverFlow();
 
-    // Late onArtworkChanged after candidates were exhausted must recover!
+    // Late onArtworkChanged recovers up to 2 exhausted retry rounds, then stops cleanly until next render()
     t.triggerArtwork();
-    assert.equal(t.elements.art.style.display, "block", `${tpl} late onArtworkChanged must recover after exhausted covers`);
+    assert.equal(t.elements.art.style.display, "block", `${tpl} late onArtworkChanged retry #1 must recover`);
+    exhaustCoverFlow();
+    t.triggerArtwork();
+    assert.equal(t.elements.art.style.display, "block", `${tpl} late onArtworkChanged retry #2 must recover`);
+    exhaustCoverFlow();
+    t.triggerArtwork();
+    assert.equal(t.elements.art.style.display, "none", `${tpl} exhausted artwork retries must cap at 2`);
 
-    // 4) api.artwork() sync throw + partial api.layout resilience
+    // 4) api.artwork() sync throw + partial api.layout + cornerRadius=0 resilience
     t.setArtworkThrows(true);
     t.triggerContent([{ id: 3, type: "tmdb", mediaType: "movie", title: "ArtThrow", posterPath: "https://img.test/ok.jpg", backdropPath: "https://img.test/ok.jpg", genreTitle: "2026 · 科幻" }]);
     assert.equal(t.elements.title.textContent, "ArtThrow");
     assert.equal(t.elements.art.getAttribute("src"), "https://img.test/ok.jpg");
 
-    t.triggerLayout({ width: 240 }); // partial layout without height/fontScale/cornerRadius!
+    t.triggerLayout({ width: 240, cornerRadius: 0 });
+    assert.equal(t.elements.open.style.borderRadius, "0px", `${tpl} cornerRadius: 0 must be honored`);
+    assert.equal(t.elements.focusRing.style.borderRadius, "0px", `${tpl} focusRing cornerRadius: 0 must be honored`);
     assert.ok(!String(t.elements.card.style.height).includes("undefined"), `${tpl} partial api.layout must not produce undefinedpx height`);
     assert.ok(!String(t.elements.epBadge.style.fontSize).includes("NaN"), `${tpl} partial api.layout must not produce NaNpx badge size`);
     assert.equal(t.elements.meta.style.display, "block", `${tpl} partial layout uses valid default height >= 160`);
@@ -1327,7 +1411,433 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   assert.ok(fwdIos && fwdIos.version === metaIos.version && fwdIos.url === "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js");
   assert.ok(fwdTvos && fwdTvos.version === metaTv.version && fwdTvos.url === "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.tv.js");
 
-  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.2.3 tests passed");
+  // --------------------------------------------------------------------------
+  // 7. v1.2.4 cross-review regressions (High #1-#3, Medium #4-#7, Core Low)
+  // --------------------------------------------------------------------------
+  // 7A. Douban pool homonym / unrated S2 / precision S2 / Stage 1B no-fallback
+  const poolBox = createCatalogSandbox(IOS_JS);
+  // Warm ONLY 2020 finished homonym -> 2026 lookup must return null
+  poolBox.ctx.upsertDoubanPool("同年异季测试", "", "tv", { score: 8.0, airedEp: 24, totalEp: 24, isFinished: true, year: "2020" });
+  assert.equal(poolBox.ctx.lookupDoubanPool("同年异季测试", "", "2026", "2026", "tv", 1), null, "2026 show must NOT inherit 2020 homonym episodes");
+  // Writing 2026 entry must NOT evict 2020 entry
+  poolBox.ctx.upsertDoubanPool("同年异季测试", "", "tv", { score: 7.4, airedEp: 3, totalEp: null, isFinished: false, year: "2026" });
+  const pool2020 = poolBox.ctx.lookupDoubanPool("同年异季测试", "", "2020", "2020", "tv", 1);
+  const pool2026 = poolBox.ctx.lookupDoubanPool("同年异季测试", "", "2026", "2026", "tv", 1);
+  assert.ok(pool2020 && pool2020.airedEp === 24 && pool2020.isFinished === true, "2026 upsert must preserve 2020 homonym bucket");
+  assert.ok(pool2026 && pool2026.airedEp === 3 && pool2026.isFinished === false, "2026 lookup must return 2026 bucket");
+
+  // Unrated/rated S2 non-strict base key must NOT overwrite S1 strict entry ("三体")
+  poolBox.ctx.upsertDoubanPool("三体", "", "tv", { score: 8.7, airedEp: 30, totalEp: 30, isFinished: true, year: "2023" });
+  poolBox.ctx.upsertDoubanPool("三体 第2季", "", "tv", { score: null, airedEp: 4, totalEp: 20, isFinished: false, year: "2026", inHotPool: true });
+  poolBox.ctx.upsertDoubanPool("三体 第2季", "", "tv", { score: 8.5, airedEp: 4, totalEp: 20, isFinished: false, year: "2023", inHotPool: true });
+  const santiS1 = poolBox.ctx.lookupDoubanPool("三体", "", "2023", "2023", "tv", 1);
+  assert.ok(santiS1 && santiS1.score === 8.7 && santiS1.totalEp === 30 && santiS1.isFinished === true && santiS1.exactSeasonMatch === true, "S2 upserts must NEVER overwrite S1 strict entry");
+
+  // Precision S2 upsert uses season suffix & never leaks unseasoned origTitle
+  const s2PrecBox = createCatalogSandbox(IOS_JS, {
+    onHttpGet: async (url) => {
+      if (url.includes("search/weixin")) return { status: 200, data: { subjects: { items: [] } } };
+      if (url.includes("subject_suggest")) {
+        return { status: 200, data: [{ id: "36001", title: "暗夜追凶 第二季", year: CUR_YEAR, episode: "12" }] };
+      }
+      if (url.includes("subject_abstract?subject_id=36001")) {
+        return { status: 200, data: { subject: { title: "暗夜追凶 第二季", rate: "8.9", episodes_count: "12" } } };
+      }
+      if (url.includes("rexxar/api/v2/tv/36001")) {
+        return { status: 200, data: { id: "36001", title: "暗夜追凶 第二季", rating: { value: 8.9, count: 3200 }, episodes_info: "全12集" } };
+      }
+    }
+  });
+  const s2Precision = await s2PrecBox.ctx.fetchDoubanPrecision({
+    title: "暗夜追凶", origTitle: "Night Tracker", imdbId: "", firstYear: PREV_2_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2
+  });
+  assert.ok(s2Precision && s2Precision.exactSeasonMatch === true && s2Precision.totalEp === 12 && s2Precision.isFinished === true);
+  const s1AfterS2Precision = s2PrecBox.ctx.lookupDoubanPool("暗夜追凶", "Night Tracker", PREV_2_YEAR, PREV_2_YEAR, "tv", 1);
+  assert.ok(!s1AfterS2Precision || (!s1AfterS2Precision.totalEp && !s1AfterS2Precision.exactSeasonMatch), "precision S2 upsert must NOT leak S2 episodes into S1/unseasoned lookup");
+  const s2FromPool = s2PrecBox.ctx.lookupDoubanPool("暗夜追凶", "Night Tracker", PREV_2_YEAR, CUR_YEAR, "tv", 2);
+  assert.ok(s2FromPool && s2FromPool.exactSeasonMatch === true && s2FromPool.totalEp === 12 && s2FromPool.isFinished === true, "precision S2 upsert must hit exact S2 pool key");
+
+  // Stage 1B narrowed airDate + season=2 must drop Stage 1A wide-year pool hit (no || c.dbInfo)
+  const stage1bBox = createCatalogSandbox(IOS_JS, {
+    onTmdbGet: (apiPath) => {
+      if (apiPath === "discover/tv") {
+        return {
+          results: [{
+            id: 9201,
+            name: "同名老新剧",
+            original_name: "Twin Show",
+            first_air_date: `${PREV_4_YEAR}-01-01`,
+            popularity: 200,
+            vote_average: 8.1,
+            vote_count: 60,
+            genre_ids: [18],
+            origin_country: ["US"],
+            poster_path: "/t9201_p.jpg",
+            backdrop_path: "/t9201_b.jpg",
+            overview: "Stage 1B 收窄年份验证"
+          }]
+        };
+      }
+      if (apiPath === "tv/9201") {
+        return {
+          id: 9201,
+          name: "同名老新剧",
+          original_name: "Twin Show",
+          status: "Returning Series",
+          first_air_date: `${PREV_4_YEAR}-01-01`,
+          last_episode_to_air: { season_number: 2, episode_number: 4, air_date: `${PREV_2_YEAR}-05-01` },
+          next_episode_to_air: { season_number: 2, episode_number: 5, air_date: TOMORROW },
+          seasons: [{ season_number: 1, episode_count: 10 }, { season_number: 2, episode_count: 12 }],
+          number_of_episodes: 22,
+          external_ids: {},
+          images: { backdrops: [], posters: [] }
+        };
+      }
+    }
+  });
+  stage1bBox.ctx.upsertDoubanPool("同名老新剧", "", "tv", { score: 9.0, airedEp: 10, totalEp: 10, isFinished: true, year: CUR_YEAR, inHotPool: true });
+  const stage1bRes = await stage1bBox.ctx.overseasDramaLatest({ page: 1 });
+  const s9201 = stage1bRes.find((x) => x.id === 9201);
+  assert.ok(s9201 && s9201.genreTitle.includes("S2 更至4集") && !s9201.genreTitle.includes("全10集"), `Stage 1B must NOT keep Stage 1A homonym poolHit, got ${s9201 && s9201.genreTitle}`);
+
+  // 7B. Concurrent & out-of-order pagination, single-page TTL, and detail-failure seen recording
+  const makePageMovieOrTv = (id, name, mt = "tv") => (mt === "tv"
+    ? { id, name, original_name: name, first_air_date: YEST, popularity: 150, vote_average: 8.2, vote_count: 50, genre_ids: [99], origin_country: ["GB"], poster_path: `/p${id}.jpg`, backdrop_path: `/b${id}.jpg` }
+    : { id, title: name, original_title: name, release_date: YEST, popularity: 150, vote_average: 8.2, vote_count: 50, genre_ids: [99], poster_path: `/p${id}.jpg`, backdrop_path: `/b${id}.jpg` });
+  const concSingleBox = createCatalogSandbox(IOS_JS, {
+    onTmdbGet: async (apiPath, params) => {
+      if (apiPath === "discover/tv") {
+        if (Number(params.page) === 1) {
+          await delay(90);
+          return { results: [makePageMovieOrTv(2001, "剧A"), makePageMovieOrTv(2003, "重叠剧")] };
+        }
+        await delay(5);
+        return { results: [makePageMovieOrTv(2003, "重叠剧"), makePageMovieOrTv(6001, "剧B")] };
+      }
+    }
+  });
+  const [concP1, concP2] = await Promise.all([
+    concSingleBox.ctx.overseasDramaLatest({ page: 1 }),
+    concSingleBox.ctx.overseasDramaLatest({ page: 2 })
+  ]);
+  assert.deepEqual(Array.from(concP1, (x) => x.id), [2001, 2003]);
+  assert.deepEqual(Array.from(concP2, (x) => x.id), [6001], "concurrent p2 must wait for p1 and exclude p1 IDs");
+  assert.deepEqual(Array.from(await concSingleBox.ctx.overseasDramaLatest({ page: 2 }), (x) => x.id), [6001]);
+
+  const concMixBox = createCatalogSandbox(IOS_JS, {
+    onTmdbGet: async (apiPath, params) => {
+      if (apiPath === "discover/tv") {
+        if (Number(params.page) === 1) {
+          await delay(90);
+          return { results: [makePageMovieOrTv(2003, "重叠纪录剧", "tv")] };
+        }
+        await delay(5);
+        return { results: [makePageMovieOrTv(2003, "重叠纪录剧", "tv"), makePageMovieOrTv(6001, "新纪录剧", "tv")] };
+      }
+      if (apiPath === "discover/movie") {
+        if (Number(params.page) === 1) {
+          await delay(90);
+          return { results: [makePageMovieOrTv(1003, "重叠纪录片", "movie")] };
+        }
+        await delay(5);
+        return { results: [makePageMovieOrTv(1003, "重叠纪录片", "movie"), makePageMovieOrTv(5001, "新纪录片", "movie")] };
+      }
+    }
+  });
+  const [mixP1, mixP2] = await Promise.all([
+    concMixBox.ctx.documentaryLatest({ doc_type: "all", page: 1 }),
+    concMixBox.ctx.documentaryLatest({ doc_type: "all", page: 2 })
+  ]);
+  const mixP1Set = new Set(mixP1.map((x) => x.id));
+  assert.ok(!mixP2.some((x) => mixP1Set.has(x.id)), "mixed concurrent p2 must not duplicate mixed p1 items");
+  assert.ok(!(await concMixBox.ctx.documentaryLatest({ doc_type: "all", page: 2 })).some((x) => mixP1Set.has(x.id)));
+
+  // Out-of-order sequential: p2 first -> p1 -> p2 again (must invalidate old p2 cache!)
+  const oooBox = createCatalogSandbox(IOS_JS, {
+    onTmdbGet: (apiPath, params) => {
+      if (apiPath === "discover/tv") {
+        if (Number(params.page) === 1) return { results: [makePageMovieOrTv(2001, "剧A"), makePageMovieOrTv(2003, "重叠剧")] };
+        return { results: [makePageMovieOrTv(2003, "重叠剧"), makePageMovieOrTv(6001, "剧B")] };
+      }
+    }
+  });
+  assert.equal((await oooBox.ctx.overseasDramaLatest({ page: 2 })).some((x) => x.id === 2003), true);
+  assert.equal((await oooBox.ctx.overseasDramaLatest({ page: 1 })).some((x) => x.id === 2003), true);
+  assert.deepEqual(Array.from(await oooBox.ctx.overseasDramaLatest({ page: 2 }), (x) => x.id), [6001], "p1 write must invalidate stale cached p2");
+
+  // Single-page TTL independence (p2 must NOT extend p1 TTL)
+  const ttlKey = "cat:overseasDrama:tv:v5:hot_recent";
+  const oldP1Ts = Date.now() - (5 * 60 * 1000);
+  oooBox.ctx.recordPageSeenIds(ttlKey, 1, [2001, 2003], oldP1Ts);
+  oooBox.ctx.recordPageSeenIds(ttlKey, 2, [6001], Date.now());
+  const p1TsAfterP2 = oooBox.evalInSandbox(`CATEGORY_PAGE_SEEN.get(${JSON.stringify(ttlKey)}).pages.get(1).ts`);
+  assert.equal(p1TsAfterP2, oldP1Ts, "recording p2 must NOT extend p1 timestamp");
+  oooBox.evalInSandbox(`CATEGORY_PAGE_SEEN.get(${JSON.stringify(ttlKey)}).pages.get(1).ts = Date.now() - (CATEGORY_TTL_MS + 1000);`);
+  const p3Seen = oooBox.ctx.getPriorSeenIds(ttlKey, 3);
+  assert.equal(p3Seen.has(2001), false, "expired p1 IDs must drop after 10m");
+  assert.equal(p3Seen.has(6001), true, "fresh p2 IDs must remain active");
+
+  // Detail failure on p1 still records returned IDs for p2, without caching degraded p1
+  const failDetPageBox = createCatalogSandbox(IOS_JS, {
+    failOnceTvId: 2001,
+    onTmdbGet: (apiPath, params) => {
+      if (apiPath === "discover/tv") {
+        if (Number(params.page) === 1) return { results: [makePageMovieOrTv(2001, "暗夜追凶")] };
+        return { results: [makePageMovieOrTv(2001, "暗夜追凶"), makePageMovieOrTv(6001, "剧B")] };
+      }
+    }
+  });
+  const fP1 = await failDetPageBox.ctx.overseasDramaLatest({ page: 1 });
+  assert.ok(fP1.some((x) => x.id === 2001) && !fP1[0].genreTitle.includes("S2 全12集"));
+  const fP2 = await failDetPageBox.ctx.overseasDramaLatest({ page: 2 });
+  assert.deepEqual(Array.from(fP2, (x) => x.id), [6001], "p2 must exclude IDs already returned by degraded p1");
+  const fP1Retry = await failDetPageBox.ctx.overseasDramaLatest({ page: 1 });
+  assert.ok(fP1Retry[0].genreTitle.includes("S2 全12集"), "degraded p1 must NOT poison CATEGORY_CACHE");
+
+  // 7C. Douban GET 403/429 queued storm short-circuit inside DOUBAN_GATE
+  const stormBox = createCatalogSandbox(IOS_JS, {
+    onHttpGet: async () => {
+      await delay(30);
+      return { status: 403, data: {} };
+    }
+  });
+  const stormRes = await Promise.all(
+    Array.from({ length: 15 }, (_, i) => stormBox.ctx.doubanRequestRaw("GET", `https://movie.douban.com/j/subject_abstract?subject_id=${10000 + i}`))
+  );
+  assert.ok(stormRes.every((r) => !r.ok && r.rateLimited), "all queued GETs should abort with rateLimited after first wave 403");
+  assert.ok(stormBox.httpCalls.length <= 5, `403 backoff inside DOUBAN_GATE must cap wave to <= 5 requests, got ${stormBox.httpCalls.length}`);
+  assert.equal(stormBox.evalInSandbox("DOUBAN_GET_LIMIT_STREAK"), 1, "single wave 403 must increment DOUBAN_GET_LIMIT_STREAK only once");
+
+  // 7D. Channel 1 & Channel 3 partial failure must NOT write negative cache
+  let partialMode = "fail";
+  const negCacheBox = createCatalogSandbox(IOS_JS, {
+    onHttpGet: async (url) => {
+      await delay(2);
+      if (url.includes("subject_abstract?subject_id=1810001")) {
+        return { status: 200, data: { subject: { title: "部分失败剧A", rate: "" } } };
+      }
+      if (url.includes("rexxar/api/v2/") && url.includes("1810001")) {
+        return partialMode === "fail"
+          ? { status: 503, data: {} }
+          : { status: 200, data: { id: "1810001", title: "部分失败剧A", rating: { value: 8.6, count: 1000 }, episodes_info: "全10集" } };
+      }
+      if (url.includes("subject_abstract?subject_id=1810003") || (url.includes("rexxar/api/v2/") && url.includes("1810003"))) {
+        return partialMode === "fail"
+          ? { status: 503, data: {} }
+          : { status: 200, data: { subject: { title: "部分失败剧C", rate: "8.9" }, id: "1810003", title: "部分失败剧C", rating: { value: 8.9, count: 800 } } };
+      }
+      if (url.includes("subject_suggest?q=" + encodeURIComponent("变体失败剧 第2季"))) {
+        return { status: 200, data: [] };
+      }
+      if (url.includes("subject_suggest?q=" + encodeURIComponent("变体失败剧"))) {
+        return partialMode === "fail"
+          ? { status: 503, data: {} }
+          : { status: 200, data: [{ id: "1810002", title: "变体失败剧", year: CUR_YEAR }] };
+      }
+      if (url.includes("subject_abstract?subject_id=1810002") || (url.includes("rexxar/api/v2/") && url.includes("1810002"))) {
+        return { status: 200, data: { subject: { title: "变体失败剧", rate: "8.3" }, id: "1810002", title: "变体失败剧", rating: { value: 8.3, count: 900 } } };
+      }
+    },
+    onHttpPost: async (url) => {
+      await delay(2);
+      if (url.includes("tt81003")) {
+        return { status: 200, data: { id: "https://movie.douban.com/subject/1810003/", title: "部分失败剧C", rating: { average: "0" } } };
+      }
+    }
+  });
+  assert.equal(await negCacheBox.ctx.fetchDoubanDetailBySubjectId("1810001", "tv"), null, "abstract empty + Rexxar 503 must return null, not confirmedEmpty");
+  assert.equal(await negCacheBox.ctx.fetchDoubanPrecision({ title: "变体失败剧", origTitle: "", imdbId: "", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2 }), null);
+  assert.equal(await negCacheBox.ctx.fetchDoubanPrecision({ title: "部分失败剧C", origTitle: "", imdbId: "tt81003", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "movie", seasonNum: 1 }), null);
+  partialMode = "recover";
+  const recA = await negCacheBox.ctx.fetchDoubanDetailBySubjectId("1810001", "tv");
+  const recB = await negCacheBox.ctx.fetchDoubanPrecision({ title: "变体失败剧", origTitle: "", imdbId: "", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2 });
+  const recC = await negCacheBox.ctx.fetchDoubanPrecision({ title: "部分失败剧C", origTitle: "", imdbId: "tt81003", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "movie", seasonNum: 1 });
+  assert.equal(recA && recA.score, 8.6);
+  assert.equal(recB && recB.score, 8.3, "Channel 3 variant 503 must NOT write negative cache");
+  assert.equal(recC && recC.score, 8.9, "Channel 1 detail 503 must NOT be masked as confirmedEmpty by empty suggest");
+
+  // 7E. Overseas movie page >= 2 CN page=1 exclusion, widerQuery retroactive prune, fail-closed & backfill
+  let fail9504Once = true;
+  const mvTopRaw = [
+    { id: 9501, title: "高分隐藏国产片", original_title: "Hidden CN", release_date: DAYS_10_AGO, popularity: 120, vote_average: 9.0, vote_count: 50, genre_ids: [18], poster_path: "/m9501.jpg", backdrop_path: "/b9501.jpg" },
+    { id: 9503, title: "第一页国产大片", original_title: "CN Top1", release_date: DAYS_10_AGO, popularity: 115, vote_average: 8.9, vote_count: 50, genre_ids: [18], poster_path: "/m9503.jpg", backdrop_path: "/b9503.jpg" },
+    { id: 9504, title: "详情超时海外片", original_title: "Timeout Movie", release_date: DAYS_10_AGO, popularity: 110, vote_average: 8.8, vote_count: 50, genre_ids: [18], poster_path: "/m9504.jpg", backdrop_path: "/b9504.jpg" }
+  ];
+  for (let id = 9505; id <= 9514; id++) {
+    mvTopRaw.push({ id, title: `海外片_${id}`, original_title: `Overseas ${id}`, release_date: DAYS_10_AGO, popularity: 100 - (id - 9505), vote_average: 8.7 - (id - 9505) * 0.05, vote_count: 40, genre_ids: [18], poster_path: `/m${id}.jpg`, backdrop_path: `/b${id}.jpg` });
+  }
+  const mvWiderExtra = [];
+  for (let id = 9515; id <= 9526; id++) {
+    mvWiderExtra.push({ id, title: `补位海外片_${id}`, original_title: `Backfill ${id}`, release_date: DAYS_10_AGO, popularity: 80 - (id - 9515), vote_average: 7.5 - (id - 9515) * 0.05, vote_count: 35, genre_ids: [18], poster_path: `/m${id}.jpg`, backdrop_path: `/b${id}.jpg` });
+  }
+  const mvCnBox = createCatalogSandbox(IOS_JS, {
+    onTmdbGet: async (apiPath, params) => {
+      if (apiPath === "discover/movie") {
+        const isWider = Boolean(params["primary_release_date.gte"] && params["primary_release_date.gte"] < DAYS_120_AGO);
+        if (params.with_origin_country === "CN") {
+          if (isWider && Number(params.page) === 2) return { results: [{ id: 9501 }] };
+          if (!isWider && Number(params.page) === 1) return { results: [{ id: 9503 }] };
+          return { results: [] };
+        }
+        if (params.sort_by === "vote_average.desc") return { results: mvTopRaw };
+        if (isWider) return { results: mvWiderExtra };
+        return { results: [] };
+      }
+      if (apiPath.startsWith("movie/")) {
+        const id = Number(apiPath.split("/")[1]);
+        if (id === 9504 && fail9504Once) {
+          fail9504Once = false;
+          throw new Error("simulated timeout for 9504");
+        }
+        if (id === 9501 || id === 9503) {
+          return { id, title: "国产漏网片", original_title: "CN", release_date: DAYS_10_AGO, origin_country: ["CN"], vote_average: 9.0, vote_count: 50, imdb_id: "", images: { backdrops: [], posters: [] } };
+        }
+        return { id, title: `海外_${id}`, original_title: `OS ${id}`, release_date: DAYS_10_AGO, origin_country: ["US"], vote_average: 8.0, vote_count: 40, imdb_id: "", images: { backdrops: [], posters: [] } };
+      }
+    }
+  });
+  const mvP2Res = await mvCnBox.ctx.overseasMovieLatest({ page: 2, sort_mode: "top_rated" });
+  assert.ok(mvCnBox.tmdbCalls.some((c) => c.path === "discover/movie" && c.params.with_origin_country === "CN" && c.params.page === 1), "overseas movie page>=2 must query CN page=1");
+  assert.ok(!mvP2Res.some((x) => x.id === 9501 || x.id === 9503 || x.id === 9504), "must prune widerQuery CN 9501, CN-p1 9503, and unverified timed-out 9504");
+  assert.equal(mvP2Res.length, 20, "must backfill dropped/CN slots up to 20 overseas movies");
+  assert.ok(mvP2Res.some((x) => x.id === 9524), "backfill must promote candidate #21+ (9524)");
+  const mvP2Retry = await mvCnBox.ctx.overseasMovieLatest({ page: 2, sort_mode: "top_rated" });
+  assert.ok(mvP2Retry.some((x) => x.id === 9504), "detail timeout on 9504 must skip CATEGORY_CACHE and recover on retry");
+
+  // 7F. TV season scan failure non-caching + nextEp cross-season + S0 & unaired S3 + Douban isFinished vs future schedule
+  let seasonFail9601 = true;
+  const tvEdgeBox = createCatalogSandbox(IOS_JS, {
+    onTmdbGet: (apiPath) => {
+      if (apiPath === "tv/9601") {
+        return {
+          id: 9601, name: "分季扫描失败剧", status: "Returning Series", first_air_date: YEST,
+          last_episode_to_air: { season_number: 1, episode_number: 6, air_date: YEST },
+          next_episode_to_air: { season_number: 1, episode_number: 7, air_date: TODAY },
+          seasons: [{ season_number: 1, episode_count: 12 }], number_of_episodes: 12,
+          external_ids: {}, images: { backdrops: [], posters: [] }
+        };
+      }
+      if (apiPath === "tv/9601/season/1") {
+        if (seasonFail9601) {
+          seasonFail9601 = false;
+          throw new Error("season timeout");
+        }
+        return { episodes: Array.from({ length: 8 }, (_, idx) => ({ episode_number: idx + 1, air_date: TODAY })) };
+      }
+      if (apiPath === "tv/9602") {
+        // S2 completed 12/12, future S3E1 scheduled -> S2 must still be S2 全12集!
+        return {
+          id: 9602, name: "跨季待播剧", status: "Returning Series", first_air_date: `${PREV_2_YEAR}-01-01`,
+          last_episode_to_air: { season_number: 2, episode_number: 12, air_date: DAYS_20_AGO },
+          next_episode_to_air: { season_number: 3, episode_number: 1, air_date: TOMORROW },
+          seasons: [{ season_number: 1, episode_count: 10 }, { season_number: 2, episode_count: 12 }, { season_number: 3, episode_count: 12 }],
+          external_ids: {}, images: { backdrops: [], posters: [] }
+        };
+      }
+      if (apiPath === "tv/9603") {
+        // Regular S2E8 (yesterday) must NOT be replaced by S0E1 special (today)
+        return {
+          id: 9603, name: "特别篇同日剧", status: "Returning Series", first_air_date: `${PREV_1_YEAR}-01-01`,
+          last_episode_to_air: { season_number: 2, episode_number: 8, air_date: YEST },
+          next_episode_to_air: { season_number: 0, episode_number: 1, air_date: TODAY },
+          seasons: [{ season_number: 1, episode_count: 10 }, { season_number: 2, episode_count: 12 }],
+          external_ids: {}, images: { backdrops: [], posters: [] }
+        };
+      }
+      if (apiPath === "tv/9603/season/2") {
+        return { episodes: Array.from({ length: 8 }, (_, idx) => ({ episode_number: idx + 1, air_date: YEST })) };
+      }
+      if (apiPath === "tv/9604") {
+        // lastEp is S0, S3 has future air_date -> must pick aired S2, NOT unaired S3
+        return {
+          id: 9604, name: "特别篇与未来季剧", status: "Returning Series", first_air_date: `${PREV_2_YEAR}-01-01`,
+          last_episode_to_air: { season_number: 0, episode_number: 2, air_date: YEST },
+          next_episode_to_air: { season_number: 3, episode_number: 1, air_date: `${NEXT_1_YEAR}-01-01` },
+          seasons: [
+            { season_number: 1, episode_count: 10, air_date: `${PREV_2_YEAR}-01-01` },
+            { season_number: 2, episode_count: 12, air_date: `${PREV_1_YEAR}-02-01` },
+            { season_number: 3, episode_count: 8, air_date: `${NEXT_1_YEAR}-01-01` }
+          ],
+          external_ids: {}, images: { backdrops: [], posters: [] }
+        };
+      }
+      if (apiPath === "tv/9604/season/2") {
+        return { episodes: Array.from({ length: 12 }, (_, idx) => ({ episode_number: idx + 1, air_date: `${PREV_1_YEAR}-03-01` })) };
+      }
+    }
+  });
+  const tv9601Partial = await tvEdgeBox.ctx.fetchTvDetailInfo(9601);
+  assert.ok(tv9601Partial && tv9601Partial._partial === true && tv9601Partial.episode === 7);
+  const tv9601Recovered = await tvEdgeBox.ctx.fetchTvDetailInfo(9601);
+  assert.ok(tv9601Recovered && !tv9601Recovered._partial && tv9601Recovered.episode === 8, "failed season scan must NOT cache degraded tv/9601");
+
+  const builtPartialVideo = tvEdgeBox.ctx.buildVideoItem(
+    { raw: { id: 9601, genre_ids: [18] }, title: "分季扫描失败剧" },
+    "tv", tv9601Partial, null, { today: TODAY, yest: YEST }
+  );
+  assert.equal(builtPartialVideo.item._partial, undefined, "_partial must NEVER leak onto VideoItem");
+
+  const tv9602Info = await tvEdgeBox.ctx.fetchTvDetailInfo(9602);
+  assert.equal(tv9602Info.hasFutureNextEp, false, "future nextEp in S3 must NOT set hasFutureNextEp for S2");
+  assert.equal(tvEdgeBox.ctx.buildCalibratedTvStatus(tv9602Info, null, false).epLabel, "S2 全12集");
+
+  const tv9603Info = await tvEdgeBox.ctx.fetchTvDetailInfo(9603);
+  assert.equal(tv9603Info.season, 2);
+  assert.equal(tv9603Info.episode, 8, "today S0 nextEp must NOT clobber regular S2E8");
+
+  const tv9604Info = await tvEdgeBox.ctx.fetchTvDetailInfo(9604);
+  assert.equal(tv9604Info.season, 2, "must select aired S2 instead of unaired future S3");
+  assert.equal(tv9604Info.episode, 12);
+
+  const sameSeasonScheduled = tvEdgeBox.ctx.buildCalibratedTvStatus(
+    { season: 1, episode: 4, seasonTotal: 12, isEnded: false, hasFutureNextEp: true, airDate: TODAY },
+    { score: 8.5, airedEp: 4, totalEp: 12, isFinished: true, exactSeasonMatch: true },
+    false
+  );
+  assert.equal(sameSeasonScheduled.epLabel, "更至4集", "Douban isFinished must NOT override active same-season future schedule");
+
+  // 7G. IMDb POST HTTP 400 + code 5000 vs HTTP 500 circuit breaker, plus Core Low checks
+  let imdbPostMode = "400_5000";
+  const imdbBox = createCatalogSandbox(IOS_JS, {
+    onHttpPost: async (url) => {
+      if (url.includes("tt8880005")) {
+        return { status: 200, data: { id: "https://api.douban.com/v2/movie/8880005", rating: { average: "8.8", numRaters: 2000 } } };
+      }
+      if (imdbPostMode === "400_5000") return { status: 400, data: { code: 5000, msg: "movie_not_found" } };
+      if (imdbPostMode === "200_5000") return { status: 200, data: { code: 5000, msg: "movie_not_found" } };
+      if (imdbPostMode === "500") return { status: 500, data: { code: 999, msg: "internal_error" } };
+    }
+  });
+  for (const mode of ["400_5000", "200_5000"]) {
+    imdbPostMode = mode;
+    for (let i = 1; i <= 4; i++) await imdbBox.ctx.fetchDoubanByImdbDirect(`tt888100${i}`, "movie");
+    const okAfterNotFound = await imdbBox.ctx.fetchDoubanByImdbDirect("tt8880005", "movie");
+    assert.equal(okAfterNotFound && okAfterNotFound.score, 8.8, `IMDb POST ${mode} x4 must NOT trip circuit`);
+  }
+  imdbPostMode = "500";
+  for (let i = 1; i <= 4; i++) await imdbBox.ctx.fetchDoubanByImdbDirect(`tt888200${i}`, "movie");
+  const postsBeforeCircuitSkip = imdbBox.httpCalls.filter((c) => c.method === "POST").length;
+  await imdbBox.ctx.fetchDoubanByImdbDirect("tt8880005", "movie");
+  const postsAfterCircuitSkip = imdbBox.httpCalls.filter((c) => c.method === "POST").length;
+  assert.equal(postsAfterCircuitSkip, postsBeforeCircuitSkip, "4 real HTTP 500 responses must trip 30m IMDb POST circuit");
+
+  assert.equal(ios.ctx.titleMatchStrength("阿尔法：起源", "阿尔法", ""), 2, "titleMatchStrength must prefer exact key(2) over prefix(1)");
+  assert.equal(ios.ctx.titleMatchStrength("It: Chapter Two", "It", ""), 0, "extractMainBeforeColon must NOT match short <4 non-CJK prefix");
+  assert.equal(ios.ctx.parseSafePage(501), 1, "parseSafePage > 500 must sanitize to 1");
+  assert.equal(ios.ctx.parseSafeMinVotes("0x10", 8), 8, "parseSafeMinVotes must reject non-decimal hex strings");
+
+  // tvOS log prefix check (captures error without polluting stderr)
+  const tvErrBox = createCatalogSandbox(TVOS_JS, { captureErrors: true });
+  assert.equal(tvErrBox.evalInSandbox("LOG_PREFIX"), "[jcc.private.cinema.tv]");
+  await assert.rejects(() => tvErrBox.ctx.overseasMovieLatest({
+    get min_votes() { throw new Error("simulated tvos crash"); }
+  }));
+  assert.ok(
+    tvErrBox.errorLogs.some((ln) => ln.includes("[jcc.private.cinema.tv][overseasMovieLatest]")),
+    `tvOS error log must use [jcc.private.cinema.tv], got: ${tvErrBox.errorLogs.join(" | ")}`
+  );
+
+  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.2.4 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);

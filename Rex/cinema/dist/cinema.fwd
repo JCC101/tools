@@ -6,18 +6,18 @@
     {
       "id": "jcc.private.cinema",
       "title": "私人影院 (iOS)",
-      "description": "作者：JCC101｜v1.2.3 iOS 暗夜极简版：9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
+      "description": "作者：JCC101｜v1.2.4 iOS 暗夜极简版：9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
       "requiredVersion": "0.0.1",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "author": "JCC101",
       "url": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js"
     },
     {
       "id": "jcc.private.cinema.tv",
       "title": "私人影院 (tvOS)",
-      "description": "作者：JCC101｜v1.2.3 Apple TV 原生巨幕版：9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
+      "description": "作者：JCC101｜v1.2.4 Apple TV 原生巨幕版：9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
       "requiredVersion": "0.0.1",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "author": "JCC101",
       "url": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.tv.js"
     }

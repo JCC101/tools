@@ -58,7 +58,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
 (function(){
   var DEFAULT_BG='#0d1016', DEFAULT_W=384, DEFAULT_H=216;
   var api=window.RexWidget, selected=null, pending=false, pendingItemId=null, pendingTimer=null, openToken=0, hasMeta=false, curHeight=DEFAULT_H, renderSeq=0;
-  var coverCandidates=[], coverIdx=0, failedUrls={};
+  var coverCandidates=[], coverIdx=0, failedUrls={}, artworkExhaustedRetries=0;
   function el(id){return document.getElementById(id);}
   function clearPendingOpen(){
     pending=false;
@@ -125,8 +125,9 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
         out.ep=(typeof item.season==='number' && item.season>1?'S'+item.season+' ':'')+'更至'+item.episode+'集';
       }
     }
-    if(!out.ratingText && typeof item.rating==='number' && !isNaN(item.rating) && item.rating>0 && item.rating<=10){
-      out.ratingText='TMDB '+item.rating.toFixed(1);
+    if(!out.ratingText && typeof item.rating==='number' && isFinite(item.rating) && item.rating>0 && item.rating<=10){
+      var fixedRate=item.rating.toFixed(1);
+      if(parseFloat(fixedRate)>0)out.ratingText='TMDB '+fixedRate;
     }
     var rawDate=item.releaseDate?String(item.releaseDate).slice(0,10):'';
     if(!out.dateText && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)){
@@ -149,6 +150,11 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
   }
   function hasValidItemId(item){
     return !!(item && item.id!=null && String(item.id).trim()!=='');
+  }
+  function itemLockKey(item){
+    if(!hasValidItemId(item))return null;
+    var kind=(item.mediaType || item.type || '').toString().trim();
+    return kind+':'+String(item.id).trim();
   }
   function syncOpenButton(btn, item){
     if(!hasValidItemId(item)){
@@ -216,6 +222,8 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
   function refreshArtwork(){
     if(!selected || !coverCandidates.length)return;
     if(coverIdx>=coverCandidates.length){
+      if(artworkExhaustedRetries>=2)return;
+      artworkExhaustedRetries++;
       failedUrls={};
       applyCover(0, false, renderSeq);
       return;
@@ -226,7 +234,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     var mySeq=++renderSeq;
     var page=api.content;
     selected=page && page.items && page.items[0];
-    var nextId=hasValidItemId(selected)?String(selected.id).trim():null;
+    var nextId=itemLockKey(selected);
     if(!nextId || nextId!==pendingItemId){
       openToken++;
       clearPendingOpen();
@@ -246,7 +254,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     el('title').textContent=''; metaEl.textContent=''; metaEl.className='meta';
     syncOpenButton(openEl, selected);
     el('card').style.backgroundColor=DEFAULT_BG;
-    coverCandidates=[]; coverIdx=0; failedUrls={};
+    coverCandidates=[]; coverIdx=0; failedUrls={}; artworkExhaustedRetries=0;
     if(!selected)return;
 
     coverCandidates=pickCoverCandidates(selected);
@@ -301,7 +309,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     var pad=Math.max(11,Math.min(22,Math.round(w*0.045)));
     var titleSz=Math.round(Math.min(25,Math.max(16,h*0.105))*scale);
     var badgeSz=Math.round(Math.min(13,Math.max(10,h*0.044))*scale)+'px';
-    var radius=(typeof rawL.cornerRadius==='number' && isFinite(rawL.cornerRadius) && rawL.cornerRadius>0)?rawL.cornerRadius:14;
+    var radius=(typeof rawL.cornerRadius==='number' && isFinite(rawL.cornerRadius) && rawL.cornerRadius>=0)?rawL.cornerRadius:14;
 
     el('card').style.height=h+'px';
     el('info').style.left=el('info').style.right=pad+'px';
@@ -324,7 +332,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     if(!hasValidItemId(selected) || pending)return;
     var myOpenToken=++openToken;
     pending=true;
-    pendingItemId=String(selected.id).trim();
+    pendingItemId=itemLockKey(selected);
     if(typeof setTimeout==='function'){
       pendingTimer=setTimeout(function(){
         if(myOpenToken!==openToken)return;
