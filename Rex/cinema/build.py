@@ -4,15 +4,15 @@
 import base64
 import json
 import math
+import os
 import re
-import shutil
 import struct
 import tempfile
 import zipfile
 import zlib
 from pathlib import Path
 
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 AUTHOR = "JCC101"
 BASE_DIR = Path(__file__).resolve().parent
 SRC_DIR = BASE_DIR / "src"
@@ -179,7 +179,7 @@ def build_widget_metadata(platform: str) -> dict:
             {
                 "name": "emby_url",
                 "title": "Emby 服务器地址",
-                "description": "可选，填写如 https://emby.example.com 或 http://192.168.1.10:8096（公网域名默认HTTPS，局域网/IP默认HTTP；不填则第1排自动回退全网追更）",
+                "description": "可选，填写如 https://emby.example.com 或 http://192.168.1.10:8096（公网域名/公网IP默认HTTPS，局域网私网IP/.local/.lan默认HTTP；不填则第1排自动回退全网追更）",
                 "type": "input",
                 "value": "",
             },
@@ -193,7 +193,7 @@ def build_widget_metadata(platform: str) -> dict:
             {
                 "name": "emby_username",
                 "title": "Emby 用户名",
-                "description": "无 API Key 时用于账号密码登录；若同时填了 API Key，将严格校验并仅读取该用户名对应的库视图",
+                "description": "无 API Key 时用于账号密码登录；若同时填了 API Key（包括搭配 Emby 用户 ID），将严格校验并仅读取该用户名对应的库视图",
                 "type": "input",
                 "value": "",
             },
@@ -207,7 +207,7 @@ def build_widget_metadata(platform: str) -> dict:
             {
                 "name": "emby_user_id",
                 "title": "Emby 用户 ID（可选）",
-                "description": "可选，仅在使用无法列出用户的静态 API Key 时填写（优先于用户名匹配）",
+                "description": "可选，仅在使用无法列出用户的静态 API Key 时填写（未填用户名时可跳过 /Users 列表直接读取该 ID）",
                 "type": "input",
                 "value": "",
             },
@@ -228,6 +228,37 @@ def build_widget_metadata(platform: str) -> dict:
                         "enumOptions": banner_options,
                     },
                     {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "scope",
+                        "title": "内容范围（最近入库/纪录片用）",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": [
+                            {"title": "全部", "value": "all"},
+                            {"title": "仅剧集 / 动漫", "value": "tv"},
+                            {"title": "仅电影", "value": "movie"},
+                        ],
+                    },
+                    {
+                        "name": "enrich_douban",
+                        "title": "豆瓣评分增强（Emby 最近入库用）",
+                        "type": "enumeration",
+                        "value": "on",
+                        "enumOptions": [
+                            {"title": "开启（匹配豆瓣评分与双源全集）", "value": "on"},
+                            {"title": "关闭（仅 TMDB/Emby 元数据，极速）", "value": "off"},
+                        ],
+                    },
+                    {
+                        "name": "allow_title_search",
+                        "title": "允许片名匹配 TMDB（Emby 最近入库用）",
+                        "type": "enumeration",
+                        "value": "on",
+                        "enumOptions": [
+                            {"title": "开启（本地缺 TMDB/IMDb ID 时按片名+年份查找）", "value": "on"},
+                            {"title": "关闭（仅使用已有 TMDB/IMDb ID，不外发本地自定义片名）", "value": "off"},
+                        ],
+                    },
                 ],
             },
             {
@@ -266,7 +297,7 @@ def build_widget_metadata(platform: str) -> dict:
                         "value": "on",
                         "enumOptions": [
                             {"title": "开启（本地缺 TMDB/IMDb ID 时按片名+年份查找）", "value": "on"},
-                            {"title": "关闭（仅使用已有 TMDB/IMDb ID，不外发片名）", "value": "off"},
+                            {"title": "关闭（仅使用已有 TMDB/IMDb ID，不外发本地自定义片名）", "value": "off"},
                         ],
                     },
                     {"name": "days", "title": "回溯天数（未配Emby兜底用）", "type": "input", "value": "21"},
@@ -419,22 +450,27 @@ def generate_script(platform: str, engine_core: str) -> tuple[str, dict]:
     return header + engine_core, meta
 
 
+def _require(cond: bool, msg: str) -> None:
+    if not cond:
+        raise ValueError(msg)
+
+
 def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_script_name: str) -> None:
     with zipfile.ZipFile(rex_path, "r") as zf:
         names = set(zf.namelist())
         for req in ("rex-manifest.json", "rex-layout.json", "rex-home.json", f"rex-scripts/{expected_script_name}"):
-            assert req in names, f"{rex_path.name}: missing {req}"
+            _require(req in names, f"{rex_path.name}: missing {req}")
 
         manifest = json.loads(zf.read("rex-manifest.json").decode("utf-8"))
-        assert manifest.get("format") == "video.fika.rex.home-package", "unexpected manifest format"
-        assert manifest.get("version") == expected_manifest_ver, f"manifest version mismatch: {manifest}"
+        _require(manifest.get("format") == "video.fika.rex.home-package", "unexpected manifest format")
+        _require(manifest.get("version") == expected_manifest_ver, f"manifest version mismatch: {manifest}")
 
         home = json.loads(zf.read("rex-home.json").decode("utf-8"))
-        assert isinstance(home.get("title"), str) and home["title"], "missing rex-home title"
+        _require(isinstance(home.get("title"), str) and bool(home["title"]), "missing rex-home title")
         png_bytes = base64.b64decode(home["avatarData"])
-        assert png_bytes.startswith(b"\x89PNG\r\n\x1a\n"), "avatarData is not a valid PNG"
+        _require(png_bytes.startswith(b"\x89PNG\r\n\x1a\n"), "avatarData is not a valid PNG")
         ihdr_w, ihdr_h = struct.unpack(">II", png_bytes[16:24])
-        assert (ihdr_w, ihdr_h) == (256, 256), f"unexpected avatar dimensions: {ihdr_w}x{ihdr_h}"
+        _require((ihdr_w, ihdr_h) == (256, 256), f"unexpected avatar dimensions: {ihdr_w}x{ihdr_h}")
 
         script_text = zf.read(f"rex-scripts/{expected_script_name}").decode("utf-8")
         # Verify WidgetMetadata is the first non-comment, non-blank statement
@@ -443,36 +479,48 @@ def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_sc
             for ln in script_text.splitlines()
             if ln.strip() and not ln.strip().startswith("//")
         ]
-        assert stripped_lines and stripped_lines[0].startswith("WidgetMetadata = {"), (
-            f"{expected_script_name}: WidgetMetadata must be first non-comment statement"
+        _require(
+            bool(stripped_lines) and stripped_lines[0].startswith("WidgetMetadata = {"),
+            f"{expected_script_name}: WidgetMetadata must be first non-comment statement",
         )
 
         # Extract declared module functionNames from generated metadata JSON
         m_meta = re.search(r"WidgetMetadata\s*=\s*(\{[\s\S]*?\n\});", script_text)
-        assert m_meta, f"failed to parse WidgetMetadata in {expected_script_name}"
+        _require(bool(m_meta), f"failed to parse WidgetMetadata in {expected_script_name}")
         meta_obj = json.loads(m_meta.group(1))
         gparams = meta_obj.get("globalParams")
-        assert isinstance(gparams, list), f"{expected_script_name}: missing globalParams"
+        _require(isinstance(gparams, list), f"{expected_script_name}: missing globalParams")
         gp_map = {p.get("name"): p for p in gparams}
         for req_gp in ("emby_url", "emby_api_key", "emby_username", "emby_password", "emby_user_id"):
-            assert req_gp in gp_map, f"{expected_script_name}: missing globalParam {req_gp}"
-            assert not gp_map[req_gp].get("value"), f"{expected_script_name}: globalParam {req_gp} must default empty"
-        module_funcs = {m["functionName"] for m in meta_obj["modules"]}
+            _require(req_gp in gp_map, f"{expected_script_name}: missing globalParam {req_gp}")
+            _require(not gp_map[req_gp].get("value"), f"{expected_script_name}: globalParam {req_gp} must default empty")
+
+        modules_by_fn = {m["functionName"]: m for m in meta_obj["modules"]}
 
         layout = json.loads(zf.read("rex-layout.json").decode("utf-8"))
-        assert isinstance(layout, list) and len(layout) == 12, f"expected 12 layout sections, got {len(layout)}"
+        _require(isinstance(layout, list) and len(layout) == 12, f"expected 12 layout sections, got {len(layout)}")
 
         for section in layout:
             for item in section.get("items", []):
                 fn = item.get("functionId", "")
                 if fn:
-                    assert fn in module_funcs, f"{rex_path.name}: unknown functionId {fn}"
-                    assert item.get("widgetId") == meta_obj["id"]
-                    assert item.get("widgetBundleId") == meta_obj["id"]
-                    assert item.get("widgetURL") == f"file:///{expected_script_name}"
+                    _require(fn in modules_by_fn, f"{rex_path.name}: unknown functionId {fn}")
+                    _require(item.get("widgetId") == meta_obj["id"], f"{rex_path.name}: widgetId mismatch on {fn}")
+                    _require(item.get("widgetBundleId") == meta_obj["id"], f"{rex_path.name}: widgetBundleId mismatch on {fn}")
+                    _require(item.get("widgetURL") == f"file:///{expected_script_name}", f"{rex_path.name}: widgetURL mismatch on {fn}")
+
+                    mod_params = {p.get("name"): p for p in modules_by_fn[fn].get("params", [])}
+                    for lp in item.get("params", []):
+                        pkey = lp.get("key")
+                        pval = lp.get("value")
+                        _require(pkey in mod_params, f"{rex_path.name}: {fn} layout param {pkey!r} not in WidgetMetadata")
+                        spec = mod_params[pkey]
+                        if spec.get("type") == "enumeration":
+                            valid_vals = {opt.get("value") for opt in spec.get("enumOptions", [])}
+                            _require(pval in valid_vals, f"{rex_path.name}: {fn} param {pkey}={pval!r} not in {valid_vals}")
                 tpl = item.get("htmlTemplate")
                 if tpl:
-                    assert f"rex-html/{tpl}" in names, f"{rex_path.name}: missing rex-html/{tpl}"
+                    _require(f"rex-html/{tpl}" in names, f"{rex_path.name}: missing rex-html/{tpl}")
 
 
 def main() -> None:
@@ -488,7 +536,7 @@ def main() -> None:
             "rex_name": f"jcc-private-cinema-v{VERSION}-iOS.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
             "home_title": "私人影院 (iOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜极简版：Emby 最近入库 + 10大分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜极简版：Emby 最近入库 + 9大精品分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
             "include_html": True,
         },
         {
@@ -498,12 +546,12 @@ def main() -> None:
             "rex_name": f"jcc-private-cinema-v{VERSION}-tvOS.rex",
             "layout_file": SRC_DIR / "layout-tvos.json",
             "home_title": "私人影院 (tvOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：Emby 最近入库 + 10大分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：Emby 最近入库 + 9大精品分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
             "include_html": False,
         },
     ]
 
-    with tempfile.TemporaryDirectory(prefix="rex_build_") as tmp:
+    with tempfile.TemporaryDirectory(prefix=".rex_stage_", dir=DIST_DIR) as tmp:
         stage_dir = Path(tmp)
         staged_outputs = []
 
@@ -545,11 +593,11 @@ def main() -> None:
             validate_rex_package(rex_stage, spec["manifest_version"], spec["script_name"])
             staged_outputs.append((script_stage, DIST_DIR / spec["script_name"], rex_stage, DIST_DIR / spec["rex_name"]))
 
-        # Only after both platforms pass validation, swap artifacts into dist/ atomically
+        # Stage in same filesystem (DIST_DIR) so os.replace performs atomic swaps after both platforms validate
         new_rex_names = {rex_dst.name for _, _, _, rex_dst in staged_outputs}
         for script_src, script_dst, rex_src, rex_dst in staged_outputs:
-            shutil.copy2(script_src, script_dst)
-            shutil.copy2(rex_src, rex_dst)
+            os.replace(script_src, script_dst)
+            os.replace(rex_src, rex_dst)
             print(
                 f"✅ Validation passed: {rex_dst.name} "
                 f"({rex_dst.stat().st_size} bytes, script {script_dst.stat().st_size} bytes)"

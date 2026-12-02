@@ -1,19 +1,19 @@
-// 私人影院数据模块 (jcc.private.cinema) v1.1.1 · iOS 暗夜极简版
+// 私人影院数据模块 (jcc.private.cinema) v1.1.2 · iOS 暗夜极简版
 // 作者：JCC101
 
 WidgetMetadata = {
   "id": "jcc.private.cinema",
   "title": "私人影院 (iOS)",
-  "description": "作者：JCC101｜v1.1.1 iOS 暗夜极简版：Emby 最近入库 + 9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
+  "description": "作者：JCC101｜v1.1.2 iOS 暗夜极简版：Emby 最近入库 + 9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
   "author": "JCC101",
   "site": "https://www.themoviedb.org",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "requiredVersion": "0.0.1",
   "globalParams": [
     {
       "name": "emby_url",
       "title": "Emby 服务器地址",
-      "description": "可选，填写如 https://emby.example.com 或 http://192.168.1.10:8096（公网域名默认HTTPS，局域网/IP默认HTTP；不填则第1排自动回退全网追更）",
+      "description": "可选，填写如 https://emby.example.com 或 http://192.168.1.10:8096（公网域名/公网IP默认HTTPS，局域网私网IP/.local/.lan默认HTTP；不填则第1排自动回退全网追更）",
       "type": "input",
       "value": ""
     },
@@ -27,7 +27,7 @@ WidgetMetadata = {
     {
       "name": "emby_username",
       "title": "Emby 用户名",
-      "description": "无 API Key 时用于账号密码登录；若同时填了 API Key，将严格校验并仅读取该用户名对应的库视图",
+      "description": "无 API Key 时用于账号密码登录；若同时填了 API Key（包括搭配 Emby 用户 ID），将严格校验并仅读取该用户名对应的库视图",
       "type": "input",
       "value": ""
     },
@@ -41,7 +41,7 @@ WidgetMetadata = {
     {
       "name": "emby_user_id",
       "title": "Emby 用户 ID（可选）",
-      "description": "可选，仅在使用无法列出用户的静态 API Key 时填写（优先于用户名匹配）",
+      "description": "可选，仅在使用无法列出用户的静态 API Key 时填写（未填用户名时可跳过 /Users 列表直接读取该 ID）",
       "type": "input",
       "value": ""
     }
@@ -106,6 +106,58 @@ WidgetMetadata = {
           "name": "page",
           "title": "页码",
           "type": "page"
+        },
+        {
+          "name": "scope",
+          "title": "内容范围（最近入库/纪录片用）",
+          "type": "enumeration",
+          "value": "all",
+          "enumOptions": [
+            {
+              "title": "全部",
+              "value": "all"
+            },
+            {
+              "title": "仅剧集 / 动漫",
+              "value": "tv"
+            },
+            {
+              "title": "仅电影",
+              "value": "movie"
+            }
+          ]
+        },
+        {
+          "name": "enrich_douban",
+          "title": "豆瓣评分增强（Emby 最近入库用）",
+          "type": "enumeration",
+          "value": "on",
+          "enumOptions": [
+            {
+              "title": "开启（匹配豆瓣评分与双源全集）",
+              "value": "on"
+            },
+            {
+              "title": "关闭（仅 TMDB/Emby 元数据，极速）",
+              "value": "off"
+            }
+          ]
+        },
+        {
+          "name": "allow_title_search",
+          "title": "允许片名匹配 TMDB（Emby 最近入库用）",
+          "type": "enumeration",
+          "value": "on",
+          "enumOptions": [
+            {
+              "title": "开启（本地缺 TMDB/IMDb ID 时按片名+年份查找）",
+              "value": "on"
+            },
+            {
+              "title": "关闭（仅使用已有 TMDB/IMDb ID，不外发本地自定义片名）",
+              "value": "off"
+            }
+          ]
         }
       ]
     },
@@ -168,7 +220,7 @@ WidgetMetadata = {
               "value": "on"
             },
             {
-              "title": "关闭（仅使用已有 TMDB/IMDb ID，不外发片名）",
+              "title": "关闭（仅使用已有 TMDB/IMDb ID，不外发本地自定义片名）",
               "value": "off"
             }
           ]
@@ -631,6 +683,17 @@ function cacheGet(map, key) {
   return { hit: true, value: entry.value };
 }
 
+function mapSetBounded(map, key, val, maxSize) {
+  const limit = maxSize || 200;
+  if (map.has(key)) map.delete(key);
+  while (map.size >= limit) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
+  }
+  map.set(key, val);
+}
+
 function cacheSet(map, key, value, customTtl) {
   if (map.size >= CACHE_MAX_ENTRIES) {
     const oldestKey = map.keys().next().value;
@@ -752,7 +815,12 @@ function daysBetweenISO(olderISO, newerISO) {
 
 function formatGenres(ids) {
   if (!Array.isArray(ids) || !ids.length) return "";
-  return ids.slice(0, 2).map((id) => GENRE_MAP[id]).filter(Boolean).join("/");
+  const out = [];
+  for (let i = 0; i < ids.length && out.length < 2; i++) {
+    const name = GENRE_MAP[ids[i]];
+    if (name && out.indexOf(name) === -1) out.push(name);
+  }
+  return out.join("/");
 }
 
 // ==============================================================================
@@ -1725,18 +1793,24 @@ function buildCalibratedTvStatus(tvInfo, doubanInfo, isVariety) {
 }
 
 function pickReliableRating(doubanScore, tmdbVoteAvg, tmdbVoteCount, minReliableVotes) {
-  if (typeof doubanScore === "number" && doubanScore > 0) {
-    return { score: doubanScore, source: "豆瓣", tag: `豆瓣 ${doubanScore.toFixed(1)}` };
+  if (typeof doubanScore === "number" && isFinite(doubanScore) && doubanScore > 0 && doubanScore <= 10) {
+    const val = Number(doubanScore.toFixed(1));
+    if (val > 0 && val <= 10) {
+      return { score: val, source: "豆瓣", tag: `豆瓣 ${val.toFixed(1)}` };
+    }
   }
-  const votes = typeof tmdbVoteCount === "number" ? tmdbVoteCount : 0;
-  const avg = typeof tmdbVoteAvg === "number" ? tmdbVoteAvg : 0;
-  if (avg > 0 && avg < 9.8 && votes >= minReliableVotes) {
+  const votes = (typeof tmdbVoteCount === "number" && isFinite(tmdbVoteCount)) ? tmdbVoteCount : 0;
+  const avg = (typeof tmdbVoteAvg === "number" && isFinite(tmdbVoteAvg)) ? tmdbVoteAvg : 0;
+  if (avg > 0 && avg <= 10) {
     const val = Number(avg.toFixed(1));
-    return { score: val, source: "TMDB", tag: `TMDB ${val.toFixed(1)}` };
-  }
-  if (avg >= 9.8 && votes >= Math.max(15, minReliableVotes * 3)) {
-    const val = Number(avg.toFixed(1));
-    return { score: val, source: "TMDB", tag: `TMDB ${val.toFixed(1)}` };
+    if (val > 0 && val <= 10) {
+      if (avg < 9.8 && votes >= minReliableVotes) {
+        return { score: val, source: "TMDB", tag: `TMDB ${val.toFixed(1)}` };
+      }
+      if (avg >= 9.8 && votes >= Math.max(15, minReliableVotes * 3)) {
+        return { score: val, source: "TMDB", tag: `TMDB ${val.toFixed(1)}` };
+      }
+    }
   }
   return { score: undefined, source: "", tag: "" };
 }
@@ -2120,7 +2194,7 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
 
     const finalItems = mapped.map((e) => e.item);
     if (finalItems.length > 0) {
-      CATEGORY_CACHE.set(flightKey, { ts: Date.now(), value: finalItems });
+      mapSetBounded(CATEGORY_CACHE, flightKey, { ts: Date.now(), value: finalItems }, 120);
     }
     return finalItems;
   });
@@ -2360,7 +2434,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
 
     const finalItems = mapped.map((e) => e.item);
     if (finalItems.length > 0) {
-      CATEGORY_CACHE.set(flightKey, { ts: Date.now(), value: finalItems });
+      mapSetBounded(CATEGORY_CACHE, flightKey, { ts: Date.now(), value: finalItems }, 120);
     }
     return finalItems;
   });
@@ -2375,6 +2449,19 @@ const EMBY_SERIES_CACHE = new Map();
 const EMBY_SERVER_CACHE = new Map();
 const EMBY_SESSION_MEM = new Map();
 const EMBY_FEED_STATE = new Map();
+const EMBY_FEED_LOCKS = new Map();
+
+function runWithFeedLock(feedKey, fn) {
+  const prev = EMBY_FEED_LOCKS.get(feedKey) || Promise.resolve();
+  const next = prev.catch(() => {}).then(fn);
+  const cleanup = next.catch(() => {}).finally(() => {
+    if (EMBY_FEED_LOCKS.get(feedKey) === cleanup) {
+      EMBY_FEED_LOCKS.delete(feedKey);
+    }
+  });
+  EMBY_FEED_LOCKS.set(feedKey, cleanup);
+  return next;
+}
 
 function storageGetJson(key) {
   try {
@@ -2408,12 +2495,24 @@ function storageRemoveSafe(key) {
 
 function simpleFingerprint(str) {
   const s = String(str || "");
-  let h = 2166136261;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
   for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = (h * 16777619) >>> 0;
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b);
   }
-  return h.toString(36);
+  return `${(h1 >>> 0).toString(36)}_${(h2 >>> 0).toString(36)}`;
+}
+
+function parseStrictIpv4(host) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(host || ""));
+  if (!m) return null;
+  const parts = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+  for (let i = 0; i < 4; i++) {
+    if (parts[i] < 0 || parts[i] > 255) return null;
+  }
+  return parts;
 }
 
 function isLanOrLoopbackHost(hostNoPort) {
@@ -2421,49 +2520,99 @@ function isLanOrLoopbackHost(hostNoPort) {
   if (!h) return false;
   if (h === "localhost" || h === "[::1]" || h === "::1") return true;
   if (/\.local$|\.lan$/i.test(h)) return true;
-  if (/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
-  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
-  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(h)) return true;
+  const bare6 = h.replace(/^\[|\]$/g, "");
+  if (bare6 === "::1" || /^(?:f[cd][0-9a-f]{2}|fe80):/i.test(bare6)) return true;
+  const ip = parseStrictIpv4(h);
+  if (ip) {
+    if (ip[0] === 127) return true;
+    if (ip[0] === 10) return true;
+    if (ip[0] === 192 && ip[1] === 168) return true;
+    if (ip[0] === 172 && ip[1] >= 16 && ip[1] <= 31) return true;
+    if (ip[0] === 169 && ip[1] === 254) return true;
+    if (ip[0] === 100 && ip[1] >= 64 && ip[1] <= 127) return true;
+    return false;
+  }
   return false;
 }
 
 function normalizeEmbyServerUrl(rawUrl) {
-  let base = String(rawUrl || "").trim().replace(/\/+$/, "");
-  if (!base) return { serverKey: "", candidates: [] };
+  const trimmed = String(rawUrl || "").trim();
+  if (!trimmed) return { serverKey: "", candidates: [] };
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
+    return { serverKey: "", candidates: [] };
+  }
+  let base = trimmed.replace(/[?#][\s\S]*$/, "").replace(/\/+$/, "");
+  if (!base || /^https?:$/i.test(base)) return { serverKey: "", candidates: [] };
   if (!/^https?:\/\//i.test(base)) {
     const firstSeg = base.split("/")[0];
-    const hostNoPort = firstSeg.startsWith("[")
-      ? firstSeg.replace(/(\]).*$/, "$1")
-      : firstSeg.replace(/:\d+$/, "");
+    const noAuth = firstSeg.includes("@") ? firstSeg.slice(firstSeg.lastIndexOf("@") + 1) : firstSeg;
+    const hostNoPort = noAuth.startsWith("[")
+      ? noAuth.replace(/(\]).*$/, "$1")
+      : noAuth.replace(/:\d+$/, "");
+    if (!hostNoPort || /^[.:]+$/.test(hostNoPort) || /^https?:$/i.test(hostNoPort)) {
+      return { serverKey: "", candidates: [] };
+    }
     base = `${isLanOrLoopbackHost(hostNoPort) ? "http" : "https"}://${base}`;
   }
-  const m = base.match(/^(https?):\/\/([^/]+)(.*)$/i);
+  const m = base.match(/^(https?):\/\/([^/\s]+)(.*)$/i);
   if (!m) return { serverKey: "", candidates: [] };
   const scheme = m[1].toLowerCase();
-  const authority = m[2];
+  const rawAuthority = m[2];
+  const authority = rawAuthority.includes("@")
+    ? rawAuthority.slice(rawAuthority.lastIndexOf("@") + 1)
+    : rawAuthority;
+  const hostCheck = authority.startsWith("[")
+    ? authority.replace(/(\]).*$/, "$1")
+    : authority.replace(/:\d+$/, "");
+  const nonV6PortTail = authority.replace(/^\[[^\]]+\]/, "");
+  if (!authority || !hostCheck || /^[.:]+$/.test(hostCheck) || /^https?:$/i.test(authority)) {
+    return { serverKey: "", candidates: [] };
+  }
+  if (authority.startsWith("[") ? (!/^\[\S+\](?::\d+)?$/.test(authority)) : (nonV6PortTail.includes(":") && !/:\d+$/.test(nonV6PortTail))) {
+    return { serverKey: "", candidates: [] };
+  }
   const pathPart = (m[3] || "").replace(/\/+$/, "");
   const cleanBase = `${scheme}://${authority}${pathPart}`;
   // Preserve URL path case sensitivity while normalizing scheme & host for cache key
   const serverKey = `${scheme}://${authority.toLowerCase()}${pathPart}`;
-  const candidates = /\/emby$/i.test(cleanBase)
-    ? [cleanBase, cleanBase.replace(/\/emby$/i, "")]
-    : [`${cleanBase}/emby`, cleanBase];
+  const pathNoEmby = pathPart.replace(/\/emby$/i, "");
+  const rootBase = `${scheme}://${authority}${pathNoEmby}`;
+  const embyBase = `${rootBase}/emby`;
+  const candidates = /\/emby$/i.test(pathPart)
+    ? [cleanBase, rootBase]
+    : [embyBase, cleanBase];
   return { serverKey, candidates };
+}
+
+let EMBY_DEVICE_ID_MEM = "";
+function getEmbyDeviceId() {
+  if (EMBY_DEVICE_ID_MEM) return EMBY_DEVICE_ID_MEM;
+  const prefix = IS_TVOS ? "rex-cinema-tvos-" : "rex-cinema-ios-";
+  const key = IS_TVOS ? "emby_dev_id_tvos" : "emby_dev_id_ios";
+  const saved = storageGetJson(key);
+  if (saved && typeof saved.id === "string" && saved.id) {
+    EMBY_DEVICE_ID_MEM = saved.id;
+    return EMBY_DEVICE_ID_MEM;
+  }
+  const created = `${prefix}${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  EMBY_DEVICE_ID_MEM = created;
+  storageSetJson(key, { id: created });
+  return created;
 }
 
 function buildEmbyHeaders(token, isJson, product) {
   const scheme = product === "jellyfin" ? "MediaBrowser" : "Emby";
-  const authHeader = token
-    ? `${scheme} Client="Rex", Device="RexWidget", DeviceId="rex-jcc-private-cinema-v1", Version="1.1.1", Token="${token}"`
-    : `${scheme} Client="Rex", Device="RexWidget", DeviceId="rex-jcc-private-cinema-v1", Version="1.1.1"`;
+  const devId = getEmbyDeviceId();
+  const cleanToken = String(token || "").replace(/[\r\n"]/g, "").trim();
+  const authHeader = cleanToken
+    ? `${scheme} Client="Rex", Device="RexWidget", DeviceId="${devId}", Version="1.1.2", Token="${cleanToken}"`
+    : `${scheme} Client="Rex", Device="RexWidget", DeviceId="${devId}", Version="1.1.2"`;
   const headers = {
     Accept: "application/json",
     "X-Emby-Authorization": authHeader,
     Authorization: authHeader
   };
-  if (token) headers["X-Emby-Token"] = token;
+  if (cleanToken) headers["X-Emby-Token"] = cleanToken;
   if (isJson) headers["Content-Type"] = "application/json";
   return headers;
 }
@@ -2502,16 +2651,26 @@ async function embyRequestJson(method, url, body, headers, timeoutMs, params) {
     if (resp && resp.__timeout) {
       return { ok: false, status: 0, timeout: true, data: null };
     }
-    const status = Number((resp && (resp.status !== undefined ? resp.status : resp.statusCode)) || 200);
+    if (!resp || typeof resp !== "object") {
+      return { ok: false, status: 0, data: null };
+    }
+    const rawStatus = resp.status !== undefined ? resp.status : resp.statusCode;
+    const status = rawStatus === undefined ? 200 : Number(rawStatus);
+    if (!isFinite(status) || status <= 0) {
+      return { ok: false, status: 0, data: null };
+    }
     const data = parseJsonSafe(resp);
     return { ok: status >= 200 && status < 300, status, data };
   } catch (err) {
+    const msg = err && err.message ? String(err.message) : "";
     let errStatus = Number(err && (err.status || err.statusCode || (err.response && err.response.status)) || 0);
-    if (!errStatus && err && err.message) {
-      const m = String(err.message).match(/\b(400|401|403|404|5\d\d)\b/);
+    if ((!isFinite(errStatus) || errStatus <= 0) && msg) {
+      const m = msg.match(/(?:^|\b(?:http|status|code)[\s:=]+)([45]\d\d)\b/i);
       if (m) errStatus = parseInt(m[1], 10);
     }
-    return { ok: false, status: errStatus, data: null, error: err };
+    if (!isFinite(errStatus) || errStatus < 0) errStatus = 0;
+    const isTimeout = /timeout|timed\s*out|abort/i.test(msg);
+    return { ok: false, status: errStatus, timeout: isTimeout, data: null, error: err };
   }
 }
 
@@ -2530,11 +2689,12 @@ async function probeEmbyServer(candidates, serverKey) {
         3500
       );
       if (res.ok && res.data && (res.data.Id || res.data.ServerName || res.data.ProductName)) {
-        const nameHint = String(res.data.ProductName || res.data.ServerName || "");
+        const prodName = String(res.data.ProductName || "");
+        const srvName = String(res.data.ServerName || "");
         let product = "emby";
-        if (/jellyfin/i.test(nameHint)) product = "jellyfin";
-        else if (/emby/i.test(nameHint)) product = "emby";
-        else product = /\/emby$/i.test(apiBase) ? "emby" : "jellyfin";
+        if (/jellyfin/i.test(prodName) || /jellyfin/i.test(srvName)) product = "jellyfin";
+        else if (/emby/i.test(prodName) || /emby/i.test(srvName)) product = "emby";
+        else if (res.data.StartupWizardCompleted !== undefined && res.data.WanAddress === undefined) product = "jellyfin";
         const info = { apiBase, product, probed: true };
         cacheSet(EMBY_SERVER_CACHE, serverKey, info, CACHE_TTL_MS);
         return info;
@@ -2585,10 +2745,10 @@ function getEmbyProviderId(item, keyName) {
   return "";
 }
 
-async function resolveEmbySession(cfg, forceRefresh) {
+async function resolveEmbySession(cfg, failedToken) {
   const { serverKey, candidates } = normalizeEmbyServerUrl(cfg.serverUrl);
   if (!candidates.length) {
-    throw new Error("未配置 Emby 服务器地址");
+    throw new Error("未配置 Emby 服务器地址或地址格式无效");
   }
 
   const probe = await probeEmbyServer(candidates, serverKey);
@@ -2596,11 +2756,90 @@ async function resolveEmbySession(cfg, forceRefresh) {
   const inferProduct = (apiBase) => (probe.probed ? probe.product : (/\/emby$/i.test(apiBase) ? "emby" : "jellyfin"));
 
   if (cfg.apiKey) {
-    if (cfg.userId) {
-      const apiBase = basesToTry[0];
-      return { apiBase, product: inferProduct(apiBase), token: cfg.apiKey, userId: cfg.userId, authMode: "apikey" };
+    if (cfg.username) {
+      const staleKey = `emby_sess:${serverKey}:${cfg.username.toLowerCase()}`;
+      if (EMBY_SESSION_MEM.has(staleKey) || storageGetJson(staleKey)) {
+        EMBY_SESSION_MEM.delete(staleKey);
+        storageRemoveSafe(staleKey);
+      }
     }
     let lastAuthStatus = 0;
+    let lastHttpStatus = 0;
+    let sawTimeout = false;
+
+    if (cfg.userId) {
+      if (probe.probed && !cfg.username) {
+        return { apiBase: probe.apiBase, product: probe.product, token: cfg.apiKey, userId: String(cfg.userId), authMode: "apikey" };
+      }
+      for (const apiBase of basesToTry) {
+        const product = inferProduct(apiBase);
+        const headers = buildEmbyHeaders(cfg.apiKey, false, product);
+        const userRes = await embyRequestJson("GET", `${apiBase}/Users/${encodeURIComponent(cfg.userId)}`, null, headers, 4000);
+        if (userRes.ok && userRes.data && userRes.data.Id) {
+          if (cfg.username) {
+            const actualName = String(userRes.data.Name || "");
+            if (actualName.toLowerCase() !== cfg.username.toLowerCase()) {
+              throw new Error(`Emby 用户 ID "${cfg.userId}" 对应用户 "${actualName || "未知"}" 与指定的 "${cfg.username}" 不匹配`);
+            }
+          }
+          return { apiBase, product, token: cfg.apiKey, userId: String(cfg.userId), authMode: "apikey" };
+        }
+        if (userRes.timeout) sawTimeout = true;
+        if (userRes.status === 401 || userRes.status === 403) {
+          lastAuthStatus = userRes.status;
+          if (cfg.username) {
+            const meRes = await embyRequestJson("GET", `${apiBase}/Users/Me`, null, headers, 4000);
+            if (meRes.ok && meRes.data && meRes.data.Id) {
+              const actualName = String(meRes.data.Name || "");
+              if (String(meRes.data.Id) !== String(cfg.userId) || actualName.toLowerCase() !== cfg.username.toLowerCase()) {
+                throw new Error(`Emby 密钥所属用户 "${actualName || "未知"}" 与指定的用户或 ID 不匹配`);
+              }
+              return { apiBase, product, token: cfg.apiKey, userId: String(cfg.userId), authMode: "apikey" };
+            }
+            if (meRes.status === 400) {
+              throw new Error("静态 API Key 无法校验用户名（HTTP 400），请清空用户名或改用管理员 Key");
+            }
+            if (meRes.status === 401 || meRes.status === 403) lastAuthStatus = meRes.status;
+            else if (meRes.status >= 500 || meRes.status === 429) lastHttpStatus = meRes.status;
+            if (meRes.timeout) sawTimeout = true;
+            if (probe.probed) break;
+          } else {
+            const itemsProbe = await embyRequestJson("GET", `${apiBase}/Users/${encodeURIComponent(cfg.userId)}/Items`, null, headers, 3500, { Limit: 1, Recursive: "false" });
+            if (itemsProbe.ok) {
+              return { apiBase, product, token: cfg.apiKey, userId: String(cfg.userId), authMode: "apikey" };
+            }
+            if (itemsProbe.status === 401 || itemsProbe.status === 403) {
+              lastAuthStatus = itemsProbe.status;
+              if (probe.probed) break;
+            } else if (itemsProbe.status >= 500 || itemsProbe.status === 429 || itemsProbe.status === 400) {
+              lastHttpStatus = itemsProbe.status;
+            }
+            if (itemsProbe.timeout) sawTimeout = true;
+          }
+        } else if (userRes.status === 404 && !cfg.username) {
+          const itemsProbe = await embyRequestJson("GET", `${apiBase}/Users/${encodeURIComponent(cfg.userId)}/Items`, null, headers, 3500, { Limit: 1, Recursive: "false" });
+          if (itemsProbe.ok) {
+            return { apiBase, product, token: cfg.apiKey, userId: String(cfg.userId), authMode: "apikey" };
+          }
+          if (itemsProbe.status === 401 || itemsProbe.status === 403) lastAuthStatus = itemsProbe.status;
+          else if (itemsProbe.status >= 500 || itemsProbe.status === 429 || itemsProbe.status === 400) lastHttpStatus = itemsProbe.status;
+          if (itemsProbe.timeout) sawTimeout = true;
+        } else if (userRes.status >= 500 || userRes.status === 429 || userRes.status === 400) {
+          lastHttpStatus = userRes.status;
+        }
+      }
+      if (lastHttpStatus >= 500 || lastHttpStatus === 429 || lastHttpStatus === 400) {
+        throw new Error(`Emby 认证请求失败（HTTP ${lastHttpStatus}）`);
+      }
+      if (lastAuthStatus === 401 || lastAuthStatus === 403) {
+        throw new Error(`Emby API Key 无效或无权限（${lastAuthStatus}）`);
+      }
+      if (sawTimeout) {
+        throw new Error("连接 Emby 服务器超时，请检查地址与网络连通性");
+      }
+      throw new Error("无法连接 Emby 服务器，请检查地址与网络连通性");
+    }
+
     for (const apiBase of basesToTry) {
       const product = inferProduct(apiBase);
       const headers = buildEmbyHeaders(cfg.apiKey, false, product);
@@ -2621,7 +2860,9 @@ async function resolveEmbySession(cfg, forceRefresh) {
         }
         return { apiBase, product, token: cfg.apiKey, userId: String(chosen.Id), authMode: "apikey" };
       }
+      if (usersRes.timeout) sawTimeout = true;
       if (usersRes.status === 401 || usersRes.status === 403) {
+        lastAuthStatus = usersRes.status;
         const meRes = await embyRequestJson("GET", `${apiBase}/Users/Me`, null, headers, 4000);
         if (meRes.ok && meRes.data && meRes.data.Id) {
           if (cfg.username) {
@@ -2632,77 +2873,99 @@ async function resolveEmbySession(cfg, forceRefresh) {
           }
           return { apiBase, product, token: cfg.apiKey, userId: String(meRes.data.Id), authMode: "apikey" };
         }
+        if (meRes.timeout) sawTimeout = true;
         if (meRes.status === 400) {
           throw new Error("静态 API Key 未绑定用户且无法列出用户（HTTP 400），请填写 Emby 用户 ID 或改用管理员 Key / 账号密码");
         }
         if (meRes.status === 401 || meRes.status === 403) {
           lastAuthStatus = meRes.status;
           if (probe.probed) break;
+        } else if (meRes.status >= 500 || meRes.status === 429) {
+          lastHttpStatus = meRes.status;
+        } else if (meRes.status === 404 && probe.probed) {
+          break;
         }
+      } else if (usersRes.status >= 500 || usersRes.status === 429 || usersRes.status === 400) {
+        lastHttpStatus = usersRes.status;
       }
+    }
+    if (lastHttpStatus >= 500 || lastHttpStatus === 429 || lastHttpStatus === 400) {
+      throw new Error(`Emby 认证请求失败（HTTP ${lastHttpStatus}）`);
     }
     if (lastAuthStatus === 401 || lastAuthStatus === 403) {
       throw new Error(`Emby API Key 无效或无权限（${lastAuthStatus}）`);
+    }
+    if (sawTimeout) {
+      throw new Error("连接 Emby 服务器超时，请检查地址与网络连通性");
     }
     throw new Error("无法连接 Emby 服务器，请检查地址与网络连通性");
   }
 
   if (cfg.username) {
     const sessKey = `emby_sess:${serverKey}:${cfg.username.toLowerCase()}`;
-    const credHash = simpleFingerprint(cfg.password || "");
+    const makeCredHash = (salt) => simpleFingerprint(`${sessKey}|${salt}|${cfg.password || ""}`);
+    const badTok = (typeof failedToken === "string" && failedToken) ? failedToken : "";
 
     const readValidCached = () => {
       const mem = EMBY_SESSION_MEM.get(sessKey);
       if (mem) {
-        if (mem.credHash !== credHash) {
+        const expired = !mem.ts || (Date.now() - mem.ts) >= EMBY_SESSION_TTL_MS;
+        const hashOk = !!(mem.credSalt && mem.credHash === makeCredHash(mem.credSalt));
+        if (expired || !hashOk) {
           EMBY_SESSION_MEM.delete(sessKey);
           storageRemoveSafe(sessKey);
-        } else if ((Date.now() - mem.ts) < EMBY_SESSION_TTL_MS && mem.token && mem.userId && mem.apiBase) {
+        } else if (mem.token && mem.userId && mem.apiBase) {
           return mem;
         }
       }
       const stored = storageGetJson(sessKey);
       if (stored) {
-        if (stored.credHash !== credHash) {
+        const expired = !stored.ts || (Date.now() - stored.ts) >= EMBY_SESSION_TTL_MS;
+        const hashOk = !!(stored.credSalt && stored.credHash === makeCredHash(stored.credSalt));
+        if (expired || !hashOk) {
           storageRemoveSafe(sessKey);
-        } else if (stored.ts && (Date.now() - stored.ts) < EMBY_SESSION_TTL_MS && stored.token && stored.userId && stored.apiBase) {
-          EMBY_SESSION_MEM.set(sessKey, stored);
+        } else if (stored.token && stored.userId && stored.apiBase) {
+          mapSetBounded(EMBY_SESSION_MEM, sessKey, stored, 32);
           return stored;
         }
       }
       return null;
     };
 
-    if (!forceRefresh) {
-      const hit = readValidCached();
-      if (hit) {
+    const hitNow = readValidCached();
+    if (hitNow && (!badTok || hitNow.token !== badTok) && failedToken !== true) {
+      return {
+        apiBase: hitNow.apiBase,
+        product: hitNow.product || inferProduct(hitNow.apiBase),
+        token: hitNow.token,
+        userId: String(hitNow.userId),
+        authMode: "password",
+        sessKey
+      };
+    }
+    if (badTok) {
+      invalidateEmbySessionIfMatches(sessKey, badTok);
+    } else if (failedToken === true) {
+      EMBY_SESSION_MEM.delete(sessKey);
+      storageRemoveSafe(sessKey);
+    }
+
+    return dedupeFlight(`emby_auth:${sessKey}`, async () => {
+      const hitAgain = readValidCached();
+      if (hitAgain && (!badTok || hitAgain.token !== badTok)) {
         return {
-          apiBase: hit.apiBase,
-          product: hit.product || inferProduct(hit.apiBase),
-          token: hit.token,
-          userId: String(hit.userId),
+          apiBase: hitAgain.apiBase,
+          product: hitAgain.product || inferProduct(hitAgain.apiBase),
+          token: hitAgain.token,
+          userId: String(hitAgain.userId),
           authMode: "password",
           sessKey
         };
       }
-    }
-
-    return dedupeFlight(`emby_auth:${sessKey}:${credHash}:${forceRefresh ? "1" : "0"}`, async () => {
-      if (!forceRefresh) {
-        const hit = readValidCached();
-        if (hit) {
-          return {
-            apiBase: hit.apiBase,
-            product: hit.product || inferProduct(hit.apiBase),
-            token: hit.token,
-            userId: String(hit.userId),
-            authMode: "password",
-            sessKey
-          };
-        }
-      }
 
       let lastAuthStatus = 0;
+      let lastHttpStatus = 0;
+      let sawTimeout = false;
       const payload = JSON.stringify({ Username: cfg.username, Pw: cfg.password || "" });
       for (const apiBase of basesToTry) {
         const product = inferProduct(apiBase);
@@ -2714,15 +2977,17 @@ async function resolveEmbySession(cfg, forceRefresh) {
           4500
         );
         if (authRes.ok && authRes.data && authRes.data.AccessToken && authRes.data.User && authRes.data.User.Id) {
+          const credSalt = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
           const record = {
             token: String(authRes.data.AccessToken),
             userId: String(authRes.data.User.Id),
             apiBase,
             product,
-            credHash,
+            credSalt,
+            credHash: makeCredHash(credSalt),
             ts: Date.now()
           };
-          EMBY_SESSION_MEM.set(sessKey, record);
+          mapSetBounded(EMBY_SESSION_MEM, sessKey, record, 32);
           storageSetJson(sessKey, record);
           return {
             apiBase: record.apiBase,
@@ -2733,16 +2998,25 @@ async function resolveEmbySession(cfg, forceRefresh) {
             sessKey
           };
         }
+        if (authRes.timeout) sawTimeout = true;
         if (authRes.status === 401 || authRes.status === 403) {
           lastAuthStatus = authRes.status;
           if (probe.probed) break;
+        } else if (authRes.status >= 500 || authRes.status === 429 || authRes.status === 400) {
+          lastHttpStatus = authRes.status;
         }
+      }
+      if (lastHttpStatus >= 500 || lastHttpStatus === 429 || lastHttpStatus === 400) {
+        throw new Error(`Emby 登录失败（HTTP ${lastHttpStatus}）`);
       }
       if (lastAuthStatus === 403) {
         throw new Error("Emby 账号被禁用或无权限登录（403）");
       }
       if (lastAuthStatus === 401) {
         throw new Error("Emby 用户名或密码错误（401）");
+      }
+      if (sawTimeout) {
+        throw new Error("Emby 登录超时：请检查服务器状态或网络连通性");
       }
       throw new Error("Emby 登录失败：无法连接服务器，请检查地址与网络连通性");
     });
@@ -2760,6 +3034,7 @@ async function fetchEmbyItemsBatch(session, scope, startIndex, limit) {
   const res = await embyRequestJson("GET", url, null, headers, 4500, {
     Recursive: "true",
     IncludeItemTypes: includeTypes,
+    IsVirtualItem: "false",
     SortBy: "DateCreated,SortName",
     SortOrder: "Descending",
     StartIndex: startIndex,
@@ -2782,9 +3057,11 @@ async function fetchEmbyItemsBatch(session, scope, startIndex, limit) {
 async function fetchEmbySeriesMeta(session, seriesId) {
   const cacheKey = `${session.apiBase}:${session.userId}:${seriesId}`;
   const cached = cacheGet(EMBY_SERIES_CACHE, cacheKey);
-  if (cached.hit) return cached.value;
+  if (cached.hit && cached.value && cached.value.Id) {
+    return { ok: true, data: cached.value };
+  }
 
-  return dedupeFlight(`eseries:${cacheKey}`, async () => {
+  return dedupeFlight(`eseries:${cacheKey}:${simpleFingerprint(session.token)}`, async () => {
     const res = await embyRequestJson(
       "GET",
       `${session.apiBase}/Users/${encodeURIComponent(session.userId)}/Items/${encodeURIComponent(seriesId)}`,
@@ -2795,9 +3072,12 @@ async function fetchEmbySeriesMeta(session, seriesId) {
     );
     if (res.ok && res.data && res.data.Id) {
       cacheSet(EMBY_SERIES_CACHE, cacheKey, res.data, CACHE_TTL_MS);
-      return res.data;
+      return { ok: true, data: res.data };
     }
-    return null;
+    if (res.status === 404) return { ok: false, notFound: true };
+    if (res.status === 401) return { ok: false, unauthorized: true };
+    if (res.status === 403) return { ok: false, forbidden: true };
+    return { ok: false, transientError: true, status: res.status || 0, timeout: !!res.timeout };
   });
 }
 
@@ -2869,9 +3149,14 @@ async function resolveTmdbIdForEmbyEntry(entry, allowTitleSearch) {
       if (b.strength !== a.strength) return b.strength - a.strength;
       return b.voteCount - a.voteCount;
     });
-    if (!hasEntryYear && scored.length >= 2 && scored[0].strength === scored[1].strength && scored[0].year && scored[1].year && scored[0].year !== scored[1].year) {
-      // Reject ambiguous matches across different years when local entry lacks a release year
-      return "";
+    if (!hasEntryYear && scored.length >= 2) {
+      const topStrength = scored[0].strength;
+      const sameStrength = scored.filter((c) => c.strength === topStrength);
+      const distinctYears = new Set(sameStrength.map((c) => c.year).filter(Boolean));
+      if (distinctYears.size >= 2) {
+        // Reject ambiguous matches across multiple candidate years when local entry lacks a release year
+        return "";
+      }
     }
     return scored[0].id;
   }
@@ -2926,9 +3211,11 @@ function buildEmbyVideoItem(entry, det, dbInfo, options) {
     det ? det.voteCount : 0,
     minReliableVotes
   );
-  if (!reliable.score && typeof entry.communityRating === "number" && entry.communityRating > 0 && entry.communityRating <= 10) {
+  if (!reliable.score && typeof entry.communityRating === "number" && isFinite(entry.communityRating) && entry.communityRating > 0 && entry.communityRating <= 10) {
     const val = Number(entry.communityRating.toFixed(1));
-    reliable = { score: val, source: "媒体库", tag: `媒体库 ${val.toFixed(1)}` };
+    if (val > 0 && val <= 10) {
+      reliable = { score: val, source: "媒体库", tag: `媒体库 ${val.toFixed(1)}` };
+    }
   }
 
   const baseGenres = formatGenres(det && det.genreIds)
@@ -3017,223 +3304,302 @@ async function queryEmbyRecentlyAdded(params = {}) {
   const { serverKey } = normalizeEmbyServerUrl(cfg.serverUrl);
   const authFp = simpleFingerprint(`${cfg.apiKey}|${cfg.username}|${cfg.password}|${cfg.userId}`);
   const feedKey = `${serverKey}:${authFp}:${scope}:ts${allowTitleSearch ? "1" : "0"}`;
-  const flightKey = `emby:${feedKey}:p${page}:${enrichDouban ? "db1" : "db0"}`;
-
-  const catCached = CATEGORY_CACHE.get(flightKey);
-  if (catCached && (Date.now() - catCached.ts) < EMBY_CATEGORY_TTL_MS) {
-    return catCached.value;
-  }
+  const pageCacheKey = `p${page}:${enrichDouban ? "db1" : "db0"}`;
+  const flightKey = `emby:${feedKey}:${pageCacheKey}`;
 
   return dedupeFlight(flightKey, async () => {
-    let session = await resolveEmbySession(cfg, false);
+    const locked = await runWithFeedLock(feedKey, async () => {
+      let feedState = EMBY_FEED_STATE.get(feedKey);
+      if (!feedState || (Date.now() - feedState.ts) >= EMBY_CATEGORY_TTL_MS) {
+        feedState = {
+          ts: Date.now(),
+          rawCursor: 0,
+          totalCount: null,
+          exhausted: false,
+          seenEpisodeIds: new Set(),
+          entryByKey: new Map(),
+          pendingRawQueue: [],
+          seenFinalIds: new Set(),
+          resolvedEntries: [],
+          pageRanges: new Map(),
+          pageCache: new Map(),
+          servedOffset: 0,
+          scanOrderCounter: 0
+        };
+        mapSetBounded(EMBY_FEED_STATE, feedKey, feedState, 32);
+      }
 
-    let feedState = EMBY_FEED_STATE.get(feedKey);
-    if (!feedState || (Date.now() - feedState.ts) >= EMBY_CATEGORY_TTL_MS) {
-      feedState = {
-        ts: Date.now(),
-        rawCursor: 0,
-        totalCount: null,
-        exhausted: false,
-        seenEpisodeIds: new Set(),
-        entryByKey: new Map(),
-        pendingRawQueue: [],
-        seenFinalIds: new Set(),
-        resolvedEntries: [],
-        scanOrderCounter: 0
-      };
-      EMBY_FEED_STATE.set(feedKey, feedState);
-    }
+      if (feedState.pageCache.has(pageCacheKey)) {
+        return { cachedResult: feedState.pageCache.get(pageCacheKey) };
+      }
 
-    const pageSize = 20;
-    const pageStart = (page - 1) * pageSize;
-    const targetEnd = page * pageSize;
-    const batchLimit = 40;
-    const maxBatches = Math.min(20, page * 4 + 2);
-    let batchesUsed = 0;
-    let resolveSteps = 0;
-    const maxResolveSteps = 40;
+      let session = await resolveEmbySession(cfg, "");
 
-    while (
-      feedState.resolvedEntries.length < targetEnd &&
-      resolveSteps < maxResolveSteps &&
-      (feedState.pendingRawQueue.length > 0 || (!feedState.exhausted && batchesUsed < maxBatches))
-    ) {
-      if (feedState.pendingRawQueue.length === 0) {
-        batchesUsed++;
-        let res = await fetchEmbyItemsBatch(session, scope, feedState.rawCursor, batchLimit);
-        if (res.unauthorized) {
-          if (session.authMode === "password") {
-            if (session.sessKey) invalidateEmbySessionIfMatches(session.sessKey, session.token);
-            session = await resolveEmbySession(cfg, true);
-            res = await fetchEmbyItemsBatch(session, scope, feedState.rawCursor, batchLimit);
-          }
+      const pageSize = 20;
+      let sliceStart;
+      let targetEnd;
+      if (feedState.pageRanges.has(page)) {
+        const r = feedState.pageRanges.get(page);
+        sliceStart = r.start;
+        targetEnd = (r.end === r.start && !feedState.exhausted) ? (r.start + pageSize) : r.end;
+      } else if (page === 1) {
+        sliceStart = 0;
+        targetEnd = pageSize;
+      } else if (feedState.pageRanges.has(page - 1)) {
+        sliceStart = feedState.servedOffset;
+        targetEnd = sliceStart + pageSize;
+      } else {
+        sliceStart = (page - 1) * pageSize;
+        targetEnd = page * pageSize;
+      }
+
+      const batchLimit = 40;
+      const maxBatches = Math.min(25, page * 6 + 6);
+      let batchesUsed = 0;
+      let resolveSteps = 0;
+      const maxResolveSteps = 120;
+
+      while (
+        feedState.resolvedEntries.length < targetEnd &&
+        resolveSteps < maxResolveSteps &&
+        (feedState.pendingRawQueue.length > 0 || (!feedState.exhausted && batchesUsed < maxBatches))
+      ) {
+        if (feedState.pendingRawQueue.length === 0) {
+          batchesUsed++;
+          let res = await fetchEmbyItemsBatch(session, scope, feedState.rawCursor, batchLimit);
           if (res.unauthorized) {
-            if (session.authMode === "password" && session.sessKey) {
-              invalidateEmbySessionIfMatches(session.sessKey, session.token);
+            if (session.authMode === "password") {
+              session = await resolveEmbySession(cfg, session.token);
+              res = await fetchEmbyItemsBatch(session, scope, feedState.rawCursor, batchLimit);
             }
-            throw new Error("Emby 认证失效（401），请检查 API Key 或用户名密码");
-          }
-        }
-        if (res.forbidden) {
-          throw new Error("Emby 权限不足（403），当前账号无权访问媒体库");
-        }
-        if (res.error) {
-          if (res.timeout || res.status === 0) {
-            throw new Error("Emby 请求超时或网络不可达");
-          }
-          throw new Error(`Emby 请求失败（HTTP ${res.status}）`);
-        }
-
-        const rawItems = res.items;
-        if (res.total !== null) feedState.totalCount = res.total;
-        feedState.rawCursor += rawItems.length;
-        if (rawItems.length < batchLimit || (feedState.totalCount !== null && feedState.rawCursor >= feedState.totalCount)) {
-          feedState.exhausted = true;
-        }
-        if (rawItems.length === 0) {
-          feedState.exhausted = true;
-          if (feedState.pendingRawQueue.length === 0) break;
-        }
-
-        const seriesIdsToFetch = [];
-        const seenSeriesFetch = new Set();
-        for (const raw of rawItems) {
-          if (raw && raw.Type === "Episode" && raw.SeriesId && !seenSeriesFetch.has(String(raw.SeriesId))) {
-            seenSeriesFetch.add(String(raw.SeriesId));
-            seriesIdsToFetch.push(String(raw.SeriesId));
-          }
-        }
-        const fetchedSeriesList = await mapWithConcurrency(seriesIdsToFetch, 6, (sid) => fetchEmbySeriesMeta(session, sid));
-        const seriesMetaMap = new Map();
-        for (let i = 0; i < seriesIdsToFetch.length; i++) {
-          if (fetchedSeriesList[i]) seriesMetaMap.set(seriesIdsToFetch[i], fetchedSeriesList[i]);
-        }
-
-        const batchNewEntries = [];
-        for (const raw of rawItems) {
-          if (!raw || !raw.Id) continue;
-          if (raw.Type === "Movie") {
-            if (scope === "tv") continue;
-            const key = `movie:${raw.Id}`;
-            if (feedState.entryByKey.has(key)) continue;
-            const primaryTag = raw.ImageTags && raw.ImageTags.Primary ? raw.ImageTags.Primary : "";
-            const backdropTag = Array.isArray(raw.BackdropImageTags) && raw.BackdropImageTags[0] ? raw.BackdropImageTags[0] : "";
-            const rawDate = raw.DateCreated || raw.PremiereDate || "";
-            const entry = {
-              mediaType: "movie",
-              embyId: String(raw.Id),
-              title: raw.Name || raw.OriginalTitle || "",
-              originalTitle: raw.OriginalTitle || "",
-              year: raw.ProductionYear ? String(raw.ProductionYear) : (raw.PremiereDate ? String(raw.PremiereDate).slice(0, 4) : ""),
-              overview: raw.Overview || "",
-              genres: Array.isArray(raw.Genres) ? raw.Genres : [],
-              communityRating: typeof raw.CommunityRating === "number" ? raw.CommunityRating : 0,
-              dateAdded: rawDate,
-              dateAddedMs: parseIsoMs(rawDate),
-              scanOrder: feedState.scanOrderCounter++,
-              premiereDate: raw.PremiereDate || "",
-              tmdbId: getEmbyProviderId(raw, "Tmdb"),
-              imdbId: getEmbyProviderId(raw, "Imdb"),
-              embyPosterUrl: buildEmbyImageUrl(session, raw.Id, "Primary", primaryTag, 600),
-              embyBackdropUrl: buildEmbyImageUrl(session, raw.Id, "Backdrop", backdropTag, 1280)
-            };
-            feedState.entryByKey.set(key, entry);
-            batchNewEntries.push(entry);
-          } else if (raw.Type === "Episode") {
-            if (scope === "movie") continue;
-            const epId = String(raw.Id);
-            if (feedState.seenEpisodeIds.has(epId)) continue;
-            feedState.seenEpisodeIds.add(epId);
-
-            const seriesId = raw.SeriesId ? String(raw.SeriesId) : "";
-            if (!seriesId) continue;
-            const parent = seriesMetaMap.get(seriesId) || null;
-            const rawDate = raw.DateCreated || raw.PremiereDate || (parent && (parent.DateCreated || parent.PremiereDate)) || "";
-            const rawDateMs = parseIsoMs(rawDate);
-            const epSeason = (typeof raw.ParentIndexNumber === "number" && raw.ParentIndexNumber > 0) ? raw.ParentIndexNumber : null;
-            const epNumber = (typeof raw.IndexNumber === "number" && raw.IndexNumber > 0) ? raw.IndexNumber : null;
-            const key = `tv:${seriesId}`;
-
-            if (feedState.entryByKey.has(key)) {
-              const existing = feedState.entryByKey.get(key);
-              existing.addedChildCount = (existing.addedChildCount || 1) + 1;
-              if (rawDateMs > existing.dateAddedMs) {
-                existing.dateAddedMs = rawDateMs;
-                existing.dateAdded = rawDate;
+            if (res.unauthorized) {
+              if (session.authMode === "password" && session.sessKey) {
+                invalidateEmbySessionIfMatches(session.sessKey, session.token);
               }
-              if (epNumber && (!existing.epNum || (epSeason || 1) > (existing.seasonNum || 1) || ((epSeason || 1) === (existing.seasonNum || 1) && epNumber > existing.epNum))) {
-                existing.seasonNum = epSeason || existing.seasonNum;
-                existing.epNum = epNumber;
-              }
-              continue;
+              throw new Error("Emby 认证失效（401），请检查 API Key 或用户名密码");
             }
-
-            // Strictly resolve TV ProviderIds and images from parent Series only (never Episode TMDB ID or Episode ImageTags)
-            const parentTmdb = parent ? getEmbyProviderId(parent, "Tmdb") : "";
-            const parentImdb = parent ? getEmbyProviderId(parent, "Imdb") : "";
-            const embyPosterUrl = (parent && parent.Id && parent.ImageTags && parent.ImageTags.Primary)
-              ? buildEmbyImageUrl(session, parent.Id, "Primary", parent.ImageTags.Primary, 600)
-              : (raw.SeriesPrimaryImageTag ? buildEmbyImageUrl(session, seriesId, "Primary", raw.SeriesPrimaryImageTag, 600) : "");
-            const embyBackdropUrl = (parent && parent.Id && Array.isArray(parent.BackdropImageTags) && parent.BackdropImageTags[0])
-              ? buildEmbyImageUrl(session, parent.Id, "Backdrop", parent.BackdropImageTags[0], 1280)
-              : "";
-            const yearVal = parent
-              ? ((parent.ProductionYear ? String(parent.ProductionYear) : "") || (parent.PremiereDate ? String(parent.PremiereDate).slice(0, 4) : ""))
-              : "";
-
-            const entry = {
-              mediaType: "tv",
-              embyId: seriesId,
-              title: (parent && parent.Name) || raw.SeriesName || "",
-              originalTitle: (parent && parent.OriginalTitle) || "",
-              year: yearVal,
-              overview: (parent && parent.Overview) || "",
-              genres: (parent && Array.isArray(parent.Genres)) ? parent.Genres : [],
-              communityRating: (parent && typeof parent.CommunityRating === "number") ? parent.CommunityRating : 0,
-              dateAdded: rawDate,
-              dateAddedMs: rawDateMs,
-              scanOrder: feedState.scanOrderCounter++,
-              premiereDate: (parent && parent.PremiereDate) || "",
-              tmdbId: parentTmdb,
-              imdbId: parentImdb,
-              seasonNum: epSeason,
-              epNum: epNumber,
-              addedChildCount: 1,
-              embyPosterUrl,
-              embyBackdropUrl
-            };
-            feedState.entryByKey.set(key, entry);
-            batchNewEntries.push(entry);
           }
+          if (res.forbidden) {
+            throw new Error("Emby 权限不足（403），当前账号无权访问媒体库");
+          }
+          if (res.error) {
+            if (res.timeout || res.status === 0) {
+              throw new Error("Emby 请求超时或网络不可达");
+            }
+            throw new Error(`Emby 请求失败（HTTP ${res.status}）`);
+          }
+
+          const rawItems = res.items;
+          const seriesIdsToFetch = [];
+          const seenSeriesFetch = new Set();
+          for (const raw of rawItems) {
+            if (!raw || raw.IsVirtualItem === true || raw.LocationType === "Virtual") continue;
+            if (raw.Type === "Episode" && raw.SeriesId && !seenSeriesFetch.has(String(raw.SeriesId))) {
+              seenSeriesFetch.add(String(raw.SeriesId));
+              seriesIdsToFetch.push(String(raw.SeriesId));
+            }
+          }
+
+          let fetchedSeriesList = await mapWithConcurrency(seriesIdsToFetch, 6, (sid) => fetchEmbySeriesMeta(session, sid));
+          const unauthIndices = [];
+          for (let i = 0; i < fetchedSeriesList.length; i++) {
+            if (fetchedSeriesList[i] && fetchedSeriesList[i].unauthorized) unauthIndices.push(i);
+          }
+          if (unauthIndices.length > 0 && session.authMode === "password") {
+            session = await resolveEmbySession(cfg, session.token);
+            const retried = await mapWithConcurrency(unauthIndices, 6, (idx) => fetchEmbySeriesMeta(session, seriesIdsToFetch[idx]));
+            for (let k = 0; k < unauthIndices.length; k++) {
+              fetchedSeriesList[unauthIndices[k]] = retried[k];
+            }
+          }
+
+          const seriesMetaMap = new Map();
+          for (let i = 0; i < seriesIdsToFetch.length; i++) {
+            const sr = fetchedSeriesList[i];
+            if (!sr) {
+              throw new Error("Emby 获取剧集父信息失败");
+            }
+            if (sr.unauthorized) {
+              if (session.authMode === "password" && session.sessKey) {
+                invalidateEmbySessionIfMatches(session.sessKey, session.token);
+              }
+              throw new Error("Emby 认证失效（401），请检查 API Key 或用户名密码");
+            }
+            if (sr.forbidden) {
+              throw new Error("Emby 权限不足（403），无权读取剧集信息");
+            }
+            if (sr.transientError) {
+              if (sr.timeout || sr.status === 0) {
+                throw new Error("Emby 获取剧集父信息超时或网络不可达");
+              }
+              throw new Error(`Emby 获取剧集父信息失败（HTTP ${sr.status}）`);
+            }
+            if (sr.ok && sr.data) {
+              seriesMetaMap.set(seriesIdsToFetch[i], sr.data);
+            }
+          }
+
+          // Advance cursor ONLY after parent metadata fetches succeed (transient failures never skip items)
+          if (res.total !== null) feedState.totalCount = res.total;
+          feedState.rawCursor += rawItems.length;
+          if (rawItems.length < batchLimit || (feedState.totalCount !== null && feedState.rawCursor >= feedState.totalCount)) {
+            feedState.exhausted = true;
+          }
+          if (rawItems.length === 0) {
+            feedState.exhausted = true;
+            if (feedState.pendingRawQueue.length === 0) break;
+          }
+
+          const batchNewEntries = [];
+          for (const raw of rawItems) {
+            if (!raw || !raw.Id) continue;
+            if (raw.IsVirtualItem === true || raw.LocationType === "Virtual") continue;
+            if (raw.Type === "Movie") {
+              if (scope === "tv") continue;
+              const key = `movie:${raw.Id}`;
+              if (feedState.entryByKey.has(key)) continue;
+              const primaryTag = raw.ImageTags && raw.ImageTags.Primary ? raw.ImageTags.Primary : "";
+              const backdropTag = Array.isArray(raw.BackdropImageTags) && raw.BackdropImageTags[0] ? raw.BackdropImageTags[0] : "";
+              const rawDate = raw.DateCreated || raw.PremiereDate || "";
+              const entry = {
+                mediaType: "movie",
+                embyId: String(raw.Id),
+                title: raw.Name || raw.OriginalTitle || "",
+                originalTitle: raw.OriginalTitle || "",
+                year: raw.ProductionYear ? String(raw.ProductionYear) : (raw.PremiereDate ? String(raw.PremiereDate).slice(0, 4) : ""),
+                overview: raw.Overview || "",
+                genres: Array.isArray(raw.Genres) ? raw.Genres : [],
+                communityRating: typeof raw.CommunityRating === "number" ? raw.CommunityRating : 0,
+                dateAdded: rawDate,
+                dateAddedMs: parseIsoMs(rawDate),
+                scanOrder: feedState.scanOrderCounter++,
+                premiereDate: raw.PremiereDate || "",
+                tmdbId: getEmbyProviderId(raw, "Tmdb"),
+                imdbId: getEmbyProviderId(raw, "Imdb"),
+                embyPosterUrl: buildEmbyImageUrl(session, raw.Id, "Primary", primaryTag, 600),
+                embyBackdropUrl: buildEmbyImageUrl(session, raw.Id, "Backdrop", backdropTag, 1280)
+              };
+              feedState.entryByKey.set(key, entry);
+              batchNewEntries.push(entry);
+            } else if (raw.Type === "Episode") {
+              if (scope === "movie") continue;
+              const epId = String(raw.Id);
+              if (feedState.seenEpisodeIds.has(epId)) continue;
+              feedState.seenEpisodeIds.add(epId);
+
+              const seriesId = raw.SeriesId ? String(raw.SeriesId) : "";
+              if (!seriesId) continue;
+              const parent = seriesMetaMap.get(seriesId) || null;
+              const rawDate = raw.DateCreated || raw.PremiereDate || (parent && (parent.DateCreated || parent.PremiereDate)) || "";
+              const rawDateMs = parseIsoMs(rawDate);
+              const epSeason = (typeof raw.ParentIndexNumber === "number" && raw.ParentIndexNumber > 0) ? raw.ParentIndexNumber : null;
+              const epNumber = (typeof raw.IndexNumber === "number" && raw.IndexNumber > 0) ? raw.IndexNumber : null;
+              const key = `tv:${seriesId}`;
+
+              if (feedState.entryByKey.has(key)) {
+                const existing = feedState.entryByKey.get(key);
+                if (rawDateMs > existing.dateAddedMs) {
+                  existing.dateAddedMs = rawDateMs;
+                  existing.dateAdded = rawDate;
+                  if (epSeason && existing.seasonNum && epSeason !== existing.seasonNum) {
+                    existing.seasonNum = epSeason;
+                    existing.epNum = epNumber;
+                    existing.addedChildCount = 1;
+                  } else {
+                    existing.addedChildCount = (existing.addedChildCount || 1) + 1;
+                    if (epSeason && !existing.seasonNum) existing.seasonNum = epSeason;
+                    if (epNumber && (!existing.epNum || epNumber > existing.epNum)) {
+                      existing.epNum = epNumber;
+                    }
+                  }
+                } else if (!epSeason || !existing.seasonNum || epSeason === existing.seasonNum) {
+                  existing.addedChildCount = (existing.addedChildCount || 1) + 1;
+                  if (epNumber && (!existing.epNum || epNumber > existing.epNum)) {
+                    existing.epNum = epNumber;
+                  }
+                }
+                continue;
+              }
+
+              // Strictly resolve TV ProviderIds and images from parent Series only (never Episode TMDB ID or Episode ImageTags)
+              const parentTmdb = parent ? getEmbyProviderId(parent, "Tmdb") : "";
+              const parentImdb = parent ? getEmbyProviderId(parent, "Imdb") : "";
+              const embyPosterUrl = (parent && parent.Id && parent.ImageTags && parent.ImageTags.Primary)
+                ? buildEmbyImageUrl(session, parent.Id, "Primary", parent.ImageTags.Primary, 600)
+                : (raw.SeriesPrimaryImageTag ? buildEmbyImageUrl(session, seriesId, "Primary", raw.SeriesPrimaryImageTag, 600) : "");
+              const embyBackdropUrl = (parent && parent.Id && Array.isArray(parent.BackdropImageTags) && parent.BackdropImageTags[0])
+                ? buildEmbyImageUrl(session, parent.Id, "Backdrop", parent.BackdropImageTags[0], 1280)
+                : "";
+              const yearVal = parent
+                ? ((parent.ProductionYear ? String(parent.ProductionYear) : "") || (parent.PremiereDate ? String(parent.PremiereDate).slice(0, 4) : ""))
+                : "";
+
+              const entry = {
+                mediaType: "tv",
+                embyId: seriesId,
+                title: (parent && parent.Name) || raw.SeriesName || "",
+                originalTitle: (parent && parent.OriginalTitle) || "",
+                year: yearVal,
+                overview: (parent && parent.Overview) || "",
+                genres: (parent && Array.isArray(parent.Genres)) ? parent.Genres : [],
+                communityRating: (parent && typeof parent.CommunityRating === "number") ? parent.CommunityRating : 0,
+                dateAdded: rawDate,
+                dateAddedMs: rawDateMs,
+                scanOrder: feedState.scanOrderCounter++,
+                premiereDate: (parent && parent.PremiereDate) || "",
+                tmdbId: parentTmdb,
+                imdbId: parentImdb,
+                seasonNum: epSeason,
+                epNum: epNumber,
+                addedChildCount: 1,
+                embyPosterUrl,
+                embyBackdropUrl
+              };
+              feedState.entryByKey.set(key, entry);
+              batchNewEntries.push(entry);
+            }
+          }
+
+          // Sort newly discovered entries chronologically without mutating earlier resolved pages
+          batchNewEntries.sort((a, b) => {
+            if (b.dateAddedMs !== a.dateAddedMs) return b.dateAddedMs - a.dateAddedMs;
+            return a.scanOrder - b.scanOrder;
+          });
+          for (const entry of batchNewEntries) {
+            feedState.pendingRawQueue.push(entry);
+          }
+          if (feedState.pendingRawQueue.length === 0 && feedState.exhausted) break;
+          continue;
         }
 
-        // Sort this newly discovered batch chronologically with stable scanOrder tiebreaker without mutating earlier resolved pages
-        batchNewEntries.sort((a, b) => {
-          if (b.dateAddedMs !== a.dateAddedMs) return b.dateAddedMs - a.dateAddedMs;
-          return a.scanOrder - b.scanOrder;
-        });
-        for (const entry of batchNewEntries) {
-          feedState.pendingRawQueue.push(entry);
+        resolveSteps++;
+        const need = targetEnd - feedState.resolvedEntries.length;
+        const chunk = feedState.pendingRawQueue.splice(0, need);
+        const resolvedTmdbIds = await Promise.all(chunk.map((e) => resolveTmdbIdForEmbyEntry(e, allowTitleSearch)));
+        for (let i = 0; i < chunk.length; i++) {
+          const tid = resolvedTmdbIds[i];
+          if (!tid) continue;
+          const finalKey = `${chunk[i].mediaType}:${tid}`;
+          if (feedState.seenFinalIds.has(finalKey)) continue;
+          feedState.seenFinalIds.add(finalKey);
+          chunk[i].tmdbId = tid;
+          feedState.resolvedEntries.push(chunk[i]);
         }
-        if (feedState.pendingRawQueue.length === 0 && feedState.exhausted) break;
-        continue;
       }
 
-      resolveSteps++;
-      const need = targetEnd - feedState.resolvedEntries.length;
-      const chunk = feedState.pendingRawQueue.splice(0, need);
-      const resolvedTmdbIds = await Promise.all(chunk.map((e) => resolveTmdbIdForEmbyEntry(e, allowTitleSearch)));
-      for (let i = 0; i < chunk.length; i++) {
-        const tid = resolvedTmdbIds[i];
-        if (!tid) continue;
-        const finalKey = `${chunk[i].mediaType}:${tid}`;
-        if (feedState.seenFinalIds.has(finalKey)) continue;
-        feedState.seenFinalIds.add(finalKey);
-        feedState.resolvedEntries.push(Object.assign({}, chunk[i], { tmdbId: tid }));
+      const validEntries = feedState.resolvedEntries.slice(sliceStart, targetEnd).map((e) => Object.assign({}, e));
+      const sliceEnd = sliceStart + validEntries.length;
+      if (!feedState.pageRanges.has(page) || sliceEnd > feedState.pageRanges.get(page).end) {
+        feedState.pageRanges.set(page, { start: sliceStart, end: sliceEnd });
       }
-    }
+      if (sliceEnd > feedState.servedOffset) {
+        feedState.servedOffset = sliceEnd;
+      }
+      return { validEntries, feedState };
+    });
 
-    const validEntries = feedState.resolvedEntries.slice(pageStart, targetEnd);
+    if (locked.cachedResult) return locked.cachedResult;
+    const { validEntries, feedState } = locked;
     if (validEntries.length === 0) return [];
 
     const [details] = await Promise.all([
@@ -3252,8 +3618,8 @@ async function queryEmbyRecentlyAdded(params = {}) {
       for (let i = 0; i < validEntries.length; i++) {
         const e = validEntries[i];
         const det = details[i];
-        const title = e.title || (det && det.title) || "";
-        const orig = e.originalTitle || (det && det.originalTitle) || "";
+        const title = allowTitleSearch ? (e.title || (det && det.title) || "") : ((det && det.title) || "");
+        const orig = allowTitleSearch ? (e.originalTitle || (det && det.originalTitle) || "") : ((det && det.originalTitle) || "");
         const firstYear = e.year || (det && det.firstYear) || "";
         const latestYear = (e.mediaType === "tv" && det && det.airDate)
           ? (det.airDate.slice(0, 4) || todayYear)
@@ -3271,8 +3637,8 @@ async function queryEmbyRecentlyAdded(params = {}) {
       const precisionDouban = await mapWithConcurrency(missIndices, 3, (idx) => {
         const e = validEntries[idx];
         const det = details[idx];
-        const title = e.title || (det && det.title) || "";
-        const orig = e.originalTitle || (det && det.originalTitle) || "";
+        const title = allowTitleSearch ? (e.title || (det && det.title) || "") : ((det && det.title) || "");
+        const orig = allowTitleSearch ? (e.originalTitle || (det && det.originalTitle) || "") : ((det && det.originalTitle) || "");
         const firstYear = e.year || (det && det.firstYear) || "";
         const latestYear = (e.mediaType === "tv" && det && det.airDate)
           ? (det.airDate.slice(0, 4) || todayYear)
@@ -3314,8 +3680,8 @@ async function queryEmbyRecentlyAdded(params = {}) {
       yest
     }));
 
-    if (finalItems.length > 0) {
-      CATEGORY_CACHE.set(flightKey, { ts: Date.now(), value: finalItems });
+    if (finalItems.length > 0 && (Date.now() - feedState.ts) < EMBY_CATEGORY_TTL_MS) {
+      feedState.pageCache.set(pageCacheKey, finalItems);
     }
     return finalItems;
   });
@@ -3499,8 +3865,9 @@ async function homeBanner(params = {}) {
       cnVarietyLatest,
       kidsAnimationLatest
     };
-    const category = (params && params.category && handlers[params.category])
-      ? params.category
+    const reqCat = params && params.category;
+    const category = (typeof reqCat === "string" && Object.prototype.hasOwnProperty.call(handlers, reqCat))
+      ? reqCat
       : "overseasMovieLatest";
     const items = await handlers[category]({
       page: (params && params.page) || 1,
@@ -3509,8 +3876,13 @@ async function homeBanner(params = {}) {
       emby_username: params && params.emby_username,
       emby_password: params && params.emby_password,
       emby_user_id: params && params.emby_user_id,
+      scope: params && params.scope,
       enrich_douban: params && params.enrich_douban,
-      allow_title_search: params && params.allow_title_search
+      allow_title_search: params && params.allow_title_search,
+      days: params && params.days,
+      min_votes: params && params.min_votes,
+      sort_mode: params && params.sort_mode,
+      doc_type: params && params.doc_type
     });
     const withBackdrop = items.filter((it) => !!it.backdropPath);
     const chosen = withBackdrop.length >= 5 ? withBackdrop : items;

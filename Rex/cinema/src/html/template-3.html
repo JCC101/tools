@@ -57,7 +57,9 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
 </div>
 <script>
 (function(){
+  var DEFAULT_BG='#0c0f15';
   var api=window.RexWidget, selected=null, pending=false, hasMeta=false, curHeight=256, renderSeq=0;
+  var coverCandidates=[], coverIdx=0, failedUrls={};
   function el(id){return document.getElementById(id);}
 
   function pad2(n){return n<10?'0'+n:String(n);}
@@ -68,6 +70,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
   function parseCardMeta(item){
     var out={ep:'',isDone:false,ratingText:'',isDouban:false,isLocal:false,genres:[],dateText:'',isFresh:false};
     if(!item)return out;
+    var ratingRank=0;
     var epRe=/^(?:(S\d+\s*)?(?:更至|全|共|新入)\d+(?:集|期))$/;
     var dateRe=/^(今日更新|昨日更新|今日入库|昨日入库|今日上映|\d{2}\.\d{2}(?:更新|上映|入库)|\d{4}\.\d{2}\.\d{2}(?:更新|上映|入库))$/;
     var dbRe=/^豆瓣\s*(\d+(?:\.\d+)?)$/;
@@ -91,7 +94,8 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
       }else if(dbRe.test(t)){
         var mDb=t.match(dbRe);
         var vDb=parseFloat(mDb[1]);
-        if(!isNaN(vDb) && vDb>0 && vDb<=10 && !out.isDouban){
+        if(!isNaN(vDb) && vDb>0 && vDb<=10 && ratingRank<3){
+          ratingRank=3;
           out.ratingText='豆瓣 '+mDb[1];
           out.isDouban=true;
           out.isLocal=false;
@@ -99,18 +103,23 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
       }else if(tmRe.test(t)){
         var mTm=t.match(tmRe);
         var vTm=parseFloat(mTm[1]);
-        if(!isNaN(vTm) && vTm>0 && vTm<=10 && !out.ratingText){
+        if(!isNaN(vTm) && vTm>0 && vTm<=10 && ratingRank<2){
+          ratingRank=2;
           out.ratingText='TMDB '+mTm[1];
+          out.isDouban=false;
+          out.isLocal=false;
         }
       }else if(locRe.test(t)){
         var mLoc=t.match(locRe);
         var vLoc=parseFloat(mLoc[1]);
-        if(!isNaN(vLoc) && vLoc>0 && vLoc<=10 && !out.ratingText){
+        if(!isNaN(vLoc) && vLoc>0 && vLoc<=10 && ratingRank<1){
+          ratingRank=1;
           out.ratingText='媒体库 '+mLoc[1];
+          out.isDouban=false;
           out.isLocal=true;
         }
-      }else if(!/^(豆瓣|TMDB|媒体库)\s*\d/i.test(t)){
-        out.genres.push(t);
+      }else if(!/^(豆瓣|TMDB|媒体库)(?:\s|$)/i.test(t)){
+        if(out.genres.indexOf(t)===-1)out.genres.push(t);
       }
     }
     if(!out.ep){
@@ -160,17 +169,57 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     var rawList=[item.backdropPath,(item.backdropPaths && item.backdropPaths[0]),item.coverUrl,item.posterPath,item.detailPoster];
     var out=[];
     for(var i=0;i<rawList.length;i++){
-      if(rawList[i] && out.indexOf(rawList[i])===-1)out.push(rawList[i]);
+      var u=typeof rawList[i]==='string'?rawList[i].trim():'';
+      if(u && out.indexOf(u)===-1)out.push(u);
     }
     return out;
   }
+  function applyCover(idx, preferRaw, mySeq){
+    if(mySeq!==renderSeq)return;
+    var artEl=el('art');
+    if(idx>=coverCandidates.length){
+      coverIdx=coverCandidates.length;
+      el('card').style.backgroundColor=DEFAULT_BG;
+      artEl.onerror=null;
+      artEl.removeAttribute('src');
+      artEl.style.display='none';
+      return;
+    }
+    coverIdx=idx;
+    var raw=coverCandidates[idx];
+    var fx=null;
+    try{
+      fx=(raw && typeof api.artwork==='function')?api.artwork(raw):null;
+    }catch(e){fx=null;}
+    if(fx && fx.background)el('card').style.backgroundColor=fx.background;
+    var blurUrl=(!preferRaw && fx && typeof fx.bottomBlur==='string')?fx.bottomBlur.trim():'';
+    var useBlur=!!(blurUrl && !failedUrls[blurUrl]);
+    var finalSrc=useBlur?blurUrl:raw;
+    artEl.onerror=function(){
+      if(mySeq!==renderSeq)return;
+      failedUrls[finalSrc]=true;
+      if(useBlur && blurUrl!==raw && !failedUrls[raw]){
+        applyCover(idx, true, mySeq);
+      }else{
+        applyCover(idx+1, false, mySeq);
+      }
+    };
+    artEl.setAttribute('src',finalSrc);
+    artEl.style.display='block';
+  }
+  function refreshArtwork(){
+    if(!selected || coverIdx>=coverCandidates.length)return;
+    applyCover(coverIdx, false, renderSeq);
+  }
   function render(){
     var mySeq=++renderSeq;
+    pending=false;
     var page=api.content;
     selected=page && page.items && page.items[0];
     var artEl=el('art'), logoEl=el('logo'), epEl=el('epBadge'), rateEl=el('rateBadge'), noticeEl=el('notice'), metaEl=el('meta'), ruleEl=el('rule'), openEl=el('open');
     artEl.onerror=null;
     artEl.removeAttribute('src'); artEl.style.display='none';
+    logoEl.onerror=null;
     logoEl.removeAttribute('src'); logoEl.style.display='none';
     epEl.style.display='none'; epEl.textContent=''; epEl.className='pill pill-ep';
     rateEl.style.display='none'; rateEl.textContent=''; rateEl.className='pill pill-rate';
@@ -181,29 +230,12 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     el('empty').textContent=page?'暂无内容':'等待内容';
     el('title').textContent=''; metaEl.textContent=''; metaEl.className='meta';
     syncOpenButton(openEl, selected);
-    el('card').style.backgroundColor='#0c0f15';
+    el('card').style.backgroundColor=DEFAULT_BG;
+    coverCandidates=[]; coverIdx=0; failedUrls={};
     if(!selected)return;
 
-    var coverCandidates=pickCoverCandidates(selected);
-    var coverIdx=0;
-    function applyCover(idx){
-      if(mySeq!==renderSeq)return;
-      if(idx>=coverCandidates.length){
-        artEl.onerror=null;
-        artEl.removeAttribute('src');
-        artEl.style.display='none';
-        return;
-      }
-      coverIdx=idx;
-      var raw=coverCandidates[idx];
-      var fx=(raw && typeof api.artwork==='function')?api.artwork(raw):null;
-      if(fx && fx.background)el('card').style.backgroundColor=fx.background;
-      var finalSrc=(fx && fx.bottomBlur)?fx.bottomBlur:raw;
-      artEl.onerror=function(){applyCover(coverIdx+1);};
-      artEl.setAttribute('src',finalSrc);
-      artEl.style.display='block';
-    }
-    applyCover(0);
+    coverCandidates=pickCoverCandidates(selected);
+    applyCover(0, false, mySeq);
 
     var info=parseCardMeta(selected);
     if(info.ep){
@@ -217,13 +249,23 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
       rateEl.style.display='block';
     }
 
-    if(selected.titleLogoPath){
-      logoEl.setAttribute('src',selected.titleLogoPath);
+    var safeTitle=(selected.title!=null && String(selected.title).trim())?String(selected.title).trim().slice(0,120):'未提供标题';
+    var logoPath=typeof selected.titleLogoPath==='string'?selected.titleLogoPath.trim():'';
+    if(logoPath){
+      logoEl.onerror=function(){
+        if(mySeq!==renderSeq)return;
+        logoEl.onerror=null;
+        logoEl.removeAttribute('src');
+        logoEl.style.display='none';
+        el('title').textContent=safeTitle;
+        el('title').style.display='block';
+      };
+      logoEl.setAttribute('src',logoPath);
       logoEl.style.display='block';
       el('title').style.display='none';
     }else{
       el('title').style.display='block';
-      el('title').textContent=(selected.title || '未提供标题').slice(0,120);
+      el('title').textContent=safeTitle;
     }
 
     var parts=[];
@@ -263,27 +305,31 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
   openBtn.addEventListener('blur',function(){el('card').className='card';});
   openBtn.addEventListener('click',function(){
     if(!selected || pending)return;
+    var openSeq=renderSeq;
     pending=true;
     el('notice').style.display='none';
     var target=(selected.type==='person' || selected.mediaType==='person')?'person':'item';
     try{
       Promise.resolve(api.open(target,selected.id)).then(function(){
+        if(openSeq!==renderSeq)return;
         pending=false;
       },function(){
+        if(openSeq!==renderSeq)return;
         pending=false;
         el('notice').textContent='暂时无法打开';
         el('notice').style.display='block';
       });
     }catch(e){
+      if(openSeq!==renderSeq)return;
       pending=false;
       el('notice').textContent='暂时无法打开';
       el('notice').style.display='block';
     }
   });
-  if(!api){el('empty').textContent='请用 Rex 宿主或配套预览器打开';return;}
+  if(!api){syncOpenButton(openBtn,null);el('empty').textContent='请用 Rex 宿主或配套预览器打开';return;}
   api.onContentChanged(render);
   api.onLayoutChanged(resize);
-  if(typeof api.onArtworkChanged==='function')api.onArtworkChanged(render);
+  if(typeof api.onArtworkChanged==='function')api.onArtworkChanged(refreshArtwork);
   resize();
   render();
 })();
