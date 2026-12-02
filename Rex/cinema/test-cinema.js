@@ -47,9 +47,13 @@ function createCatalogSandbox(scriptPath, opts = {}) {
   let maxDoubanInFlight = 0;
   let failOnceTvId = opts.failOnceTvId || null;
   let failOnceUsed = false;
+  let jfLoginCount = 0;
+  let jfRejectToken1 = !!opts.jfRejectToken1;
 
   const tmdbCalls = [];
   const httpCalls = [];
+  const storageMap = new Map();
+  const storageOps = [];
 
   const mockMovies = [
     {
@@ -184,6 +188,20 @@ function createCatalogSandbox(scriptPath, opts = {}) {
   ];
 
   const Widget = {
+    storage: {
+      get: (k) => {
+        storageOps.push({ op: "get", key: k });
+        return storageMap.has(k) ? storageMap.get(k) : undefined;
+      },
+      set: (k, v) => {
+        storageOps.push({ op: "set", key: k, value: v });
+        storageMap.set(k, v);
+      },
+      remove: (k) => {
+        storageOps.push({ op: "remove", key: k });
+        storageMap.delete(k);
+      }
+    },
     tmdb: {
       get: async (apiPath, reqOpts = {}) => {
         tmdbInFlight++;
@@ -220,18 +238,54 @@ function createCatalogSandbox(scriptPath, opts = {}) {
             }
             return { results: list };
           }
+          if (apiPath.startsWith("find/")) {
+            const imdbId = apiPath.split("/")[1];
+            if (imdbId === "tt2002002") {
+              return { movie_results: [], tv_results: [{ id: 2002, name: "长安长风" }] };
+            }
+            if (imdbId === "tt1001001") {
+              return { movie_results: [{ id: 1001, title: "星际回声" }], tv_results: [] };
+            }
+            return { movie_results: [], tv_results: [] };
+          }
+          if (apiPath === "search/movie") {
+            const q = (reqOpts.params && reqOpts.params.query) || "";
+            if (q.includes("归途风雪")) {
+              return { results: [{ id: 1002, title: "归途风雪", original_title: "Snowbound", release_date: DAYS_20_AGO }] };
+            }
+            return { results: [] };
+          }
+          if (apiPath === "search/tv") {
+            return { results: [] };
+          }
           if (apiPath.startsWith("movie/")) {
             const id = Number(apiPath.split("/")[1]);
             const m = mockMovies.find((x) => x.id === id) || mockMovies[0];
             if (id === 1005) {
               return {
                 id,
+                title: m.title,
+                original_title: m.original_title,
+                release_date: m.release_date,
+                overview: m.overview,
+                genres: [{ id: 35, name: "喜剧" }],
+                vote_average: m.vote_average,
+                vote_count: m.vote_count,
                 imdb_id: "tt1005005",
                 images: { backdrops: [], posters: [{ file_path: "/clean_m1005_p.jpg", iso_639_1: null, width: 1000, vote_average: 5, vote_count: 10 }] }
               };
             }
             return {
               id,
+              title: m.title,
+              original_title: m.original_title,
+              release_date: m.release_date,
+              overview: m.overview,
+              genres: (m.genre_ids || []).map((gid) => ({ id: gid })),
+              vote_average: m.vote_average,
+              vote_count: m.vote_count,
+              backdrop_path: m.backdrop_path,
+              poster_path: m.poster_path,
               imdb_id: id === 1001 ? "tt1001001" : `tt${id}`,
               images: {
                 backdrops: [{ file_path: `/clean_${id}_b.jpg`, iso_639_1: null, width: 1920, vote_average: 6, vote_count: 10 }],
@@ -267,6 +321,12 @@ function createCatalogSandbox(scriptPath, opts = {}) {
               // Returning Series 但第2季12集已播完且无后续排期 -> 必须判定为 S2全12集 / S2 全12集
               return {
                 id,
+                name: "暗夜追凶",
+                original_name: "Night Tracker",
+                overview: "Returning Series 但当季已完结全12集",
+                genres: [{ id: 80 }, { id: 9648 }],
+                vote_average: 8.3,
+                vote_count: 60,
                 status: "Returning Series",
                 first_air_date: `${CUR_YEAR}-01-01`,
                 last_episode_to_air: { season_number: 2, episode_number: 12, air_date: YEST },
@@ -286,6 +346,12 @@ function createCatalogSandbox(scriptPath, opts = {}) {
             if (id === 2002) {
               return {
                 id,
+                name: "长安长风",
+                original_name: "长安长风",
+                overview: "今日更新连载中剧集，无豆瓣分回退 TMDB",
+                genres: [{ id: 18 }, { id: 16 }],
+                vote_average: 7.8,
+                vote_count: 42,
                 status: "Returning Series",
                 first_air_date: DAYS_10_AGO,
                 last_episode_to_air: { season_number: 1, episode_number: 6, air_date: TODAY },
@@ -301,6 +367,12 @@ function createCatalogSandbox(scriptPath, opts = {}) {
             }
             return {
               id,
+              name: "地球脉动：极境",
+              original_name: "Planet Pulse",
+              overview: "高分纪录剧集",
+              genres: [{ id: 99 }],
+              vote_average: 9.3,
+              vote_count: 110,
               status: "Ended",
               first_air_date: DAYS_10_AGO,
               last_episode_to_air: { season_number: 1, episode_number: 5, air_date: DAYS_10_AGO },
@@ -321,10 +393,160 @@ function createCatalogSandbox(scriptPath, opts = {}) {
       }
     },
     http: {
-      get: async (url) => {
+      get: async (url, reqOpts = {}) => {
+        const hdrs = (reqOpts && reqOpts.headers) || {};
+        const qparams = (reqOpts && reqOpts.params) || {};
+        httpCalls.push({ method: "GET", url, headers: hdrs, params: qparams });
+
+        // Emby / Jellyfin mock routes (do not count against Douban concurrency)
+        if (url.startsWith("https://emby.test.local")) {
+          await delay(8);
+          const tok = hdrs["X-Emby-Token"] || "";
+          if (tok !== "VALID-API-KEY") {
+            return { status: 401, data: {} };
+          }
+          if (url === "https://emby.test.local/emby/Users") {
+            return {
+              status: 200,
+              data: [
+                { Id: "u_disabled", Name: "Guest", Policy: { IsDisabled: true } },
+                { Id: "u1", Name: "JCC", Policy: { IsDisabled: false } }
+              ]
+            };
+          }
+          if (url === "https://emby.test.local/emby/Users/u1/Items/Latest") {
+            const inc = qparams.IncludeItemTypes || "";
+            const allLatest = [
+              {
+                Id: "e_m1",
+                Name: "星际回声",
+                OriginalTitle: "Echoes of Space",
+                Type: "Movie",
+                ProductionYear: Number(CUR_YEAR),
+                DateCreated: `${TODAY}T02:00:00.000Z`,
+                ProviderIds: { Tmdb: "1001" },
+                ImageTags: { Primary: "pm1" },
+                BackdropImageTags: ["bm1"]
+              },
+              {
+                Id: "e_ep1",
+                Name: "第12集",
+                Type: "Episode",
+                SeriesId: "e_s2001",
+                SeriesName: "暗夜追凶",
+                ParentIndexNumber: 2,
+                IndexNumber: 12,
+                DateCreated: `${YEST}T10:00:00.000Z`
+              },
+              {
+                Id: "e_ep2",
+                Name: "第11集",
+                Type: "Episode",
+                SeriesId: "e_s2001",
+                SeriesName: "暗夜追凶",
+                ParentIndexNumber: 2,
+                IndexNumber: 11,
+                DateCreated: `${DAYS_10_AGO}T10:00:00.000Z`
+              },
+              {
+                Id: "e_s2002",
+                Name: "长安长风",
+                Type: "Series",
+                ChildCount: 3,
+                DateCreated: `${DAYS_10_AGO}T05:00:00.000Z`,
+                DateLastMediaAdded: `${TODAY}T03:00:00.000Z`,
+                ProviderIds: { Imdb: "tt2002002" },
+                ImageTags: { Primary: "ps2002" }
+              },
+              {
+                Id: "e_m2",
+                Name: "归途风雪",
+                OriginalTitle: "Snowbound",
+                Type: "Movie",
+                ProductionYear: Number(CUR_YEAR),
+                DateCreated: `${DAYS_20_AGO}T06:00:00.000Z`,
+                ProviderIds: {},
+                ImageTags: { Primary: "p1002" },
+                BackdropImageTags: ["b1002"]
+              }
+            ];
+            const filtered = allLatest.filter((it) => {
+              if (inc === "Movie") return it.Type === "Movie";
+              if (inc === "Series") return it.Type === "Series" || it.Type === "Episode";
+              return true;
+            });
+            return { status: 200, data: filtered };
+          }
+          if (url === "https://emby.test.local/emby/Users/u1/Items/e_s2001") {
+            return {
+              status: 200,
+              data: {
+                Id: "e_s2001",
+                Name: "暗夜追凶",
+                OriginalTitle: "Night Tracker",
+                ProductionYear: Number(CUR_YEAR),
+                ProviderIds: { Tmdb: "2001" },
+                ImageTags: { Primary: "ps2001" },
+                BackdropImageTags: ["bs2001"]
+              }
+            };
+          }
+          if (url === "https://emby.test.local/emby/Users/u1/Items" && qparams.StartIndex === 20) {
+            return {
+              status: 200,
+              data: {
+                Items: [
+                  {
+                    Id: "e_m_p2",
+                    Name: "深海纪录：暗影",
+                    Type: "Movie",
+                    DateCreated: `${DAYS_10_AGO}T04:00:00.000Z`,
+                    ProviderIds: { Tmdb: "1003" }
+                  }
+                ]
+              }
+            };
+          }
+          return { status: 404, data: {} };
+        }
+
+        if (/^https?:\/\/jf\.test\.local/.test(url)) {
+          await delay(8);
+          if (url.includes("/emby/")) {
+            return { status: 404, data: {} };
+          }
+          const tok = hdrs["X-Emby-Token"] || "";
+          if (jfRejectToken1 && tok === "JF-TOK-1") {
+            jfRejectToken1 = false;
+            return { status: 401, data: {} };
+          }
+          if (tok !== "JF-TOK-1" && tok !== "JF-TOK-2") {
+            return { status: 401, data: {} };
+          }
+          if (/^https?:\/\/jf\.test\.local\/Users\/jf_u1\/Items\/Latest$/.test(url)) {
+            return {
+              status: 200,
+              data: [
+                {
+                  Id: "jf_m1",
+                  Name: "星际回声",
+                  Type: "Movie",
+                  DateCreated: `${TODAY}T01:00:00.000Z`,
+                  ProviderIds: { Tmdb: "1001" }
+                }
+              ]
+            };
+          }
+          return { status: 404, data: {} };
+        }
+
+        if (url.startsWith("https://bad.emby.local")) {
+          await delay(5);
+          throw new Error("ECONNREFUSED");
+        }
+
         doubanInFlight++;
         maxDoubanInFlight = Math.max(maxDoubanInFlight, doubanInFlight);
-        httpCalls.push({ method: "GET", url });
         try {
           await delay(15);
           if (url.includes("m.douban.com/rexxar/api/v2/tv/recommend") || url.includes("m.douban.com/rexxar/api/v2/movie/recommend")) {
@@ -389,10 +611,31 @@ function createCatalogSandbox(scriptPath, opts = {}) {
           doubanInFlight--;
         }
       },
-      post: async (url) => {
+      post: async (url, body, reqOpts = {}) => {
+        httpCalls.push({ method: "POST", url, body, headers: (reqOpts && reqOpts.headers) || {} });
+        if (/^https?:\/\/jf\.test\.local/.test(url)) {
+          await delay(8);
+          if (url.includes("/emby/")) {
+            return { status: 404, data: {} };
+          }
+          if (/^https?:\/\/jf\.test\.local\/Users\/AuthenticateByName$/.test(url)) {
+            const parsed = JSON.parse(String(body || "{}"));
+            if (parsed.Username === "alice" && parsed.Pw === "secret123") {
+              jfLoginCount++;
+              return {
+                status: 200,
+                data: {
+                  AccessToken: `JF-TOK-${jfLoginCount}`,
+                  User: { Id: "jf_u1", Name: "alice" }
+                }
+              };
+            }
+            return { status: 401, data: {} };
+          }
+          return { status: 404, data: {} };
+        }
         doubanInFlight++;
         maxDoubanInFlight = Math.max(maxDoubanInFlight, doubanInFlight);
-        httpCalls.push({ method: "POST", url });
         try {
           await delay(12);
           if (url.includes("tt1001001")) {
@@ -445,7 +688,9 @@ function createCatalogSandbox(scriptPath, opts = {}) {
     ctx,
     tmdbCalls,
     httpCalls,
-    stats: () => ({ maxTmdbInFlight, maxDoubanInFlight })
+    storageMap,
+    storageOps,
+    stats: () => ({ maxTmdbInFlight, maxDoubanInFlight, jfLoginCount })
   };
 }
 
@@ -690,7 +935,123 @@ function runHtmlTemplateCheck(templateName, item) {
   const secondRecover = await timeoutBox.ctx.fetchTvDetailInfo(2001, false);
   assert.ok(secondRecover && secondRecover.imdbId === "tt2001001", "subsequent call must NOT read a cached timeout null");
 
-  console.log("✅ All iOS, tvOS, concurrency, mixed-ID, Douban-calibration, and HTML-template tests passed");
+  // --------------------------------------------------------------------------
+  // 5. Emby / Jellyfin 最近入库 test suite (iOS & tvOS)
+  // --------------------------------------------------------------------------
+  // 5A. Emby API Key mode (iOS): mixed Movie + Episode->Series collapsing + IMDb find + TMDB search
+  const embyIos = createCatalogSandbox(IOS_JS);
+  const embyMixed = await embyIos.ctx.recentUpdatesLatest({
+    emby_url: "https://emby.test.local/",
+    emby_api_key: "VALID-API-KEY",
+    scope: "all",
+    enrich_douban: "on"
+  });
+  assertValidVideoItems(embyMixed, { expectMixed: true, expectPlatform: "ios" });
+  // Must collapse the 2 episodes of 暗夜追凶 into 1 entry -> total 4 unique items
+  assert.equal(embyMixed.length, 4, `expected 4 collapsed Emby items, got ${embyMixed.length}`);
+  assert.deepEqual(
+    Array.from(embyMixed, (x) => x.id),
+    ["movie.1001", "tv.2001", "tv.2002", "movie.1002"],
+    "Emby newest-added ordering and ID resolution mismatch"
+  );
+  assert.ok(embyMixed[0].genreTitle.includes("今日入库"), `expected 今日入库 on e_m1: ${embyMixed[0].genreTitle}`);
+  assert.ok(embyMixed[0].genreTitle.includes("豆瓣 8.6"), `expected 豆瓣 8.6 on e_m1: ${embyMixed[0].genreTitle}`);
+  assert.ok(embyMixed[1].genreTitle.includes("昨日入库"), `expected 昨日入库 on collapsed e_s2001: ${embyMixed[1].genreTitle}`);
+  assert.ok(embyMixed[1].genreTitle.includes("S2 全12集"), `expected S2 全12集 on collapsed e_s2001: ${embyMixed[1].genreTitle}`);
+  assert.ok(embyMixed[2].genreTitle.includes("今日入库"), `expected 今日入库 on e_s2002: ${embyMixed[2].genreTitle}`);
+  assert.ok(embyMixed[3].genreTitle.includes("豆瓣 7.9"), `expected 豆瓣 7.9 via search TMDB fallback: ${embyMixed[3].genreTitle}`);
+
+  // Verify HTML templates parse 今日入库 / 昨日入库 / 新入3集 cleanly
+  const embyHtml1 = runHtmlTemplateCheck("template-2.html", embyMixed[0]);
+  assert.equal(embyHtml1.elements.meta.textContent.startsWith("今日入库"), true);
+  assert.ok(embyHtml1.elements.meta.className.includes("is-fresh"), "今日入库 must highlight is-fresh");
+  assert.equal(embyHtml1.elements.rateBadge.textContent, "豆瓣 8.6");
+
+  const fakeBatchItem = {
+    id: "tv.2002",
+    type: "tmdb",
+    mediaType: "tv",
+    title: "测试新剧",
+    posterPath: "/p.jpg",
+    backdropPath: "/b.jpg",
+    genreTitle: "新入3集 · 今日入库 · 豆瓣 8.4 · 剧情"
+  };
+  const embyBatchHtml = runHtmlTemplateCheck("template-1.html", fakeBatchItem);
+  assert.equal(embyBatchHtml.elements.epBadge.textContent, "新入3集");
+  assert.ok(embyBatchHtml.elements.meta.className.includes("is-fresh"));
+
+  // Verify homeBanner forwards Emby parameters
+  const embyBanner = await embyIos.ctx.homeBanner({
+    category: "recentUpdatesLatest",
+    emby_url: "https://emby.test.local",
+    emby_api_key: "VALID-API-KEY"
+  });
+  assertValidVideoItems(embyBanner, { expectMixed: true, expectPlatform: "ios" });
+  assert.equal(embyBanner[0].id, "movie.1001");
+
+  // Verify Emby Page 2 pagination hits /Items with StartIndex=20
+  const embyPage2 = await embyIos.ctx.recentUpdatesLatest({
+    emby_url: "https://emby.test.local",
+    emby_api_key: "VALID-API-KEY",
+    scope: "all",
+    page: 2
+  });
+  assertValidVideoItems(embyPage2, { expectMixed: true, expectPlatform: "ios" });
+  assert.equal(embyPage2[0].id, "movie.1003");
+  assert.ok(
+    embyIos.httpCalls.some((c) => c.url === "https://emby.test.local/emby/Users/u1/Items" && c.params.StartIndex === 20),
+    "Emby page 2 must query /Users/{uid}/Items with StartIndex=20"
+  );
+
+  // 5B. Emby API Key mode on tvOS -> concise 入库 tag
+  const embyTvos = createCatalogSandbox(TVOS_JS);
+  const embyTvItems = await embyTvos.ctx.recentUpdatesLatest({
+    emby_url: "https://emby.test.local",
+    emby_api_key: "VALID-API-KEY",
+    scope: "tv"
+  });
+  assertValidVideoItems(embyTvItems, { expectMixed: false, expectPlatform: "tvos" });
+  assert.ok(embyTvItems.every((it) => it.mediaType === "tv"));
+  assert.ok(embyTvItems[0].genreTitle.includes("S2全12集 · 昨日入库"), `unexpected tvOS Emby genreTitle: ${embyTvItems[0].genreTitle}`);
+
+  // 5C. Jellyfin root-path Username + Password mode: 404->root fallback, token cached WITHOUT password, 401 auto re-auth
+  const jfBox = createCatalogSandbox(IOS_JS, { jfRejectToken1: true });
+  const jfRes1 = await jfBox.ctx.recentUpdatesLatest({
+    emby_url: "jf.test.local",
+    emby_username: "alice",
+    emby_password: "secret123",
+    scope: "movie",
+    enrich_douban: "off"
+  });
+  assertValidVideoItems(jfRes1, { expectMixed: false, expectPlatform: "ios" });
+  assert.equal(jfRes1[0].id, "1001");
+  assert.equal(jfBox.stats().jfLoginCount, 2, "must re-authenticate once after simulated 401");
+  assert.ok(jfBox.storageOps.some((op) => op.op === "remove"), "401 must remove stale token from Widget.storage");
+  // Ensure raw password is NEVER stored in Widget.storage
+  for (const [, storedVal] of jfBox.storageMap.entries()) {
+    assert.ok(!String(storedVal).includes("secret123"), "raw password must NEVER be stored in Widget.storage");
+  }
+  // Subsequent call with different scope reuses cached JF-TOK-2 without calling AuthenticateByName again
+  await jfBox.ctx.recentUpdatesLatest({
+    emby_url: "jf.test.local",
+    emby_username: "alice",
+    emby_password: "secret123",
+    scope: "all",
+    enrich_douban: "off"
+  });
+  assert.equal(jfBox.stats().jfLoginCount, 2, "cached token must be reused without re-login");
+
+  // 5D. Misconfigured Emby server must throw clear error instead of silent fallback
+  await assert.rejects(
+    () => embyIos.ctx.recentUpdatesLatest({ emby_url: "https://bad.emby.local", emby_api_key: "X" }),
+    /无法连接 Emby/
+  );
+  await assert.rejects(
+    () => embyIos.ctx.recentUpdatesLatest({ emby_url: "https://emby.test.local", emby_api_key: "WRONG-KEY" }),
+    /401\/403/
+  );
+
+  console.log("✅ All iOS, tvOS, concurrency, mixed-ID, Douban-calibration, HTML-template, and Emby/Jellyfin tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);

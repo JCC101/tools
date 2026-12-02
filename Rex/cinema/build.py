@@ -10,7 +10,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 AUTHOR = "JCC101"
 BASE_DIR = Path(__file__).resolve().parent
 SRC_DIR = BASE_DIR / "src"
@@ -136,12 +136,12 @@ def build_widget_metadata(platform: str) -> dict:
     description = (
         f"作者：{AUTHOR}｜v{VERSION} "
         + ("Apple TV 原生巨幕版" if is_tvos else "iOS 暗夜极简版")
-        + "：最近更新 + 9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定"
+        + "：Emby 最近入库 + 9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定"
     )
 
     banner_options = [
         {"title": "海外电影 · 近期热门（默认推荐）", "value": "overseasMovieLatest"},
-        {"title": "最近更新 · 追更与新片", "value": "recentUpdatesLatest"},
+        {"title": "Emby 最近入库（未填Emby则显示全网追更）", "value": "recentUpdatesLatest"},
         {"title": "海外剧集 · 近期热门", "value": "overseasDramaLatest"},
         {"title": "国产剧 · 近期热门", "value": "cnDramaLatest"},
         {"title": "国产电影 · 近期热门", "value": "cnMovieLatest"},
@@ -173,6 +173,36 @@ def build_widget_metadata(platform: str) -> dict:
         "site": "https://www.themoviedb.org",
         "version": VERSION,
         "requiredVersion": "0.0.1",
+        "globalParams": [
+            {
+                "name": "emby_url",
+                "title": "Emby 服务器地址",
+                "description": "可选，填写如 https://emby.example.com 或 http://192.168.1.10:8096（仅保存在本地 Rex，不填则第1排自动回退全网最近更新）",
+                "type": "input",
+                "value": "",
+            },
+            {
+                "name": "emby_api_key",
+                "title": "Emby API Key（优先）",
+                "description": "可选，在 Emby 后台 API 密钥中生成；与下方账号密码二选一填写即可（兼容 Jellyfin）",
+                "type": "input",
+                "value": "",
+            },
+            {
+                "name": "emby_username",
+                "title": "Emby 用户名",
+                "description": "无 API Key 时用于账号密码登录；若同时填了 API Key，可用于指定读取该用户的库视图",
+                "type": "input",
+                "value": "",
+            },
+            {
+                "name": "emby_password",
+                "title": "Emby 密码",
+                "description": "仅在未使用 API Key 时填写；脚本仅在本地缓存登录后的 Token，不保存明文密码",
+                "type": "input",
+                "value": "",
+            },
+        ],
         "modules": [
             {
                 "id": "homeBanner",
@@ -193,8 +223,8 @@ def build_widget_metadata(platform: str) -> dict:
             },
             {
                 "id": "recentUpdatesLatest",
-                "title": "最近更新 · 追更与新片",
-                "description": "近期新播剧集与最新上线电影综合时间线（剧集+电影混排，支持筛选范围与天数）",
+                "title": "Emby 最近入库",
+                "description": "读取本地 Emby/Jellyfin 媒体库最新入库的电影与剧集（自动匹配 TMDB/豆瓣评分）；未配置 Emby 时自动回退为全网追更与新片",
                 "requiresWebView": False,
                 "functionName": "recentUpdatesLatest",
                 "params": [
@@ -206,12 +236,22 @@ def build_widget_metadata(platform: str) -> dict:
                         "value": "all",
                         "enumOptions": [
                             {"title": "全部（剧集 + 电影）", "value": "all"},
-                            {"title": "仅剧集 / 动漫 / 综艺追更", "value": "tv"},
-                            {"title": "仅最新上映电影", "value": "movie"},
+                            {"title": "仅剧集 / 动漫 / 综艺", "value": "tv"},
+                            {"title": "仅电影", "value": "movie"},
                         ],
                     },
-                    {"name": "days", "title": "回溯天数", "type": "input", "value": "21"},
-                    {"name": "min_votes", "title": "最低评分数", "type": "input", "value": "3"},
+                    {
+                        "name": "enrich_douban",
+                        "title": "豆瓣评分增强",
+                        "type": "enumeration",
+                        "value": "on",
+                        "enumOptions": [
+                            {"title": "开启（匹配豆瓣评分与双源全集）", "value": "on"},
+                            {"title": "关闭（仅 TMDB/Emby 元数据，极速）", "value": "off"},
+                        ],
+                    },
+                    {"name": "days", "title": "回溯天数（未配Emby兜底用）", "type": "input", "value": "21"},
+                    {"name": "min_votes", "title": "最低评分数（未配Emby兜底用）", "type": "input", "value": "3"},
                 ],
             },
             {
@@ -392,6 +432,12 @@ def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_sc
         m_meta = re.search(r"WidgetMetadata\s*=\s*(\{[\s\S]*?\n\});", script_text)
         assert m_meta, f"failed to parse WidgetMetadata in {expected_script_name}"
         meta_obj = json.loads(m_meta.group(1))
+        gparams = meta_obj.get("globalParams")
+        assert isinstance(gparams, list), f"{expected_script_name}: missing globalParams"
+        gp_map = {p.get("name"): p for p in gparams}
+        for req_gp in ("emby_url", "emby_api_key", "emby_username", "emby_password"):
+            assert req_gp in gp_map, f"{expected_script_name}: missing globalParam {req_gp}"
+            assert not gp_map[req_gp].get("value"), f"{expected_script_name}: globalParam {req_gp} must default empty"
         module_funcs = {m["functionName"] for m in meta_obj["modules"]}
 
         layout = json.loads(zf.read("rex-layout.json").decode("utf-8"))
@@ -412,6 +458,8 @@ def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_sc
 
 def main() -> None:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
+    for old_rex in DIST_DIR.glob("jcc-private-cinema-v*-*.rex"):
+        old_rex.unlink()
     engine_core = (SRC_DIR / "engine-core.js").read_text(encoding="utf-8")
     icon_b64 = base64.b64encode(generate_dark_cinema_icon_png(256)).decode("ascii")
 
@@ -423,7 +471,7 @@ def main() -> None:
             "rex_name": f"jcc-private-cinema-v{VERSION}-iOS.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
             "home_title": "私人影院 (iOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜极简版：最近更新 + 10大分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜极简版：Emby 最近入库 + 10大分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
             "include_html": True,
         },
         {
@@ -433,7 +481,7 @@ def main() -> None:
             "rex_name": f"jcc-private-cinema-v{VERSION}-tvOS.rex",
             "layout_file": SRC_DIR / "layout-tvos.json",
             "home_title": "私人影院 (tvOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：最近更新 + 10大分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：Emby 最近入库 + 10大分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
             "include_html": False,
         },
     ]

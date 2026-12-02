@@ -72,12 +72,12 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     for(var i=0;i<tokens.length;i++){
       var t=tokens[i].trim();
       if(!t)continue;
-      if(!out.ep && /^(S\d+\s*)?(更至|全|共)\d+(集|期)$/.test(t)){
+      if(!out.ep && /^(?:(S\d+\s*)?(更至|全|共)\d+(集|期)|新入\d+集)$/.test(t)){
         out.ep=t;
         if(/全\d+(集|期)$/.test(t))out.isDone=true;
-      }else if(!out.dateText && /^(今日更新|昨日更新|\d{2}\.\d{2}更新|\d{4}\.\d{2}\.\d{2}更新|今日上映|\d{2}\.\d{2}上映|\d{4}\.\d{2}\.\d{2}上映)$/.test(t)){
-        out.dateText=t.replace(/(\d)(更新|上映)$/,'$1 $2');
-        if(t==='今日更新' || t==='昨日更新' || t==='今日上映')out.isFresh=true;
+      }else if(!out.dateText && /^(今日更新|昨日更新|今日入库|昨日入库|今日上映|\d{2}\.\d{2}(?:更新|上映|入库)|\d{4}\.\d{2}\.\d{2}(?:更新|上映|入库))$/.test(t)){
+        out.dateText=t.replace(/(\d)(更新|上映|入库)$/,'$1 $2');
+        if(t==='今日更新' || t==='昨日更新' || t==='今日入库' || t==='昨日入库' || t==='今日上映')out.isFresh=true;
       }else if(/^豆瓣\s*(\d+(?:\.\d+)?)$/.test(t)){
         var mDb=t.match(/^豆瓣\s*(\d+(?:\.\d+)?)$/);
         out.ratingText='豆瓣 '+mDb[1];
@@ -90,7 +90,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
       }
     }
     if(!out.ep){
-      if(item.durationText && /^(S\d+\s*)?(更至|全|共)\d+(集|期)$/.test(String(item.durationText).trim())){
+      if(item.durationText && /^(?:(S\d+\s*)?(更至|全|共)\d+(集|期)|新入\d+集)$/.test(String(item.durationText).trim())){
         out.ep=String(item.durationText).trim();
         if(/全\d+(集|期)$/.test(out.ep))out.isDone=true;
       }else if(typeof item.episode==='number' && item.episode>0){

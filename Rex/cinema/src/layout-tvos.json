@@ -61,13 +61,13 @@
   },
   {
     "id": "row-1-recent-updates",
-    "title": "最近更新 · 追更与新片",
+    "title": "Emby 最近入库",
     "items": [
       {
         "name": "私人影院 (tvOS)",
         "functionId": "recentUpdatesLatest",
         "widgetId": "jcc.private.cinema.tv",
-        "title": "最近更新 · 追更与新片",
+        "title": "Emby 最近入库",
         "id": "row-1-recent-updates-card",
         "subtitle": "",
         "gridSize": [
@@ -78,6 +78,10 @@
           {
             "key": "scope",
             "value": "all"
+          },
+          {
+            "key": "enrich_douban",
+            "value": "on"
           },
           {
             "key": "days",
