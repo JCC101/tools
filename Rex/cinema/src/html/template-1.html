@@ -20,6 +20,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
 .pill-rate{right:10px}
 .pill-rate.is-db{background:rgba(10,28,20,.74);border-color:rgba(74,222,128,.44);color:#86efac}
 .pill-rate.is-tmdb{background:rgba(12,24,38,.74);border-color:rgba(125,211,252,.40);color:#bae6fd}
+.pill-rate.is-local{background:rgba(28,22,42,.74);border-color:rgba(196,181,253,.40);color:#ddd6fe}
 .info{position:absolute;left:15px;right:15px;bottom:14px;overflow:hidden;pointer-events:none}
 .logo{display:none;max-height:42px;max-width:74%;object-fit:contain;object-position:left bottom;margin:0 0 6px}
 .title{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#f8fafc;text-shadow:0 2px 12px rgba(0,0,0,.72);max-height:48px;overflow:hidden}
@@ -56,7 +57,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
 </div>
 <script>
 (function(){
-  var api=window.RexWidget, selected=null, pending=false, hasMeta=false, curHeight=336;
+  var api=window.RexWidget, selected=null, pending=false, hasMeta=false, curHeight=336, renderSeq=0;
   function el(id){return document.getElementById(id);}
 
   function pad2(n){return n<10?'0'+n:String(n);}
@@ -65,39 +66,62 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate());
   }
   function parseCardMeta(item){
-    var out={ep:'',isDone:false,ratingText:'',isDouban:false,genres:[],dateText:'',isFresh:false};
+    var out={ep:'',isDone:false,ratingText:'',isDouban:false,isLocal:false,genres:[],dateText:'',isFresh:false};
     if(!item)return out;
+    var epRe=/^(?:(S\d+\s*)?(?:更至|全|共|新入)\d+(?:集|期))$/;
+    var dateRe=/^(今日更新|昨日更新|今日入库|昨日入库|今日上映|\d{2}\.\d{2}(?:更新|上映|入库)|\d{4}\.\d{2}\.\d{2}(?:更新|上映|入库))$/;
+    var dbRe=/^豆瓣\s*(\d+(?:\.\d+)?)$/;
+    var tmRe=/^TMDB\s*(\d+(?:\.\d+)?)$/i;
+    var locRe=/^媒体库\s*(\d+(?:\.\d+)?)$/;
     var rawG=item.genreTitle?String(item.genreTitle):'';
     var tokens=rawG?rawG.split(/\s*·\s*/):[];
     for(var i=0;i<tokens.length;i++){
       var t=tokens[i].trim();
       if(!t)continue;
-      if(!out.ep && /^(?:(S\d+\s*)?(更至|全|共)\d+(集|期)|新入\d+集)$/.test(t)){
-        out.ep=t;
-        if(/全\d+(集|期)$/.test(t))out.isDone=true;
-      }else if(!out.dateText && /^(今日更新|昨日更新|今日入库|昨日入库|今日上映|\d{2}\.\d{2}(?:更新|上映|入库)|\d{4}\.\d{2}\.\d{2}(?:更新|上映|入库))$/.test(t)){
-        out.dateText=t.replace(/(\d)(更新|上映|入库)$/,'$1 $2');
-        if(t==='今日更新' || t==='昨日更新' || t==='今日入库' || t==='昨日入库' || t==='今日上映')out.isFresh=true;
-      }else if(/^豆瓣\s*(\d+(?:\.\d+)?)$/.test(t)){
-        var mDb=t.match(/^豆瓣\s*(\d+(?:\.\d+)?)$/);
-        out.ratingText='豆瓣 '+mDb[1];
-        out.isDouban=true;
-      }else if(/^TMDB\s*(\d+(?:\.\d+)?)$/i.test(t)){
-        var mTm=t.match(/^TMDB\s*(\d+(?:\.\d+)?)$/i);
-        if(!out.ratingText)out.ratingText='TMDB '+mTm[1];
-      }else{
+      if(epRe.test(t)){
+        if(!out.ep){
+          out.ep=t;
+          if(/全\d+(集|期)$/.test(t))out.isDone=true;
+        }
+      }else if(dateRe.test(t)){
+        if(!out.dateText){
+          out.dateText=t.replace(/(\d)(更新|上映|入库)$/,'$1 $2');
+          if(t==='今日更新' || t==='昨日更新' || t==='今日入库' || t==='昨日入库' || t==='今日上映')out.isFresh=true;
+        }
+      }else if(dbRe.test(t)){
+        var mDb=t.match(dbRe);
+        var vDb=parseFloat(mDb[1]);
+        if(!isNaN(vDb) && vDb>0 && vDb<=10 && !out.isDouban){
+          out.ratingText='豆瓣 '+mDb[1];
+          out.isDouban=true;
+          out.isLocal=false;
+        }
+      }else if(tmRe.test(t)){
+        var mTm=t.match(tmRe);
+        var vTm=parseFloat(mTm[1]);
+        if(!isNaN(vTm) && vTm>0 && vTm<=10 && !out.ratingText){
+          out.ratingText='TMDB '+mTm[1];
+        }
+      }else if(locRe.test(t)){
+        var mLoc=t.match(locRe);
+        var vLoc=parseFloat(mLoc[1]);
+        if(!isNaN(vLoc) && vLoc>0 && vLoc<=10 && !out.ratingText){
+          out.ratingText='媒体库 '+mLoc[1];
+          out.isLocal=true;
+        }
+      }else if(!/^(豆瓣|TMDB|媒体库)\s*\d/i.test(t)){
         out.genres.push(t);
       }
     }
     if(!out.ep){
-      if(item.durationText && /^(?:(S\d+\s*)?(更至|全|共)\d+(集|期)|新入\d+集)$/.test(String(item.durationText).trim())){
+      if(item.durationText && epRe.test(String(item.durationText).trim())){
         out.ep=String(item.durationText).trim();
         if(/全\d+(集|期)$/.test(out.ep))out.isDone=true;
       }else if(typeof item.episode==='number' && item.episode>0){
         out.ep=(typeof item.season==='number' && item.season>1?'S'+item.season+' ':'')+'更至'+item.episode+'集';
       }
     }
-    if(!out.ratingText && typeof item.rating==='number' && !isNaN(item.rating) && item.rating>0){
+    if(!out.ratingText && typeof item.rating==='number' && !isNaN(item.rating) && item.rating>0 && item.rating<=10){
       out.ratingText='TMDB '+item.rating.toFixed(1);
     }
     var rawDate=item.releaseDate?String(item.releaseDate).slice(0,10):'';
@@ -131,14 +155,21 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     btn.setAttribute('aria-label','打开 '+(item.title || '详情'));
   }
 
-  function pickCover(item){
-    if(!item)return '';
-    return item.posterPath || item.detailPoster || item.coverUrl || item.backdropPath || (item.backdropPaths && item.backdropPaths[0]) || '';
+  function pickCoverCandidates(item){
+    if(!item)return [];
+    var rawList=[item.posterPath,item.detailPoster,item.coverUrl,item.backdropPath,(item.backdropPaths && item.backdropPaths[0])];
+    var out=[];
+    for(var i=0;i<rawList.length;i++){
+      if(rawList[i] && out.indexOf(rawList[i])===-1)out.push(rawList[i]);
+    }
+    return out;
   }
   function render(){
+    var mySeq=++renderSeq;
     var page=api.content;
     selected=page && page.items && page.items[0];
     var artEl=el('art'), logoEl=el('logo'), epEl=el('epBadge'), rateEl=el('rateBadge'), noticeEl=el('notice'), metaEl=el('meta'), ruleEl=el('rule'), openEl=el('open');
+    artEl.onerror=null;
     artEl.removeAttribute('src'); artEl.style.display='none';
     logoEl.removeAttribute('src'); logoEl.style.display='none';
     epEl.style.display='none'; epEl.textContent=''; epEl.className='pill pill-ep';
@@ -153,11 +184,26 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     el('card').style.backgroundColor='#0e1117';
     if(!selected)return;
 
-    var raw=pickCover(selected);
-    var fx=(raw && typeof api.artwork==='function')?api.artwork(raw):null;
-    if(fx && fx.background)el('card').style.backgroundColor=fx.background;
-    var finalSrc=(fx && fx.bottomBlur)?fx.bottomBlur:raw;
-    if(finalSrc){artEl.setAttribute('src',finalSrc); artEl.style.display='block';}
+    var coverCandidates=pickCoverCandidates(selected);
+    var coverIdx=0;
+    function applyCover(idx){
+      if(mySeq!==renderSeq)return;
+      if(idx>=coverCandidates.length){
+        artEl.onerror=null;
+        artEl.removeAttribute('src');
+        artEl.style.display='none';
+        return;
+      }
+      coverIdx=idx;
+      var raw=coverCandidates[idx];
+      var fx=(raw && typeof api.artwork==='function')?api.artwork(raw):null;
+      if(fx && fx.background)el('card').style.backgroundColor=fx.background;
+      var finalSrc=(fx && fx.bottomBlur)?fx.bottomBlur:raw;
+      artEl.onerror=function(){applyCover(coverIdx+1);};
+      artEl.setAttribute('src',finalSrc);
+      artEl.style.display='block';
+    }
+    applyCover(0);
 
     var info=parseCardMeta(selected);
     if(info.ep){
@@ -167,7 +213,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     }
     if(info.ratingText){
       rateEl.textContent=info.ratingText;
-      rateEl.className=info.isDouban?'pill pill-rate is-db':'pill pill-rate is-tmdb';
+      rateEl.className=info.isDouban?'pill pill-rate is-db':(info.isLocal?'pill pill-rate is-local':'pill pill-rate is-tmdb');
       rateEl.style.display='block';
     }
 
@@ -220,13 +266,19 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     pending=true;
     el('notice').style.display='none';
     var target=(selected.type==='person' || selected.mediaType==='person')?'person':'item';
-    api.open(target,selected.id).then(function(){
-      pending=false;
-    },function(){
+    try{
+      Promise.resolve(api.open(target,selected.id)).then(function(){
+        pending=false;
+      },function(){
+        pending=false;
+        el('notice').textContent='暂时无法打开';
+        el('notice').style.display='block';
+      });
+    }catch(e){
       pending=false;
       el('notice').textContent='暂时无法打开';
       el('notice').style.display='block';
-    });
+    }
   });
   if(!api){el('empty').textContent='请用 Rex 宿主或配套预览器打开';return;}
   api.onContentChanged(render);

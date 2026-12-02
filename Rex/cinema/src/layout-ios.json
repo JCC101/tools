@@ -85,6 +85,10 @@
             "value": "on"
           },
           {
+            "key": "allow_title_search",
+            "value": "on"
+          },
+          {
             "key": "days",
             "value": "21"
           },

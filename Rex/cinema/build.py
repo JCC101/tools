@@ -5,12 +5,14 @@ import base64
 import json
 import math
 import re
+import shutil
 import struct
+import tempfile
 import zipfile
 import zlib
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 AUTHOR = "JCC101"
 BASE_DIR = Path(__file__).resolve().parent
 SRC_DIR = BASE_DIR / "src"
@@ -177,7 +179,7 @@ def build_widget_metadata(platform: str) -> dict:
             {
                 "name": "emby_url",
                 "title": "Emby 服务器地址",
-                "description": "可选，填写如 https://emby.example.com 或 http://192.168.1.10:8096（仅保存在本地 Rex，不填则第1排自动回退全网最近更新）",
+                "description": "可选，填写如 https://emby.example.com 或 http://192.168.1.10:8096（公网域名默认HTTPS，局域网/IP默认HTTP；不填则第1排自动回退全网追更）",
                 "type": "input",
                 "value": "",
             },
@@ -191,7 +193,7 @@ def build_widget_metadata(platform: str) -> dict:
             {
                 "name": "emby_username",
                 "title": "Emby 用户名",
-                "description": "无 API Key 时用于账号密码登录；若同时填了 API Key，可用于指定读取该用户的库视图",
+                "description": "无 API Key 时用于账号密码登录；若同时填了 API Key，将严格校验并仅读取该用户名对应的库视图",
                 "type": "input",
                 "value": "",
             },
@@ -199,6 +201,13 @@ def build_widget_metadata(platform: str) -> dict:
                 "name": "emby_password",
                 "title": "Emby 密码",
                 "description": "仅在未使用 API Key 时填写；脚本仅在本地缓存登录后的 Token，不保存明文密码",
+                "type": "input",
+                "value": "",
+            },
+            {
+                "name": "emby_user_id",
+                "title": "Emby 用户 ID（可选）",
+                "description": "可选，仅在使用无法列出用户的静态 API Key 时填写（优先于用户名匹配）",
                 "type": "input",
                 "value": "",
             },
@@ -248,6 +257,16 @@ def build_widget_metadata(platform: str) -> dict:
                         "enumOptions": [
                             {"title": "开启（匹配豆瓣评分与双源全集）", "value": "on"},
                             {"title": "关闭（仅 TMDB/Emby 元数据，极速）", "value": "off"},
+                        ],
+                    },
+                    {
+                        "name": "allow_title_search",
+                        "title": "允许片名匹配 TMDB",
+                        "type": "enumeration",
+                        "value": "on",
+                        "enumOptions": [
+                            {"title": "开启（本地缺 TMDB/IMDb ID 时按片名+年份查找）", "value": "on"},
+                            {"title": "关闭（仅使用已有 TMDB/IMDb ID，不外发片名）", "value": "off"},
                         ],
                     },
                     {"name": "days", "title": "回溯天数（未配Emby兜底用）", "type": "input", "value": "21"},
@@ -435,7 +454,7 @@ def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_sc
         gparams = meta_obj.get("globalParams")
         assert isinstance(gparams, list), f"{expected_script_name}: missing globalParams"
         gp_map = {p.get("name"): p for p in gparams}
-        for req_gp in ("emby_url", "emby_api_key", "emby_username", "emby_password"):
+        for req_gp in ("emby_url", "emby_api_key", "emby_username", "emby_password", "emby_user_id"):
             assert req_gp in gp_map, f"{expected_script_name}: missing globalParam {req_gp}"
             assert not gp_map[req_gp].get("value"), f"{expected_script_name}: globalParam {req_gp} must default empty"
         module_funcs = {m["functionName"] for m in meta_obj["modules"]}
@@ -458,8 +477,6 @@ def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_sc
 
 def main() -> None:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
-    for old_rex in DIST_DIR.glob("jcc-private-cinema-v*-*.rex"):
-        old_rex.unlink()
     engine_core = (SRC_DIR / "engine-core.js").read_text(encoding="utf-8")
     icon_b64 = base64.b64encode(generate_dark_cinema_icon_png(256)).decode("ascii")
 
@@ -486,46 +503,60 @@ def main() -> None:
         },
     ]
 
-    for spec in specs:
-        script_code, _ = generate_script(spec["platform"], engine_core)
-        script_out = DIST_DIR / spec["script_name"]
-        script_out.write_text(script_code, encoding="utf-8")
+    with tempfile.TemporaryDirectory(prefix="rex_build_") as tmp:
+        stage_dir = Path(tmp)
+        staged_outputs = []
 
-        manifest_bytes = json.dumps(
-            {"format": "video.fika.rex.home-package", "version": spec["manifest_version"]},
-            ensure_ascii=False,
-            separators=(",", ":"),
-        ).encode("utf-8")
-        layout_obj = json.loads(spec["layout_file"].read_text(encoding="utf-8"))
-        layout_bytes = json.dumps(layout_obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        home_bytes = json.dumps(
-            {
-                "avatar": "avatar-22",
-                "avatarData": icon_b64,
-                "description": spec["home_desc"],
-                "isIndependent": False,
-                "title": spec["home_title"],
-            },
-            ensure_ascii=False,
-            separators=(",", ":"),
-        ).encode("utf-8")
+        for spec in specs:
+            script_code, _ = generate_script(spec["platform"], engine_core)
+            script_stage = stage_dir / spec["script_name"]
+            script_stage.write_text(script_code, encoding="utf-8")
 
-        rex_out = DIST_DIR / spec["rex_name"]
-        with zipfile.ZipFile(rex_out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("rex-manifest.json", manifest_bytes)
-            zf.writestr("rex-layout.json", layout_bytes)
-            zf.writestr("rex-home.json", home_bytes)
-            zf.writestr(f"rex-scripts/{spec['script_name']}", script_code.encode("utf-8"))
-            if spec["include_html"]:
-                for tpl_name in ("template-1.html", "template-2.html", "template-3.html"):
-                    tpl_bytes = (HTML_DIR / tpl_name).read_bytes()
-                    zf.writestr(f"rex-html/{tpl_name}", tpl_bytes)
+            manifest_bytes = json.dumps(
+                {"format": "video.fika.rex.home-package", "version": spec["manifest_version"]},
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            layout_obj = json.loads(spec["layout_file"].read_text(encoding="utf-8"))
+            layout_bytes = json.dumps(layout_obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            home_bytes = json.dumps(
+                {
+                    "avatar": "avatar-22",
+                    "avatarData": icon_b64,
+                    "description": spec["home_desc"],
+                    "isIndependent": False,
+                    "title": spec["home_title"],
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ).encode("utf-8")
 
-        validate_rex_package(rex_out, spec["manifest_version"], spec["script_name"])
-        print(
-            f"✅ Validation passed: {rex_out.name} "
-            f"({rex_out.stat().st_size} bytes, script {script_out.stat().st_size} bytes)"
-        )
+            rex_stage = stage_dir / spec["rex_name"]
+            with zipfile.ZipFile(rex_stage, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("rex-manifest.json", manifest_bytes)
+                zf.writestr("rex-layout.json", layout_bytes)
+                zf.writestr("rex-home.json", home_bytes)
+                zf.writestr(f"rex-scripts/{spec['script_name']}", script_code.encode("utf-8"))
+                if spec["include_html"]:
+                    for tpl_name in ("template-1.html", "template-2.html", "template-3.html"):
+                        tpl_bytes = (HTML_DIR / tpl_name).read_bytes()
+                        zf.writestr(f"rex-html/{tpl_name}", tpl_bytes)
+
+            validate_rex_package(rex_stage, spec["manifest_version"], spec["script_name"])
+            staged_outputs.append((script_stage, DIST_DIR / spec["script_name"], rex_stage, DIST_DIR / spec["rex_name"]))
+
+        # Only after both platforms pass validation, swap artifacts into dist/ atomically
+        new_rex_names = {rex_dst.name for _, _, _, rex_dst in staged_outputs}
+        for script_src, script_dst, rex_src, rex_dst in staged_outputs:
+            shutil.copy2(script_src, script_dst)
+            shutil.copy2(rex_src, rex_dst)
+            print(
+                f"✅ Validation passed: {rex_dst.name} "
+                f"({rex_dst.stat().st_size} bytes, script {script_dst.stat().st_size} bytes)"
+            )
+        for old_rex in DIST_DIR.glob("jcc-private-cinema-v*-*.rex"):
+            if old_rex.name not in new_rex_names:
+                old_rex.unlink()
 
 
 if __name__ == "__main__":
