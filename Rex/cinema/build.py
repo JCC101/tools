@@ -14,7 +14,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
