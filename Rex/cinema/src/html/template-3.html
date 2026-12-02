@@ -14,16 +14,15 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
 .card{position:relative;width:100%;height:256px;overflow:hidden;background:#0c0f15}
 .art{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none}
 .shade{position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(180deg,rgba(6,8,12,.34) 0%,transparent 24%,transparent 42%,rgba(6,8,12,.28) 65%,rgba(6,8,12,.92) 100%);pointer-events:none}
-.pill{position:absolute;top:12px;display:none;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.3px;line-height:1.25;white-space:nowrap;pointer-events:none;background:rgba(15,19,27,.62);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);color:#e2e8f0}
-.pill-ep{left:12px}
+.pill{position:absolute;top:12px;display:none;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.3px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;background:rgba(15,19,27,.62);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);color:#e2e8f0}
+.pill-ep{left:12px;max-width:calc(52% - 16px)}
 .pill-ep.is-done{border-color:rgba(110,231,183,.36);color:#d1fae5}
-.pill-rate{right:12px}
+.pill-rate{right:12px;max-width:calc(48% - 16px)}
 .pill-rate.is-db{background:rgba(10,28,20,.74);border-color:rgba(74,222,128,.44);color:#86efac}
 .pill-rate.is-tmdb{background:rgba(12,24,38,.74);border-color:rgba(125,211,252,.40);color:#bae6fd}
-.pill-rate.is-local{background:rgba(28,22,42,.74);border-color:rgba(196,181,253,.40);color:#ddd6fe}
 .info{position:absolute;left:15px;right:15px;bottom:14px;overflow:hidden;pointer-events:none}
 .logo{display:none;max-height:42px;max-width:74%;object-fit:contain;object-position:left bottom;margin:0 0 6px}
-.title{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#f8fafc;text-shadow:0 2px 12px rgba(0,0,0,.72);max-height:52px;overflow:hidden}
+.title{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#f8fafc;text-shadow:0 2px 12px rgba(0,0,0,.72);max-height:52px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;word-break:break-word}
 .rule{width:18px;height:1.5px;margin:6px 0 5px;background:rgba(255,255,255,.28);border-radius:2px;display:none}
 .meta{margin:0;font-size:11px;font-weight:500;letter-spacing:.3px;color:rgba(218,224,236,.84);text-shadow:0 1px 6px rgba(0,0,0,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .meta.is-fresh{color:#ffffff;font-weight:600}
@@ -57,10 +56,18 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
 </div>
 <script>
 (function(){
-  var DEFAULT_BG='#0c0f15';
-  var api=window.RexWidget, selected=null, pending=false, hasMeta=false, curHeight=256, renderSeq=0;
+  var DEFAULT_BG='#0c0f15', DEFAULT_W=341, DEFAULT_H=256;
+  var api=window.RexWidget, selected=null, pending=false, pendingItemId=null, pendingTimer=null, openToken=0, hasMeta=false, curHeight=DEFAULT_H, renderSeq=0;
   var coverCandidates=[], coverIdx=0, failedUrls={};
   function el(id){return document.getElementById(id);}
+  function clearPendingOpen(){
+    pending=false;
+    pendingItemId=null;
+    if(pendingTimer){
+      if(typeof clearTimeout==='function')clearTimeout(pendingTimer);
+      pendingTimer=null;
+    }
+  }
 
   function pad2(n){return n<10?'0'+n:String(n);}
   function dateShiftISO(offset){
@@ -68,14 +75,13 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate());
   }
   function parseCardMeta(item){
-    var out={ep:'',isDone:false,ratingText:'',isDouban:false,isLocal:false,genres:[],dateText:'',isFresh:false};
+    var out={ep:'',isDone:false,ratingText:'',isDouban:false,genres:[],dateText:'',isFresh:false};
     if(!item)return out;
     var ratingRank=0;
-    var epRe=/^(?:(S\d+\s*)?(?:更至|全|共|新入)\d+(?:集|期))$/;
-    var dateRe=/^(今日更新|昨日更新|今日入库|昨日入库|今日上映|\d{2}\.\d{2}(?:更新|上映|入库)|\d{4}\.\d{2}\.\d{2}(?:更新|上映|入库))$/;
+    var epRe=/^(?:(S\d+\s*)?(?:更至|全|共)\d+(?:集|期))$/;
+    var dateRe=/^(今日更新|昨日更新|今日上映|\d{2}\.\d{2}(?:更新|上映)|\d{4}\.\d{2}\.\d{2}(?:更新|上映))$/;
     var dbRe=/^豆瓣\s*(\d+(?:\.\d+)?)$/;
     var tmRe=/^TMDB\s*(\d+(?:\.\d+)?)$/i;
-    var locRe=/^媒体库\s*(\d+(?:\.\d+)?)$/;
     var rawG=item.genreTitle?String(item.genreTitle):'';
     var tokens=rawG?rawG.split(/\s*·\s*/):[];
     for(var i=0;i<tokens.length;i++){
@@ -88,8 +94,8 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
         }
       }else if(dateRe.test(t)){
         if(!out.dateText){
-          out.dateText=t.replace(/(\d)(更新|上映|入库)$/,'$1 $2');
-          if(t==='今日更新' || t==='昨日更新' || t==='今日入库' || t==='昨日入库' || t==='今日上映')out.isFresh=true;
+          out.dateText=t.replace(/(\d)(更新|上映)$/,'$1 $2');
+          if(t==='今日更新' || t==='昨日更新' || t==='今日上映')out.isFresh=true;
         }
       }else if(dbRe.test(t)){
         var mDb=t.match(dbRe);
@@ -98,7 +104,6 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
           ratingRank=3;
           out.ratingText='豆瓣 '+mDb[1];
           out.isDouban=true;
-          out.isLocal=false;
         }
       }else if(tmRe.test(t)){
         var mTm=t.match(tmRe);
@@ -107,18 +112,8 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
           ratingRank=2;
           out.ratingText='TMDB '+mTm[1];
           out.isDouban=false;
-          out.isLocal=false;
         }
-      }else if(locRe.test(t)){
-        var mLoc=t.match(locRe);
-        var vLoc=parseFloat(mLoc[1]);
-        if(!isNaN(vLoc) && vLoc>0 && vLoc<=10 && ratingRank<1){
-          ratingRank=1;
-          out.ratingText='媒体库 '+mLoc[1];
-          out.isDouban=false;
-          out.isLocal=true;
-        }
-      }else if(!/^(豆瓣|TMDB|媒体库)(?:\s|$)/i.test(t)){
+      }else if(!/^(豆瓣|TMDB)(?:\s|$)/i.test(t)){
         if(out.genres.indexOf(t)===-1)out.genres.push(t);
       }
     }
@@ -152,8 +147,11 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     }
     return out;
   }
+  function hasValidItemId(item){
+    return !!(item && item.id!=null && String(item.id).trim()!=='');
+  }
   function syncOpenButton(btn, item){
-    if(!item){
+    if(!hasValidItemId(item)){
       btn.disabled=true;
       btn.setAttribute('disabled','');
       btn.setAttribute('aria-label','打开详情');
@@ -166,7 +164,13 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
 
   function pickCoverCandidates(item){
     if(!item)return [];
-    var rawList=[item.backdropPath,(item.backdropPaths && item.backdropPaths[0]),item.coverUrl,item.posterPath,item.detailPoster];
+    var rawList=[item.backdropPath];
+    if(Array.isArray(item.backdropPaths)){
+      for(var b=0;b<item.backdropPaths.length;b++){
+        rawList.push(item.backdropPaths[b]);
+      }
+    }
+    rawList.push(item.coverUrl,item.posterPath,item.detailPoster);
     var out=[];
     for(var i=0;i<rawList.length;i++){
       var u=typeof rawList[i]==='string'?rawList[i].trim():'';
@@ -191,7 +195,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     try{
       fx=(raw && typeof api.artwork==='function')?api.artwork(raw):null;
     }catch(e){fx=null;}
-    if(fx && fx.background)el('card').style.backgroundColor=fx.background;
+    el('card').style.backgroundColor=(fx && fx.background)?fx.background:DEFAULT_BG;
     var blurUrl=(!preferRaw && fx && typeof fx.bottomBlur==='string')?fx.bottomBlur.trim():'';
     var useBlur=!!(blurUrl && !failedUrls[blurUrl]);
     var finalSrc=useBlur?blurUrl:raw;
@@ -204,18 +208,29 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
         applyCover(idx+1, false, mySeq);
       }
     };
-    artEl.setAttribute('src',finalSrc);
-    artEl.style.display='block';
+    if(artEl.getAttribute('src')!==finalSrc || artEl.style.display!=='block'){
+      artEl.setAttribute('src',finalSrc);
+      artEl.style.display='block';
+    }
   }
   function refreshArtwork(){
-    if(!selected || coverIdx>=coverCandidates.length)return;
+    if(!selected || !coverCandidates.length)return;
+    if(coverIdx>=coverCandidates.length){
+      failedUrls={};
+      applyCover(0, false, renderSeq);
+      return;
+    }
     applyCover(coverIdx, false, renderSeq);
   }
   function render(){
     var mySeq=++renderSeq;
-    pending=false;
     var page=api.content;
     selected=page && page.items && page.items[0];
+    var nextId=hasValidItemId(selected)?String(selected.id).trim():null;
+    if(!nextId || nextId!==pendingItemId){
+      openToken++;
+      clearPendingOpen();
+    }
     var artEl=el('art'), logoEl=el('logo'), epEl=el('epBadge'), rateEl=el('rateBadge'), noticeEl=el('notice'), metaEl=el('meta'), ruleEl=el('rule'), openEl=el('open');
     artEl.onerror=null;
     artEl.removeAttribute('src'); artEl.style.display='none';
@@ -245,7 +260,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     }
     if(info.ratingText){
       rateEl.textContent=info.ratingText;
-      rateEl.className=info.isDouban?'pill pill-rate is-db':(info.isLocal?'pill pill-rate is-local':'pill pill-rate is-tmdb');
+      rateEl.className=info.isDouban?'pill pill-rate is-db':'pill pill-rate is-tmdb';
       rateEl.style.display='block';
     }
 
@@ -278,23 +293,26 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     ruleEl.style.display=(hasMeta && curHeight>=180)?'block':'none';
   }
   function resize(){
-    var l=api.layout || {width:341,height:256,fontScale:1,cornerRadius:14};
-    var scale=Math.min(l.fontScale || 1,1.4);
-    var pad=Math.max(11,Math.min(22,Math.round(l.width*0.05)));
-    var titleSz=Math.round(Math.min(25,Math.max(16,l.height*0.095))*scale);
-    var badgeSz=Math.round(Math.min(13,Math.max(10,l.height*0.044))*scale)+'px';
-    var radius=(typeof l.cornerRadius==='number' && l.cornerRadius>0)?l.cornerRadius:14;
+    var rawL=(api && api.layout && typeof api.layout==='object')?api.layout:{};
+    var w=(typeof rawL.width==='number' && isFinite(rawL.width) && rawL.width>0)?rawL.width:DEFAULT_W;
+    var h=(typeof rawL.height==='number' && isFinite(rawL.height) && rawL.height>0)?rawL.height:DEFAULT_H;
+    var rawScale=(typeof rawL.fontScale==='number' && isFinite(rawL.fontScale) && rawL.fontScale>0)?rawL.fontScale:1;
+    var scale=Math.min(Math.max(rawScale,0.75),1.4);
+    var pad=Math.max(11,Math.min(22,Math.round(w*0.05)));
+    var titleSz=Math.round(Math.min(25,Math.max(16,h*0.095))*scale);
+    var badgeSz=Math.round(Math.min(13,Math.max(10,h*0.044))*scale)+'px';
+    var radius=(typeof rawL.cornerRadius==='number' && isFinite(rawL.cornerRadius) && rawL.cornerRadius>0)?rawL.cornerRadius:14;
 
-    el('card').style.height=l.height+'px';
+    el('card').style.height=h+'px';
     el('info').style.left=el('info').style.right=pad+'px';
     el('info').style.bottom=pad+'px';
     el('title').style.fontSize=titleSz+'px';
     el('title').style.maxHeight=Math.round(titleSz*2.45)+'px';
-    curHeight=l.height;
+    curHeight=h;
     el('meta').style.fontSize=Math.round(11.5*scale)+'px';
     el('meta').style.display=(hasMeta && curHeight>=160)?'block':'none';
     el('rule').style.display=(hasMeta && curHeight>=180)?'block':'none';
-    el('logo').style.maxHeight=Math.max(22,Math.round(l.height*0.19))+'px';
+    el('logo').style.maxHeight=Math.max(22,Math.round(h*0.19))+'px';
     el('epBadge').style.fontSize=badgeSz;
     el('rateBadge').style.fontSize=badgeSz;
     el('open').style.borderRadius=radius+'px';
@@ -304,24 +322,31 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
   openBtn.addEventListener('focus',function(){el('card').className='card is-focused';});
   openBtn.addEventListener('blur',function(){el('card').className='card';});
   openBtn.addEventListener('click',function(){
-    if(!selected || pending)return;
-    var openSeq=renderSeq;
+    if(!hasValidItemId(selected) || pending)return;
+    var myOpenToken=++openToken;
     pending=true;
+    pendingItemId=String(selected.id).trim();
+    if(typeof setTimeout==='function'){
+      pendingTimer=setTimeout(function(){
+        if(myOpenToken!==openToken)return;
+        clearPendingOpen();
+      },10000);
+    }
     el('notice').style.display='none';
     var target=(selected.type==='person' || selected.mediaType==='person')?'person':'item';
     try{
       Promise.resolve(api.open(target,selected.id)).then(function(){
-        if(openSeq!==renderSeq)return;
-        pending=false;
+        if(myOpenToken!==openToken)return;
+        clearPendingOpen();
       },function(){
-        if(openSeq!==renderSeq)return;
-        pending=false;
+        if(myOpenToken!==openToken)return;
+        clearPendingOpen();
         el('notice').textContent='暂时无法打开';
         el('notice').style.display='block';
       });
     }catch(e){
-      if(openSeq!==renderSeq)return;
-      pending=false;
+      if(myOpenToken!==openToken)return;
+      clearPendingOpen();
       el('notice').textContent='暂时无法打开';
       el('notice').style.display='block';
     }

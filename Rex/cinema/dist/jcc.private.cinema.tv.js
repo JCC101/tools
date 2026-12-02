@@ -1,14 +1,14 @@
-// 私人影院数据模块 (jcc.private.cinema.tv) v1.2.0 · tvOS 原生巨幕版
+// 私人影院数据模块 (jcc.private.cinema.tv) v1.2.1 · tvOS 原生巨幕版
 // 作者：JCC101
 
 WidgetMetadata = {
   "id": "jcc.private.cinema.tv",
   "title": "私人影院 (tvOS)",
-  "description": "作者：JCC101｜v1.2.0 Apple TV 原生巨幕版：9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
+  "description": "作者：JCC101｜v1.2.1 Apple TV 原生巨幕版：9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
   "author": "JCC101",
   "site": "https://www.themoviedb.org",
   "icon": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/icon.png",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "requiredVersion": "0.0.1",
   "modules": [
     {
@@ -434,7 +434,7 @@ const GENRE_MAP = {
 const DOUBAN_API_KEY = "0ac44ae016490db2204ce0a042db2916";
 
 // ==============================================================================
-// 缓存与全局限流闸门（防 8 排冷启动并发冲垮豆瓣接口 + 绝不缓存网络超时）
+// 缓存与全局限流闸门（防 9 排冷启动并发冲垮豆瓣接口 + 绝不缓存网络超时）
 // ==============================================================================
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const NEG_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -447,35 +447,80 @@ const DOUBAN_ITEM_CACHE = new Map();
 const DOUBAN_POOL_INDEX = new Map();
 const DOUBAN_BATCH_LOADED = new Map();
 const CATEGORY_CACHE = new Map();
+const CATEGORY_PAGE_SEEN = new Map();
 const IN_FLIGHT = new Map();
 
 let IMDB_POST_FAIL_STREAK = 0;
 let IMDB_POST_CIRCUIT_UNTIL = 0;
+let DOUBAN_GET_BACKOFF_UNTIL = 0;
+let DOUBAN_GET_LIMIT_STREAK = 0;
 
-function createSemaphore(maxConcurrent) {
+function createSemaphore(maxConcurrent, hardLeakCapMs = 30000) {
   let active = 0;
   const queue = [];
-  return function runLimited(fn) {
-    return new Promise((resolve, reject) => {
-      const exec = () => {
-        active++;
-        Promise.resolve().then(fn).then(resolve, reject).finally(() => {
-          active--;
-          if (queue.length > 0) {
-            const next = queue.shift();
-            next();
-          }
-        });
+
+  function pump() {
+    while (active < maxConcurrent && queue.length > 0) {
+      const entry = queue.shift();
+      if (entry.cancelled) continue;
+      active++;
+      let released = false;
+      const releaseSlot = () => {
+        if (released) return;
+        released = true;
+        active = Math.max(0, active - 1);
+        pump();
       };
-      if (active < maxConcurrent) exec();
-      else queue.push(exec);
+      const leakTimer = (hardLeakCapMs > 0 && typeof setTimeout === "function")
+        ? setTimeout(releaseSlot, hardLeakCapMs)
+        : null;
+      Promise.resolve()
+        .then(entry.fn)
+        .then(entry.onResolve, entry.onReject)
+        .finally(() => {
+          if (leakTimer) clearTimeout(leakTimer);
+          releaseSlot();
+        });
+    }
+  }
+
+  return function runLimited(fn, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let timer = null;
+      const entry = {
+        fn,
+        cancelled: false,
+        onResolve(val) {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          resolve(val);
+        },
+        onReject(err) {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          reject(err);
+        }
+      };
+      if (timeoutMs > 0 && typeof setTimeout === "function") {
+        timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          entry.cancelled = true;
+          resolve(null);
+        }, timeoutMs);
+      }
+      queue.push(entry);
+      pump();
     });
   };
 }
 
 // 全局跨分类共享并发闸门：豆瓣全局最多 5 并发（杜绝 48 并发触发 403），TMDB 详情全局最多 14 并发
-const DOUBAN_GATE = createSemaphore(5);
-const TMDB_GATE = createSemaphore(14);
+const DOUBAN_GATE = createSemaphore(5, 30000);
+const TMDB_GATE = createSemaphore(14, 30000);
 
 const EXPLORE_HEADERS = {
   Referer: "https://movie.douban.com/explore",
@@ -525,9 +570,11 @@ function mapSetBounded(map, key, val, maxSize) {
 }
 
 function cacheSet(map, key, value, customTtl) {
-  if (map.size >= CACHE_MAX_ENTRIES) {
+  if (map.has(key)) map.delete(key);
+  while (map.size >= CACHE_MAX_ENTRIES) {
     const oldestKey = map.keys().next().value;
-    if (oldestKey !== undefined) map.delete(oldestKey);
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
   }
   map.set(key, { ts: Date.now(), ttl: customTtl || CACHE_TTL_MS, value: value });
 }
@@ -541,20 +588,6 @@ function dedupeFlight(key, factory) {
   return p;
 }
 
-function withTimeout(promise, ms) {
-  if (typeof setTimeout !== "function") return promise;
-  return new Promise((resolve) => {
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (!settled) { settled = true; resolve(null); }
-    }, ms);
-    Promise.resolve(promise).then(
-      (val) => { if (!settled) { settled = true; clearTimeout(timer); resolve(val); } },
-      () => { if (!settled) { settled = true; clearTimeout(timer); resolve(null); } }
-    );
-  });
-}
-
 function parseJsonSafe(resp) {
   if (!resp) return null;
   const raw = (resp.data !== undefined) ? resp.data : resp;
@@ -566,40 +599,64 @@ function parseJsonSafe(resp) {
   return (raw && typeof raw === "object") ? raw : null;
 }
 
-async function doubanGetJson(url, headers, timeoutMs) {
-  if (typeof Widget === "undefined" || !Widget.http || typeof Widget.http.get !== "function") {
-    return null;
+async function doubanRequestRaw(method, url, body, headers, timeoutMs) {
+  if (typeof Widget === "undefined" || !Widget.http) {
+    return { ok: false, status: 0, data: null, rateLimited: false };
   }
-  const ms = timeoutMs || 2600;
-  return DOUBAN_GATE(async () => {
-    try {
-      const resp = await withTimeout(
-        Widget.http.get(url, { headers: headers || EXPLORE_HEADERS, timeout: ms }),
-        ms + 300
-      );
-      return parseJsonSafe(resp);
-    } catch (e) {
-      return null;
+  if (method === "GET") {
+    if (typeof Widget.http.get !== "function") {
+      return { ok: false, status: 0, data: null, rateLimited: false };
     }
-  });
+    if (Date.now() < DOUBAN_GET_BACKOFF_UNTIL) {
+      return { ok: false, status: 429, data: null, rateLimited: true };
+    }
+  } else if (typeof Widget.http.post !== "function") {
+    return { ok: false, status: 0, data: null, rateLimited: false };
+  }
+
+  const ms = timeoutMs || (method === "POST" ? 2200 : 2600);
+  try {
+    const resp = await DOUBAN_GATE(
+      () => (method === "POST"
+        ? Widget.http.post(url, body, { headers: headers || FORM_HEADERS, timeout: ms })
+        : Widget.http.get(url, { headers: headers || EXPLORE_HEADERS, timeout: ms })),
+      ms + 300
+    );
+    if (!resp) {
+      return { ok: false, status: 0, data: null, rateLimited: false };
+    }
+    const status = typeof resp.status === "number" ? resp.status : 0;
+    if (status === 403 || status === 429) {
+      if (method === "GET") {
+        DOUBAN_GET_LIMIT_STREAK += 1;
+        DOUBAN_GET_BACKOFF_UNTIL = Date.now() + Math.min(120000, 15000 * DOUBAN_GET_LIMIT_STREAK);
+      }
+      return { ok: false, status, data: null, rateLimited: true };
+    }
+    const parsed = parseJsonSafe(resp);
+    if (status === 404) {
+      return { ok: false, status: 404, data: parsed, rateLimited: false };
+    }
+    if (status >= 400 || parsed === null) {
+      return { ok: false, status, data: null, rateLimited: false };
+    }
+    if (method === "GET") {
+      DOUBAN_GET_LIMIT_STREAK = 0;
+    }
+    return { ok: true, status, data: parsed, rateLimited: false };
+  } catch (e) {
+    return { ok: false, status: 0, data: null, rateLimited: false };
+  }
+}
+
+async function doubanGetJson(url, headers, timeoutMs) {
+  const res = await doubanRequestRaw("GET", url, null, headers, timeoutMs);
+  return res.ok ? res.data : null;
 }
 
 async function doubanPostJson(url, body, headers, timeoutMs) {
-  if (typeof Widget === "undefined" || !Widget.http || typeof Widget.http.post !== "function") {
-    return null;
-  }
-  const ms = timeoutMs || 2200;
-  return DOUBAN_GATE(async () => {
-    try {
-      const resp = await withTimeout(
-        Widget.http.post(url, body, { headers: headers || FORM_HEADERS, timeout: ms }),
-        ms + 300
-      );
-      return parseJsonSafe(resp);
-    } catch (e) {
-      return null;
-    }
-  });
+  const res = await doubanRequestRaw("POST", url, body, headers, timeoutMs);
+  return res.ok ? res.data : null;
 }
 
 const IS_TVOS = (typeof PLATFORM_TARGET !== "undefined" && PLATFORM_TARGET === "tvos");
@@ -607,17 +664,34 @@ const IS_TVOS = (typeof PLATFORM_TARGET !== "undefined" && PLATFORM_TARGET === "
 async function tmdbGetSafe(path, params, timeoutMs) {
   const ms = timeoutMs || 3800;
   const cleanPath = String(path || "").replace(/^\/+/, "");
-  return TMDB_GATE(async () => {
-    try {
-      return await withTimeout(Widget.tmdb.get(cleanPath, { params }), ms);
-    } catch (e) {
-      return null;
-    }
-  });
+  try {
+    return await TMDB_GATE(() => Widget.tmdb.get(cleanPath, { params }), ms);
+  } catch (e) {
+    return null;
+  }
 }
 
 function pad2(n) {
   return String(n).padStart(2, "0");
+}
+
+function parseSafePage(val) {
+  const raw = val == null ? "" : String(val).trim();
+  if (!/^\d+$/.test(raw)) return 1;
+  const n = parseInt(raw, 10);
+  return (isFinite(n) && n >= 1) ? n : 1;
+}
+
+function parseSafeMinVotes(val, defaultVal) {
+  if (val == null) return defaultVal;
+  const raw = String(val).trim();
+  if (!raw) return defaultVal;
+  const n = Number(raw);
+  return (isFinite(n) && n >= 0) ? Math.floor(n) : defaultVal;
+}
+
+function safeRatingNum(val) {
+  return (typeof val === "number" && isFinite(val) && val > 0 && val <= 10) ? val : 0;
 }
 
 function beijingDateShifted(daysOffset) {
@@ -647,7 +721,8 @@ function formatGenres(ids) {
   if (!Array.isArray(ids) || !ids.length) return "";
   const out = [];
   for (let i = 0; i < ids.length && out.length < 2; i++) {
-    const name = GENRE_MAP[ids[i]];
+    const key = ids[i];
+    const name = Object.prototype.hasOwnProperty.call(GENRE_MAP, key) ? GENRE_MAP[key] : "";
     if (name && out.indexOf(name) === -1) out.push(name);
   }
   return out.join("/");
@@ -741,10 +816,21 @@ function titleMatchStrength(doubanTitle, tmdbTitle, tmdbOrigTitle) {
     for (const tk of tKeys) {
       if (dk === tk && dk.length >= 2) return 2;
       const minLen = Math.min(dk.length, tk.length);
-      if (minLen >= 2 && (dk.startsWith(tk) || tk.startsWith(dk))) return 1;
+      const maxLen = Math.max(dk.length, tk.length);
+      const hasCjk = /[\u4e00-\u9fff]/.test(dk) && /[\u4e00-\u9fff]/.test(tk);
+      const minPrefix = hasCjk ? 3 : 4;
+      if (minLen >= minPrefix && (minLen / maxLen) >= 0.5 && (dk.startsWith(tk) || tk.startsWith(dk))) return 1;
     }
   }
   return 0;
+}
+
+function isTitleSeasonMatch(candTitle, seasonNum) {
+  if (!seasonNum || seasonNum <= 1) return true;
+  if (!candTitle) return false;
+  const unified = unifyNumerals(candTitle);
+  const re = new RegExp(`(?:第\\s*${seasonNum}\\s*[季部]|\\b(?:season|part|s)\\s*${seasonNum}\\b)`, "i");
+  return re.test(unified);
 }
 
 function isYearCompatible(doubanYear, mediaType, firstYear, latestYear, matchStrength) {
@@ -753,14 +839,15 @@ function isYearCompatible(doubanYear, mediaType, firstYear, latestYear, matchStr
   if (isNaN(dy)) return true;
   const fy = firstYear ? parseInt(String(firstYear), 10) : NaN;
   const ly = latestYear ? parseInt(String(latestYear), 10) : NaN;
+  const defaultMaxY = new Date().getUTCFullYear() + 2;
 
   if (mediaType === "tv") {
     // 强同名系列（如 百家讲坛/青蛙军曹/熊出没/小猪佩奇/汪汪队/一念永恒）允许匹配历史主词条或往季
-    if (matchStrength >= 2 && dy >= 1990 && dy <= (isNaN(ly) ? 2028 : ly + 1)) {
+    if (matchStrength >= 2 && dy >= 1990 && dy <= (isNaN(ly) ? defaultMaxY : ly + 1)) {
       return true;
     }
     const minY = !isNaN(fy) ? fy - 2 : 1990;
-    const maxY = !isNaN(ly) ? ly + 1 : 2028;
+    const maxY = !isNaN(ly) ? ly + 1 : defaultMaxY;
     return dy >= minY && dy <= maxY;
   }
   // 电影允许 ±3 年（兼容电影节首映与院线公映跨年）
@@ -822,56 +909,161 @@ function parseDoubanEpisodesText(text) {
 function upsertDoubanPool(title, origTitle, mediaType, record) {
   if (!title || !record) return;
   const keys = buildTitleKeys(title, origTitle || "");
+  const strictSet = new Set([normalizeStrict(title), normalizeStrict(origTitle)].filter(Boolean));
   const now = Date.now();
+  const recScore = safeRatingNum(record.score) ? Number(record.score.toFixed(1)) : null;
+  const recYear = record.year ? String(record.year) : "";
+  const recY = parseInt(recYear, 10);
+
   for (const k of keys) {
+    const isStrictKey = strictSet.has(k);
     const fullKey = `${mediaType}:${k}`;
-    const prev = DOUBAN_POOL_INDEX.get(fullKey);
-    let chosenScore = record.score || (prev ? prev.score : null);
-    let chosenYear = record.year || (prev ? prev.year : "");
-    if (record.score && prev && prev.score && record.year && prev.year) {
-      if (parseInt(record.year, 10) < parseInt(prev.year, 10)) {
-        chosenScore = prev.score;
-        chosenYear = prev.year;
+    const rawPrev = DOUBAN_POOL_INDEX.get(fullKey);
+    const prev = (rawPrev && (now - rawPrev.ts) < CACHE_TTL_MS) ? rawPrev : null;
+
+    if (!isStrictKey) {
+      let chosenScore = recScore || (prev ? prev.score : null);
+      let chosenYear = recYear || (prev ? prev.year : "");
+      if (recScore && prev && prev.score && recYear && prev.year) {
+        const prevY = parseInt(prev.year, 10);
+        if (!isNaN(recY) && !isNaN(prevY) && recY < prevY) {
+          chosenScore = prev.score;
+          chosenYear = prev.year;
+        }
+      }
+      mapSetBounded(DOUBAN_POOL_INDEX, fullKey, {
+        score: chosenScore,
+        airedEp: null,
+        totalEp: null,
+        isFinished: false,
+        year: chosenYear,
+        inHotPool: !!(record.inHotPool || (prev && prev.inHotPool)),
+        ts: now
+      }, CACHE_MAX_ENTRIES);
+      continue;
+    }
+
+    let merged;
+    const prevY = (prev && prev.year) ? parseInt(prev.year, 10) : NaN;
+    if (prev && !isNaN(recY) && !isNaN(prevY) && recY !== prevY) {
+      if (recY > prevY) {
+        merged = {
+          score: recScore || null,
+          airedEp: record.airedEp || null,
+          totalEp: record.totalEp || null,
+          isFinished: !!record.isFinished,
+          year: recYear,
+          inHotPool: !!(record.inHotPool || prev.inHotPool),
+          ts: now
+        };
+      } else {
+        merged = {
+          score: prev.score,
+          airedEp: prev.airedEp,
+          totalEp: prev.totalEp,
+          isFinished: prev.isFinished,
+          year: prev.year,
+          inHotPool: !!(record.inHotPool || prev.inHotPool),
+          ts: now
+        };
+      }
+    } else {
+      const recAired = record.airedEp || null;
+      const recTotal = record.totalEp || null;
+      const recFin = !!record.isFinished;
+      const prevAired = prev ? (prev.airedEp || null) : null;
+      const prevTotal = prev ? (prev.totalEp || null) : null;
+      const prevFin = !!(prev && prev.isFinished);
+      const conflict = !!(
+        prev && (
+          (prevFin && !recFin && recAired && prevTotal && recAired < prevTotal) ||
+          (recFin && !prevFin && prevAired && recTotal && prevAired < recTotal)
+        )
+      );
+      if (conflict) {
+        merged = {
+          score: recScore || (prev ? prev.score : null),
+          airedEp: !recFin && recAired ? recAired : (!prevFin && prevAired ? prevAired : null),
+          totalEp: !recFin ? recTotal : (!prevFin ? prevTotal : null),
+          isFinished: false,
+          year: recYear || (prev ? prev.year : ""),
+          inHotPool: !!(record.inHotPool || (prev && prev.inHotPool)),
+          ts: now
+        };
+      } else {
+        merged = {
+          score: recScore || (prev ? prev.score : null),
+          airedEp: Math.max(recAired || 0, prevAired || 0) || null,
+          totalEp: Math.max(recTotal || 0, prevTotal || 0) || null,
+          isFinished: !!(recFin || prevFin),
+          year: recYear || (prev ? prev.year : ""),
+          inHotPool: !!(record.inHotPool || (prev && prev.inHotPool)),
+          ts: now
+        };
       }
     }
-    const merged = {
-      score: chosenScore,
-      airedEp: Math.max(record.airedEp || 0, prev ? (prev.airedEp || 0) : 0) || null,
-      totalEp: Math.max(record.totalEp || 0, prev ? (prev.totalEp || 0) : 0) || null,
-      isFinished: !!(record.isFinished || (prev && prev.isFinished)),
-      year: chosenYear,
-      inHotPool: !!(record.inHotPool || (prev && prev.inHotPool)),
-      ts: now
-    };
-    DOUBAN_POOL_INDEX.set(fullKey, merged);
+    mapSetBounded(DOUBAN_POOL_INDEX, fullKey, merged, CACHE_MAX_ENTRIES);
   }
 }
 
 function lookupDoubanPool(title, origTitle, firstYear, latestYear, mediaType, seasonNum) {
-  const queryTitles = [];
-  if (mediaType === "tv" && seasonNum && seasonNum > 1 && title) {
-    queryTitles.push(`${title} 第${seasonNum}季`);
-    if (NUM_TO_CN[seasonNum]) queryTitles.push(`${title} 第${NUM_TO_CN[seasonNum]}季`);
+  const seasonTitles = [];
+  const fallbackTitles = [];
+  const needSeasonExact = (mediaType === "tv" && seasonNum && seasonNum > 1);
+  if (needSeasonExact && title) {
+    seasonTitles.push(`${title} 第${seasonNum}季`);
+    if (NUM_TO_CN[seasonNum]) seasonTitles.push(`${title} 第${NUM_TO_CN[seasonNum]}季`);
+    seasonTitles.push(`${title} 第${seasonNum}部`);
+    if (NUM_TO_CN[seasonNum]) seasonTitles.push(`${title} 第${NUM_TO_CN[seasonNum]}部`);
+    seasonTitles.push(`${title} Season ${seasonNum}`);
   }
-  if (title) queryTitles.push(title);
-  if (origTitle) queryTitles.push(origTitle);
+  if (title) fallbackTitles.push(title);
+  if (origTitle) fallbackTitles.push(origTitle);
 
-  const keys = [];
+  const entries = [];
   const seen = new Set();
-  for (const qt of queryTitles) {
+  if (needSeasonExact) {
+    for (const st of seasonTitles) {
+      const sk = normalizeStrict(st);
+      if (sk && sk.length >= 2 && !seen.has(sk)) {
+        seen.add(sk);
+        entries.push({ key: sk, exactSeasonMatch: true });
+      }
+    }
+  }
+  for (const qt of fallbackTitles) {
     for (const k of buildTitleKeys(qt, "")) {
-      if (!seen.has(k)) { seen.add(k); keys.push(k); }
+      if (!seen.has(k)) {
+        seen.add(k);
+        entries.push({ key: k, exactSeasonMatch: !needSeasonExact });
+      }
     }
   }
 
   const now = Date.now();
   let bestHit = null;
-  for (const k of keys) {
-    const entry = DOUBAN_POOL_INDEX.get(`${mediaType}:${k}`);
-    if (!entry || (now - entry.ts) >= CACHE_TTL_MS) continue;
+  for (const spec of entries) {
+    const fullKey = `${mediaType}:${spec.key}`;
+    const entry = DOUBAN_POOL_INDEX.get(fullKey);
+    if (!entry) continue;
+    if ((now - entry.ts) >= CACHE_TTL_MS) {
+      DOUBAN_POOL_INDEX.delete(fullKey);
+      continue;
+    }
     if (!isYearCompatible(entry.year, mediaType, firstYear, latestYear, 2)) continue;
-    if (entry.score) return entry;
-    if (!bestHit && (entry.airedEp || entry.isFinished || entry.inHotPool)) bestHit = entry;
+    const normalized = spec.exactSeasonMatch
+      ? Object.assign({}, entry, { exactSeasonMatch: true })
+      : {
+          score: entry.score || null,
+          airedEp: null,
+          totalEp: null,
+          isFinished: false,
+          year: entry.year || "",
+          inHotPool: !!entry.inHotPool,
+          exactSeasonMatch: false
+        };
+    if (normalized.score) return normalized;
+    if (!bestHit && (normalized.airedEp || normalized.isFinished || normalized.inHotPool)) bestHit = normalized;
   }
   return bestHit;
 }
@@ -893,7 +1085,7 @@ async function fetchDoubanExploreBatch(mediaType, tag, sortCode) {
         if (!it || !it.title) continue;
         const val = it.rating && typeof it.rating.value === "number" ? it.rating.value : 0;
         const cnt = it.rating && typeof it.rating.count === "number" ? it.rating.count : 999;
-        const score = (val > 0 && (cnt === 0 || cnt >= 20)) ? Number(val.toFixed(1)) : null;
+        const score = (isFinite(val) && val > 0 && val <= 10 && (cnt === 0 || cnt >= 20)) ? Number(val.toFixed(1)) : null;
         const ep = parseDoubanEpisodesText([it.episodes_info, it.card_subtitle].filter(Boolean).join(" "));
         const yr = it.year ? String(it.year) : "";
         upsertDoubanPool(it.title, it.original_title || "", mediaType, {
@@ -924,7 +1116,7 @@ async function fetchDoubanCollectionBatch(collectionId, mediaType) {
         if (!it || !it.title) continue;
         const val = it.rating && typeof it.rating.value === "number" ? it.rating.value : 0;
         const cnt = it.rating && typeof it.rating.count === "number" ? it.rating.count : 999;
-        const score = (val > 0 && (cnt === 0 || cnt >= 20)) ? Number(val.toFixed(1)) : null;
+        const score = (isFinite(val) && val > 0 && val <= 10 && (cnt === 0 || cnt >= 20)) ? Number(val.toFixed(1)) : null;
         const ep = parseDoubanEpisodesText([it.episodes_info, it.card_subtitle].filter(Boolean).join(" "));
         const yr = it.year ? String(it.year) : "";
         upsertDoubanPool(it.title, it.original_title || "", mediaType, {
@@ -955,7 +1147,7 @@ async function fetchDoubanSearchSubjectsBatch(mediaType, tag) {
       for (const s of list) {
         if (!s || !s.title) continue;
         const r = s.rate ? parseFloat(s.rate) : NaN;
-        const score = (!isNaN(r) && r > 0) ? Number(r.toFixed(1)) : null;
+        const score = (!isNaN(r) && isFinite(r) && r > 0 && r <= 10) ? Number(r.toFixed(1)) : null;
         const ep = parseDoubanEpisodesText(s.episodes_info || "");
         upsertDoubanPool(s.title, "", mediaType, {
           score: score,
@@ -1046,14 +1238,6 @@ async function warmDoubanPoolForCategory(catKey) {
         fetchDoubanSearchSubjectsBatch("movie", "纪录片")
       );
       break;
-    case "recentUpdates":
-      tasks.push(
-        fetchDoubanCollectionBatch("tv_hot", "tv"),
-        fetchDoubanCollectionBatch("tv_domestic", "tv"),
-        fetchDoubanCollectionBatch("movie_latest", "movie"),
-        fetchDoubanCollectionBatch("movie_hot_gaia", "movie")
-      );
-      break;
     default:
       break;
   }
@@ -1069,6 +1253,7 @@ async function fetchDoubanDetailBySubjectId(subjectId, mediaType) {
   if (!subjectId) return null;
   let score = null;
   let hadValidResp = false;
+  let subjectTitle = "";
   const epParsed = { airedEp: null, totalEp: null, isFinished: false };
 
   const absData = await doubanGetJson(
@@ -1079,8 +1264,9 @@ async function fetchDoubanDetailBySubjectId(subjectId, mediaType) {
   const sub = absData && absData.subject;
   if (sub) {
     hadValidResp = true;
+    if (sub.title) subjectTitle = String(sub.title);
     const rNum = sub.rate ? parseFloat(sub.rate) : NaN;
-    if (!isNaN(rNum) && rNum > 0) score = Number(rNum.toFixed(1));
+    if (!isNaN(rNum) && isFinite(rNum) && rNum > 0 && rNum <= 10) score = Number(rNum.toFixed(1));
     if (sub.episodes_count) {
       const ec = parseInt(String(sub.episodes_count), 10);
       if (!isNaN(ec) && ec > 0) epParsed.totalEp = ec;
@@ -1108,7 +1294,8 @@ async function fetchDoubanDetailBySubjectId(subjectId, mediaType) {
     }
     if (dData && dData.id) {
       hadValidResp = true;
-      if (!score && dData.rating && typeof dData.rating.value === "number" && dData.rating.value > 0) {
+      if (!subjectTitle && dData.title) subjectTitle = String(dData.title);
+      if (!score && dData.rating && typeof dData.rating.value === "number" && isFinite(dData.rating.value) && dData.rating.value > 0 && dData.rating.value <= 10) {
         const cnt = typeof dData.rating.count === "number" ? dData.rating.count : 999;
         if (cnt === 0 || cnt >= 20) score = Number(dData.rating.value.toFixed(1));
       }
@@ -1125,9 +1312,10 @@ async function fetchDoubanDetailBySubjectId(subjectId, mediaType) {
   }
 
   if (!score && !epParsed.airedEp && !epParsed.totalEp && !epParsed.isFinished) {
-    return hadValidResp ? { score: null, airedEp: null, totalEp: null, isFinished: false, confirmedEmpty: true } : null;
+    return hadValidResp ? { title: subjectTitle, score: null, airedEp: null, totalEp: null, isFinished: false, confirmedEmpty: true } : null;
   }
   return {
+    title: subjectTitle,
     score: score,
     airedEp: epParsed.airedEp,
     totalEp: epParsed.totalEp,
@@ -1136,19 +1324,23 @@ async function fetchDoubanDetailBySubjectId(subjectId, mediaType) {
   };
 }
 
-async function fetchDoubanByImdbDirect(imdbId, mediaType) {
+async function fetchDoubanByImdbDirect(imdbId, mediaType, seasonNum) {
   if (!imdbId || !/^tt\d+$/i.test(imdbId)) return null;
 
   if (Date.now() >= IMDB_POST_CIRCUIT_UNTIL) {
     const url = `https://api.douban.com/v2/movie/imdb/${encodeURIComponent(imdbId)}?apikey=${DOUBAN_API_KEY}`;
-    const data = await doubanPostJson(url, `apikey=${DOUBAN_API_KEY}`, FORM_HEADERS, 2200);
-    if (data && (data.id || data.rating || data.title)) {
+    const raw = await doubanRequestRaw("POST", url, `apikey=${DOUBAN_API_KEY}`, FORM_HEADERS, 2200);
+    const data = raw.data;
+    const isNotFound = raw.status === 404 || (data && (data.code === 5000 || /not_found/i.test(String(data.msg || ""))));
+    const isAuthOrRateErr = !!(data && (data.code === 104 || data.code === 112 || data.code === 1998));
+
+    if (raw.ok && data && (data.id || data.rating || data.title) && !isNotFound && !isAuthOrRateErr) {
       IMDB_POST_FAIL_STREAK = 0;
       let score = null;
       if (data.rating) {
         const avg = parseFloat(data.rating.average || data.rating.value || "");
         const cnt = typeof data.rating.numRaters === "number" ? data.rating.numRaters : 999;
-        if (!isNaN(avg) && avg > 0 && (cnt === 0 || cnt >= 20)) {
+        if (!isNaN(avg) && isFinite(avg) && avg > 0 && avg <= 10 && (cnt === 0 || cnt >= 20)) {
           score = Number(avg.toFixed(1));
         }
       }
@@ -1157,16 +1349,30 @@ async function fetchDoubanByImdbDirect(imdbId, mediaType) {
         const ec = parseInt(String(data.attrs.episodes[0]), 10);
         if (!isNaN(ec) && ec > 0) totalEp = ec;
       }
+      const postTitle = String(data.title || data.alt_title || "");
+      const postSeasonExact = (mediaType !== "tv") || !seasonNum || seasonNum <= 1 || isTitleSeasonMatch(postTitle, seasonNum);
       if (score) {
-        return { score: score, airedEp: null, totalEp: totalEp, isFinished: false };
+        return {
+          score: score,
+          airedEp: null,
+          totalEp: postSeasonExact ? totalEp : null,
+          isFinished: false,
+          exactSeasonMatch: postSeasonExact
+        };
       }
       const idStr = String(data.id || data.alt || "");
       const mId = idStr.match(/(\d{6,10})/);
       if (mId) {
         const detail = await fetchDoubanDetailBySubjectId(mId[1], mediaType);
-        if (detail && detail.score) return detail;
+        if (detail && detail.score) {
+          const detTitle = detail.title || postTitle;
+          const detExact = (mediaType !== "tv") || !seasonNum || seasonNum <= 1 || isTitleSeasonMatch(detTitle, seasonNum);
+          return Object.assign({}, detail, { exactSeasonMatch: detExact });
+        }
       }
-    } else {
+    } else if (isNotFound) {
+      IMDB_POST_FAIL_STREAK = 0;
+    } else if (!raw.ok || raw.rateLimited || isAuthOrRateErr) {
       IMDB_POST_FAIL_STREAK += 1;
       if (IMDB_POST_FAIL_STREAK >= 4) {
         IMDB_POST_CIRCUIT_UNTIL = Date.now() + 30 * 60 * 1000;
@@ -1174,36 +1380,48 @@ async function fetchDoubanByImdbDirect(imdbId, mediaType) {
     }
   }
 
-  const suggestList = await doubanGetJson(
+  const suggestRaw = await doubanRequestRaw(
+    "GET",
     `https://movie.douban.com/j/subject_suggest?q=${encodeURIComponent(imdbId)}`,
+    null,
     EXPLORE_HEADERS,
     2400
   );
-  if (Array.isArray(suggestList) && suggestList.length > 0 && suggestList[0] && suggestList[0].id) {
+  const suggestList = suggestRaw.ok && Array.isArray(suggestRaw.data) ? suggestRaw.data : null;
+  if (suggestList && suggestList.length > 0 && suggestList[0] && suggestList[0].id) {
     const first = suggestList[0];
     const detail = await fetchDoubanDetailBySubjectId(String(first.id), mediaType);
     if (detail) {
-      if (!detail.totalEp && first.episode) {
+      const sugExact = (mediaType !== "tv") || !seasonNum || seasonNum <= 1 || isTitleSeasonMatch(first.title || detail.title || "", seasonNum);
+      if (!detail.totalEp && first.episode && sugExact) {
         const ec = parseInt(String(first.episode), 10);
         if (!isNaN(ec) && ec > 0) detail.totalEp = ec;
       }
+      detail.exactSeasonMatch = sugExact;
       return detail;
     }
+  } else if (suggestList && suggestList.length === 0) {
+    return { score: null, airedEp: null, totalEp: null, isFinished: false, confirmedEmpty: true };
   }
   return null;
 }
 
 // 多候选匹配：返回按「标题贴合度 + 年份接近度」排序的前 3 个候选词条，彻底解决最新季未开分直接放弃的问题
 async function queryDoubanSuggestCandidates(queryText, title, origTitle, firstYear, latestYear, mediaType) {
-  if (!queryText) return [];
-  const list = await doubanGetJson(
+  if (!queryText) return { ok: false, list: [] };
+  const raw = await doubanRequestRaw(
+    "GET",
     `https://movie.douban.com/j/subject_suggest?q=${encodeURIComponent(queryText)}`,
+    null,
     EXPLORE_HEADERS,
     2400
   );
-  if (!Array.isArray(list) || !list.length) return [];
+  if (!raw.ok || !Array.isArray(raw.data)) return { ok: false, list: [] };
+  const list = raw.data;
+  if (!list.length) return { ok: true, list: [] };
 
-  const targetYear = parseInt(String(latestYear || firstYear || "2026"), 10) || 2026;
+  const fallbackYear = new Date().getUTCFullYear();
+  const targetYear = parseInt(String(latestYear || firstYear || fallbackYear), 10) || fallbackYear;
   const matched = [];
 
   for (const s of list) {
@@ -1221,6 +1439,7 @@ async function queryDoubanSuggestCandidates(queryText, title, origTitle, firstYe
     const yearDist = isNaN(sy) ? 20 : Math.abs(targetYear - sy);
     matched.push({
       id: String(s.id),
+      title: String(s.title || s.sub_title || ""),
       epCount: epCount > 0 ? epCount : null,
       strength: strength,
       yearDist: yearDist,
@@ -1243,23 +1462,28 @@ async function queryDoubanSuggestCandidates(queryText, title, origTitle, firstYe
       if (out.length >= 3) break;
     }
   }
-  return out;
+  return { ok: true, list: out };
 }
 
 // 单次 rexxar 搜索直接扫描所有匹配季（1 次请求就能从多季结果里直接挑出有豆瓣分的最新一季！）
-async function queryDoubanRexxarSearch(queryText, title, origTitle, firstYear, latestYear, mediaType) {
-  if (!queryText) return null;
-  const wxData = await doubanGetJson(
+async function queryDoubanRexxarSearch(queryText, title, origTitle, firstYear, latestYear, mediaType, seasonNum) {
+  if (!queryText) return { ok: false, result: null };
+  const raw = await doubanRequestRaw(
+    "GET",
     `https://m.douban.com/rexxar/api/v2/search/weixin?q=${encodeURIComponent(queryText)}`,
+    null,
     WECHAT_HEADERS,
     2400
   );
+  if (!raw.ok) return { ok: false, result: null };
+  const wxData = raw.data;
   const items = (wxData && wxData.subjects && Array.isArray(wxData.subjects.items)) ? wxData.subjects.items : [];
-  if (!items.length) return null;
+  if (!items.length) return { ok: true, result: null };
 
-  const targetYear = parseInt(String(latestYear || firstYear || "2026"), 10) || 2026;
+  const fallbackYear = new Date().getUTCFullYear();
+  const targetYear = parseInt(String(latestYear || firstYear || fallbackYear), 10) || fallbackYear;
   const ratedHits = [];
-  let epFallback = null;
+  let unratedEpHit = null;
 
   for (const entry of items) {
     const t = entry && entry.target;
@@ -1272,42 +1496,54 @@ async function queryDoubanRexxarSearch(queryText, title, origTitle, firstYear, l
     if (!isYearCompatible(t.year, mediaType, firstYear, latestYear, strength)) continue;
 
     let sc = null;
-    if (t.rating && typeof t.rating.value === "number" && t.rating.value > 0) {
+    if (t.rating && typeof t.rating.value === "number" && isFinite(t.rating.value) && t.rating.value > 0 && t.rating.value <= 10) {
       const cnt = typeof t.rating.count === "number" ? t.rating.count : 999;
       if (cnt === 0 || cnt >= 20) sc = Number(t.rating.value.toFixed(1));
     }
     const ep = parseDoubanEpisodesText([t.episodes_info, t.card_subtitle, t.abstract].filter(Boolean).join(" "));
-    if (!epFallback && (ep.airedEp || ep.totalEp || ep.isFinished)) epFallback = ep;
+    const seasonExact = (mediaType !== "tv") || !seasonNum || seasonNum <= 1 || isTitleSeasonMatch(t.title, seasonNum);
+    const ty = t.year ? parseInt(String(t.year), 10) : NaN;
+    const yearDist = isNaN(ty) ? 20 : Math.abs(targetYear - ty);
 
     if (sc) {
-      const ty = t.year ? parseInt(String(t.year), 10) : NaN;
       ratedHits.push({
         score: sc,
         ep: ep,
+        seasonExact: seasonExact,
         strength: strength,
-        yearDist: isNaN(ty) ? 20 : Math.abs(targetYear - ty)
+        yearDist: yearDist
       });
+    } else if (!unratedEpHit && seasonExact && (ep.airedEp || ep.totalEp || ep.isFinished)) {
+      unratedEpHit = {
+        score: null,
+        airedEp: ep.airedEp,
+        totalEp: ep.totalEp,
+        isFinished: ep.isFinished,
+        exactSeasonMatch: true
+      };
     }
   }
 
   if (ratedHits.length > 0) {
     ratedHits.sort((a, b) => {
       if (b.strength !== a.strength) return b.strength - a.strength;
+      if (a.seasonExact !== b.seasonExact) return a.seasonExact ? -1 : 1;
       return a.yearDist - b.yearDist;
     });
     const top = ratedHits[0];
     return {
-      score: top.score,
-      airedEp: Math.max(top.ep.airedEp || 0, epFallback ? (epFallback.airedEp || 0) : 0) || null,
-      totalEp: Math.max(top.ep.totalEp || 0, epFallback ? (epFallback.totalEp || 0) : 0) || null,
-      isFinished: !!(top.ep.isFinished || (epFallback && epFallback.isFinished))
+      ok: true,
+      result: {
+        score: top.score,
+        airedEp: top.seasonExact ? top.ep.airedEp : null,
+        totalEp: top.seasonExact ? top.ep.totalEp : null,
+        isFinished: top.seasonExact ? top.ep.isFinished : false,
+        exactSeasonMatch: top.seasonExact
+      }
     };
   }
 
-  if (epFallback) {
-    return { score: null, airedEp: epFallback.airedEp, totalEp: epFallback.totalEp, isFinished: epFallback.isFinished };
-  }
-  return null;
+  return { ok: true, result: unratedEpHit };
 }
 
 async function fetchDoubanPrecision(ctx) {
@@ -1320,36 +1556,54 @@ async function fetchDoubanPrecision(ctx) {
 
   return dedupeFlight(`dbp:${cacheKey}`, async () => {
     let best = null;
-    let hadAnyNetworkSuccess = false;
+    let hadConfirmedResponse = false;
+    let hadDetailFailure = false;
 
-    const mergeBest = (res) => {
+    const mergeBest = (res, allowEp) => {
       if (!res) return;
-      hadAnyNetworkSuccess = true;
+      hadConfirmedResponse = true;
       if (!res.score && !res.airedEp && !res.totalEp && !res.isFinished) return;
+      const useEp = allowEp !== false;
+      const nextAired = useEp ? (res.airedEp || null) : null;
+      const nextTotal = useEp ? (res.totalEp || null) : null;
+      const nextFin = useEp ? !!res.isFinished : false;
+      const nextExact = useEp ? (res.exactSeasonMatch !== false) : false;
+      if (!res.score && !nextAired && !nextTotal && !nextFin) return;
       best = best ? {
         score: best.score || res.score,
-        airedEp: Math.max(best.airedEp || 0, res.airedEp || 0) || null,
-        totalEp: Math.max(best.totalEp || 0, res.totalEp || 0) || null,
-        isFinished: !!(best.isFinished || res.isFinished)
+        airedEp: Math.max(best.airedEp || 0, nextAired || 0) || null,
+        totalEp: Math.max(best.totalEp || 0, nextTotal || 0) || null,
+        isFinished: !!(best.isFinished || nextFin),
+        exactSeasonMatch: !!(best.exactSeasonMatch || nextExact)
       } : {
         score: res.score || null,
-        airedEp: res.airedEp || null,
-        totalEp: res.totalEp || null,
-        isFinished: !!res.isFinished
+        airedEp: nextAired,
+        totalEp: nextTotal,
+        isFinished: nextFin,
+        exactSeasonMatch: nextExact
       };
     };
 
     // 通道 1：优先用 IMDb ID 精准直查（海外影/剧/漫/儿童动画核心通道，100% 穿透译名差异）
     if (imdbId) {
-      const imdbRes = await fetchDoubanByImdbDirect(imdbId, mediaType);
-      mergeBest(imdbRes);
+      const imdbRes = await fetchDoubanByImdbDirect(imdbId, mediaType, seasonNum);
+      if (imdbRes) {
+        mergeBest(imdbRes, imdbRes.exactSeasonMatch !== false);
+      } else {
+        hadDetailFailure = true;
+      }
     }
 
     // 通道 2：单次 rexxar/weixin 搜索（对国产综艺/国漫/多季剧极快，1 次请求直接从多季里挑出有分季！）
     if (!best || !best.score) {
       const primaryQ = stripBracketChunks(title || origTitle);
-      const wxRes = await queryDoubanRexxarSearch(primaryQ, title, origTitle, firstYear, latestYear, mediaType);
-      mergeBest(wxRes);
+      const wx = await queryDoubanRexxarSearch(primaryQ, title, origTitle, firstYear, latestYear, mediaType, seasonNum);
+      if (wx.ok) {
+        hadConfirmedResponse = true;
+        if (wx.result) mergeBest(wx.result, wx.result.exactSeasonMatch !== false);
+      } else if (primaryQ) {
+        hadDetailFailure = true;
+      }
     }
 
     // 通道 3：多候选 subject_suggest -> 依次检查前 3 个匹配词条（解决最新季未开分直接留白的问题）
@@ -1371,31 +1625,43 @@ async function fetchDoubanPrecision(ctx) {
       }
 
       let candidates = [];
+      let hadSuggestOk = false;
       for (let qi = 0; qi < Math.min(queryVariants.length, 3); qi++) {
         const found = await queryDoubanSuggestCandidates(queryVariants[qi], title, origTitle, firstYear, latestYear, mediaType);
-        if (found.length > 0) {
-          hadAnyNetworkSuccess = true;
-          candidates = found;
+        if (found.ok) hadSuggestOk = true;
+        if (found.list.length > 0) {
+          candidates = found.list;
           break;
         }
       }
 
-      // 顺次检查前 3 个候选词条，直到拿到有效豆瓣分（如最新季未开分，自动顺延到上一季或第一季真实豆瓣分）
-      for (const cand of candidates) {
-        const det = await fetchDoubanDetailBySubjectId(cand.id, mediaType);
-        if (det) {
-          if (!det.totalEp && cand.epCount) det.totalEp = cand.epCount;
-          mergeBest(det);
+      if (candidates.length === 0) {
+        if (hadSuggestOk) hadConfirmedResponse = true;
+        else if (queryVariants.length > 0) hadDetailFailure = true;
+      } else {
+        // 顺次检查前 3 个候选词条，直到拿到有效豆瓣分（仅在季数明确匹配时吸收集数，避免 S1 集数污染 S3）
+        for (const cand of candidates) {
+          const det = await fetchDoubanDetailBySubjectId(cand.id, mediaType);
+          if (!det) {
+            hadDetailFailure = true;
+            continue;
+          }
+          const allowEp = (mediaType !== "tv") || !seasonNum || seasonNum <= 1 || isTitleSeasonMatch(cand.title || det.title, seasonNum);
+          if (allowEp && !det.totalEp && cand.epCount) det.totalEp = cand.epCount;
+          det.exactSeasonMatch = allowEp;
+          mergeBest(det, allowEp);
           if (best && best.score) break;
         }
       }
     }
 
-    // 关键：仅在拿到有效结果时长期缓存(30分钟)；确认无分时短缓存(5分钟)；超时/网络错误绝不缓存！
+    // 关键：仅在拿到有效结果时长期缓存(30分钟)；全部网络确认无分时短缓存(5分钟)；任何超时/详情失败绝不负缓存！
     if (best && (best.score || best.airedEp || best.totalEp || best.isFinished)) {
       cacheSet(DOUBAN_ITEM_CACHE, cacheKey, best, CACHE_TTL_MS);
-      upsertDoubanPool(title || origTitle, origTitle || "", mediaType, Object.assign({ year: latestYear || firstYear || "" }, best));
-    } else if (hadAnyNetworkSuccess) {
+      if (mediaType !== "tv" || !seasonNum || seasonNum <= 1 || best.exactSeasonMatch) {
+        upsertDoubanPool(title || origTitle, origTitle || "", mediaType, Object.assign({ year: latestYear || firstYear || "" }, best));
+      }
+    } else if (hadConfirmedResponse && !hadDetailFailure) {
       cacheSet(DOUBAN_ITEM_CACHE, cacheKey, null, NEG_CACHE_TTL_MS);
     }
     return best;
@@ -1435,18 +1701,14 @@ async function fetchMovieDetailInfo(movieId) {
     if (!d) return null; // 超时不缓存，下次自动补拉
 
     const imdbId = d.imdb_id || (d.external_ids && d.external_ids.imdb_id) || "";
+    const originCountries = Array.isArray(d.origin_country) ? d.origin_country : [];
+    const prodCountries = Array.isArray(d.production_countries)
+      ? d.production_countries.map((c) => c && c.iso_3166_1).filter(Boolean)
+      : [];
+    const isCN = originCountries.includes("CN") || (originCountries.length === 0 && prodCountries.length > 0 && prodCountries.every((c) => c === "CN"));
     const out = {
       imdbId: imdbId,
-      title: d.title || d.original_title || "",
-      originalTitle: d.original_title || "",
-      firstYear: d.release_date ? String(d.release_date).slice(0, 4) : "",
-      releaseDate: d.release_date || "",
-      overview: d.overview || "",
-      genreIds: Array.isArray(d.genres) ? d.genres.map((g) => g && g.id).filter(Boolean) : [],
-      voteAverage: typeof d.vote_average === "number" ? d.vote_average : 0,
-      voteCount: typeof d.vote_count === "number" ? d.vote_count : 0,
-      rawBackdrop: d.backdrop_path || "",
-      rawPoster: d.poster_path || "",
+      isCN: isCN,
       backdropPath: d.images ? pickBestTextlessImage(d.images.backdrops, 1280) : "",
       posterPath: d.images ? pickBestTextlessImage(d.images.posters, 500) : ""
     };
@@ -1455,8 +1717,8 @@ async function fetchMovieDetailInfo(movieId) {
   });
 }
 
-async function fetchTvDetailInfo(tvId, isVariety) {
-  const key = `${tvId}:${isVariety ? "v" : "t"}`;
+async function fetchTvDetailInfo(tvId) {
+  const key = String(tvId);
   const cached = cacheGet(TV_DETAIL_CACHE, key);
   if (cached.hit) return cached.value;
 
@@ -1483,12 +1745,13 @@ async function fetchTvDetailInfo(tvId, isVariety) {
       }
     }
 
-    let airDate = (activeEp && activeEp.air_date) ? activeEp.air_date : (d.first_air_date || "");
-    let seasonNum = (activeEp && typeof activeEp.season_number === "number" && activeEp.season_number > 0)
-      ? activeEp.season_number
+    const regularActive = (activeEp && typeof activeEp.season_number === "number" && activeEp.season_number > 0)
+      ? activeEp
       : null;
-    let epNum = (activeEp && typeof activeEp.episode_number === "number" && activeEp.episode_number > 0)
-      ? activeEp.episode_number
+    let airDate = (regularActive && regularActive.air_date) ? regularActive.air_date : (d.first_air_date || "");
+    let seasonNum = regularActive ? regularActive.season_number : null;
+    let epNum = (regularActive && typeof regularActive.episode_number === "number" && regularActive.episode_number > 0)
+      ? regularActive.episode_number
       : null;
 
     let seasonTotal = null;
@@ -1496,17 +1759,22 @@ async function fetchTvDetailInfo(tvId, isVariety) {
       ? d.seasons.filter((s) => s && typeof s.season_number === "number" && s.season_number > 0 && (s.episode_count || 0) > 0)
       : [];
 
+    let forceScanSeason = false;
     if (seasonNum) {
       const sObj = regularSeasons.find((s) => s.season_number === seasonNum);
       if (sObj) seasonTotal = sObj.episode_count;
     } else if (regularSeasons.length > 0) {
-      // 当 TMDB 缺 last_episode_to_air 时，自动取最新一季的常规季号与总集数兜底
+      // 当 TMDB 缺 last_episode_to_air 或最近一集为 S0 特别篇时，回退常规最新季并重扫常规分集
       const latestS = regularSeasons[regularSeasons.length - 1];
       seasonNum = latestS.season_number;
       seasonTotal = latestS.episode_count;
+      if (activeEp && activeEp.season_number === 0) {
+        forceScanSeason = true;
+      }
     }
 
     const shouldScanSeason = !!seasonNum && (
+      forceScanSeason ||
       (nextEp && nextEp.air_date && nextEp.air_date <= today) ||
       (!isEnded && airDate && daysBetweenISO(airDate, today) <= 10)
     );
@@ -1542,21 +1810,11 @@ async function fetchTvDetailInfo(tvId, isVariety) {
 
     const info = {
       imdbId: imdbId,
-      title: d.name || d.original_name || "",
-      originalTitle: d.original_name || "",
-      firstYear: d.first_air_date ? String(d.first_air_date).slice(0, 4) : "",
-      overview: d.overview || "",
-      genreIds: Array.isArray(d.genres) ? d.genres.map((g) => g && g.id).filter(Boolean) : [],
-      voteAverage: typeof d.vote_average === "number" ? d.vote_average : 0,
-      voteCount: typeof d.vote_count === "number" ? d.vote_count : 0,
-      rawBackdrop: d.backdrop_path || "",
-      rawPoster: d.poster_path || "",
       airDate: airDate,
       season: seasonNum || undefined,
       episode: epNum || undefined,
       seasonTotal: seasonTotal || undefined,
       totalEps: totalEps || undefined,
-      status: status,
       isEnded: isEnded,
       hasFutureNextEp: hasFutureNextEp,
       cleanBackdrop: d.images ? pickBestTextlessImage(d.images.backdrops, 1280) : "",
@@ -1582,7 +1840,8 @@ function buildCalibratedTvStatus(tvInfo, doubanInfo, isVariety) {
   let hasFutureNextEp = !!(tvInfo && tvInfo.hasFutureNextEp);
   let airDate = tvInfo && tvInfo.airDate ? tvInfo.airDate : "";
 
-  if (doubanInfo) {
+  const canTrustDoubanEp = !!doubanInfo && (!seasonNum || seasonNum === 1 || !!doubanInfo.exactSeasonMatch);
+  if (canTrustDoubanEp) {
     const dbAired = doubanInfo.airedEp;
     const dbTotal = doubanInfo.totalEp;
     if (dbTotal && (!seasonTotal || (!seasonNum || seasonNum === 1))) {
@@ -1592,7 +1851,7 @@ function buildCalibratedTvStatus(tvInfo, doubanInfo, isVariety) {
       const reasonable = !seasonNum || seasonNum === 1 || !seasonTotal || dbAired <= seasonTotal + 2;
       if (reasonable && (!epNum || dbAired > epNum)) epNum = dbAired;
     }
-    if (doubanInfo.isFinished && (!seasonNum || seasonNum === 1)) {
+    if (doubanInfo.isFinished && (!seasonNum || seasonNum === 1 || doubanInfo.exactSeasonMatch)) {
       isEnded = true;
       if (dbTotal && (!epNum || dbTotal >= epNum)) {
         epNum = dbTotal;
@@ -1606,12 +1865,12 @@ function buildCalibratedTvStatus(tvInfo, doubanInfo, isVariety) {
     // 修复：即使剧集状态为 Returning Series，只要当季已播满且无后续排期，也正确显示「全X集」
     const seasonFinished = isEnded || (seasonTotal && epNum >= seasonTotal && !hasFutureNextEp);
     epLabel = seasonFinished
-      ? `${multiSeasonPrefix}全${seasonTotal || epNum}${unit}`
+      ? `${multiSeasonPrefix}全${Math.max(seasonTotal || 0, epNum)}${unit}`
       : `${multiSeasonPrefix}更至${epNum}${unit}`;
   } else if (seasonTotal) {
-    epLabel = (isEnded || !hasFutureNextEp) ? `${multiSeasonPrefix}全${seasonTotal}${unit}` : `${multiSeasonPrefix}共${seasonTotal}${unit}`;
+    epLabel = isEnded ? `${multiSeasonPrefix}全${seasonTotal}${unit}` : `${multiSeasonPrefix}共${seasonTotal}${unit}`;
   } else if (totalEps) {
-    epLabel = (isEnded || !hasFutureNextEp) ? `全${totalEps}${unit}` : `共${totalEps}${unit}`;
+    epLabel = isEnded ? `全${totalEps}${unit}` : `共${totalEps}${unit}`;
   }
 
   return {
@@ -1660,30 +1919,19 @@ function computeHotRecentScore(item, mediaType, dbInfo, displayDate, today) {
   else if (ageDays <= 95) recency = 5;
 
   let doubanBoost = 0;
+  const safeDbScore = dbInfo ? safeRatingNum(dbInfo.score) : 0;
+  const safeTmdbAvg = safeRatingNum(item.vote_average);
   if (dbInfo) {
     if (dbInfo.inHotPool) doubanBoost += 16;
-    if (dbInfo.score && dbInfo.score > 0) {
+    if (safeDbScore > 0) {
       doubanBoost += 14;
-      if (dbInfo.score >= 7.2) doubanBoost += (dbInfo.score - 7.0) * 3.5;
+      if (safeDbScore >= 7.2) doubanBoost += (safeDbScore - 7.0) * 3.5;
     }
-  } else if (item.vote_average >= 7.2 && item.vote_count >= 20) {
-    doubanBoost += (item.vote_average - 7.0) * 2.5;
+  } else if (safeTmdbAvg >= 7.2 && item.vote_count >= 20) {
+    doubanBoost += (safeTmdbAvg - 7.0) * 2.5;
   }
 
   return pop + votes + recency + doubanBoost;
-}
-
-
-function computeRecencyCompositeScore(item, mediaType, dbInfo, displayDate, today) {
-  const base = computeHotRecentScore(item, mediaType, dbInfo, displayDate, today);
-  const ageDays = daysBetweenISO(displayDate, today);
-  let freshnessBonus = 0;
-  if (ageDays <= 1) freshnessBonus = 80;
-  else if (ageDays <= 3) freshnessBonus = 55;
-  else if (ageDays <= 7) freshnessBonus = 35;
-  else if (ageDays <= 14) freshnessBonus = 18;
-  else if (ageDays <= 21) freshnessBonus = 8;
-  return freshnessBonus + base * 0.45;
 }
 
 function buildVideoItem(c, mediaType, det, dbInfo, options) {
@@ -1763,20 +2011,21 @@ function buildVideoItem(c, mediaType, det, dbInfo, options) {
     if (baseGenres) tagParts.push(baseGenres);
   }
 
-  const finalScore = (options && options.isRecentUpdates)
-    ? computeRecencyCompositeScore(item, mediaType, dbInfo, displayDate, today)
-    : computeHotRecentScore(item, mediaType, dbInfo, displayDate, today);
+  const finalScore = computeHotRecentScore(item, mediaType, dbInfo, displayDate, today);
 
-  const ratingSortVal = reliable.score
-    ? reliable.score
-    : (typeof item.vote_average === "number" && item.vote_count >= 15 ? item.vote_average : 0);
+  const safeRawAvg = (typeof item.vote_count === "number" && item.vote_count >= 15) ? safeRatingNum(item.vote_average) : 0;
+  const ratingSortVal = reliable.score ? reliable.score : safeRawAvg;
+
+  const numericSingleId = (typeof item.id === "number" && isFinite(item.id))
+    ? item.id
+    : (/^\d+$/.test(String(item.id)) ? Number(item.id) : String(item.id));
 
   return {
     _sortDate: displayDate || "",
     _finalScore: finalScore,
     _ratingSort: ratingSortVal,
     item: {
-      id: isMixed ? `${mediaType}.${item.id}` : String(item.id),
+      id: isMixed ? `${mediaType}.${item.id}` : numericSingleId,
       type: "tmdb",
       mediaType: mediaType,
       title: c.title,
@@ -1790,6 +2039,33 @@ function buildVideoItem(c, mediaType, det, dbInfo, options) {
       durationText: epLabel || undefined
     }
   };
+}
+
+function getPriorSeenIds(baseKey, page) {
+  const out = new Set();
+  if (page <= 1) return out;
+  const rec = CATEGORY_PAGE_SEEN.get(baseKey);
+  if (!rec || (Date.now() - rec.ts) >= CATEGORY_TTL_MS) {
+    CATEGORY_PAGE_SEEN.delete(baseKey);
+    return out;
+  }
+  for (const [pNum, idList] of rec.pages.entries()) {
+    if (pNum < page && Array.isArray(idList)) {
+      for (const id of idList) out.add(id);
+    }
+  }
+  return out;
+}
+
+function recordPageSeenIds(baseKey, page, ids) {
+  const now = Date.now();
+  let rec = (page > 1) ? CATEGORY_PAGE_SEEN.get(baseKey) : null;
+  if (!rec || (now - rec.ts) >= CATEGORY_TTL_MS) {
+    rec = { ts: now, pages: new Map() };
+  }
+  rec.ts = now;
+  mapSetBounded(rec.pages, page, ids, 20);
+  mapSetBounded(CATEGORY_PAGE_SEEN, baseKey, rec, 120);
 }
 
 function sortMappedItems(mapped, sortMode) {
@@ -1810,9 +2086,12 @@ function sortMappedItems(mapped, sortMode) {
 
 async function queryHotAndLatest(mediaType, baseParams, options) {
   const catKey = (options && options.catKey) || mediaType;
-  const page = Math.max(1, parseInt((options && options.page) || 1, 10));
+  const page = parseSafePage(options && options.page);
   const sortMode = (options && options.sortMode) || "hot_recent";
-  const flightKey = `cat:${catKey}:${mediaType}:p${page}:v${baseParams["vote_count.gte"] || 0}:${sortMode}`;
+  const safeBaseParams = (baseParams && typeof baseParams === "object") ? baseParams : {};
+  const baseMinVotes = parseSafeMinVotes(safeBaseParams["vote_count.gte"], 0);
+  const baseKey = `cat:${catKey}:${mediaType}:v${baseMinVotes}:${sortMode}`;
+  const flightKey = `${baseKey}:p${page}`;
 
   const catCached = CATEGORY_CACHE.get(flightKey);
   if (catCached && (Date.now() - catCached.ts) < CATEGORY_TTL_MS) {
@@ -1837,7 +2116,8 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
         page: page,
         sort_by: "popularity.desc"
       },
-      baseParams || {}
+      safeBaseParams,
+      { "vote_count.gte": baseMinVotes }
     );
     if (mediaType === "tv") {
       hotQuery["air_date.gte"] = hotWindow;
@@ -1858,47 +2138,65 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
         [`${dateField}.gte`]: recent90,
         [`${dateField}.lte`]: today
       },
-      baseParams || {}
+      safeBaseParams,
+      { "vote_count.gte": baseMinVotes }
     );
 
-    const topRatedPromise = (sortMode === "top_rated")
-      ? fetchDiscover(mediaType, Object.assign(
+    const topRatedQuery = (sortMode === "top_rated")
+      ? Object.assign(
           {
             language: "zh-CN",
             include_adult: false,
             page: page,
             sort_by: "vote_average.desc"
           },
-          baseParams || {},
+          safeBaseParams,
           {
-            "vote_count.gte": Math.max(Number((baseParams && baseParams["vote_count.gte"]) || 0), 20),
+            "vote_count.gte": Math.max(baseMinVotes, 20),
             [`${dateField}.lte`]: today
           }
-        )).catch(() => [])
+        )
+      : null;
+
+    const topRatedPromise = topRatedQuery
+      ? fetchDiscover(mediaType, topRatedQuery).catch(() => [])
       : Promise.resolve([]);
 
-    const cnMoviePromise = (excludeCN && mediaType === "movie")
-      ? Promise.all([
-          fetchDiscover("movie", Object.assign({}, hotQuery, { with_origin_country: "CN", page: 1 })).catch(() => []),
-          fetchDiscover("movie", Object.assign({}, latestQuery, { with_origin_country: "CN", page: 1 })).catch(() => [])
-        ])
-      : Promise.resolve([[], []]);
+    const cnTasks = [];
+    if (excludeCN && mediaType === "movie") {
+      cnTasks.push(
+        fetchDiscover("movie", Object.assign({}, hotQuery, { with_origin_country: "CN", page: page })).catch(() => []),
+        fetchDiscover("movie", Object.assign({}, latestQuery, { with_origin_country: "CN", page: page })).catch(() => [])
+      );
+      if (topRatedQuery) {
+        cnTasks.push(
+          fetchDiscover("movie", Object.assign({}, topRatedQuery, { with_origin_country: "CN", page: page })).catch(() => [])
+        );
+      }
+    }
 
     // 阶段 1A：双轨列表 + CN排除集 + 三源豆瓣批量池 并行拉取
     const [hotList, latestList, topRatedList, cnMoviePages] = await Promise.all([
       fetchDiscover(mediaType, hotQuery).catch(() => []),
       fetchDiscover(mediaType, latestQuery).catch(() => []),
       topRatedPromise,
-      cnMoviePromise,
+      Promise.all(cnTasks),
       warmDoubanPoolForCategory(catKey).catch(() => {})
     ]);
 
     const cnMovieIds = new Set();
-    for (const m of cnMoviePages[0].concat(cnMoviePages[1])) cnMovieIds.add(m.id);
+    for (const grp of cnMoviePages) {
+      for (const m of grp) {
+        if (m && m.id) cnMovieIds.add(m.id);
+      }
+    }
+
+    const priorIds = getPriorSeenIds(baseKey, page);
 
     const filterValid = (arr) =>
       arr.filter((item) => {
         if (!item || !item.id) return false;
+        if (priorIds.has(item.id)) return false;
         if (excludeCN) {
           if (Array.isArray(item.origin_country) && item.origin_country.includes("CN")) return false;
           if (mediaType === "movie" && cnMovieIds.has(item.id)) return false;
@@ -1920,7 +2218,16 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
         const widerQuery = Object.assign({}, hotQuery);
         if (mediaType === "tv") widerQuery["air_date.gte"] = monthsAgoISO(6);
         else widerQuery["primary_release_date.gte"] = monthsAgoISO(6);
-        const extra = filterValid(await fetchDiscover(mediaType, widerQuery));
+        const [rawExtra, extraCn] = await Promise.all([
+          fetchDiscover(mediaType, widerQuery),
+          (excludeCN && mediaType === "movie")
+            ? fetchDiscover("movie", Object.assign({}, widerQuery, { with_origin_country: "CN" })).catch(() => [])
+            : Promise.resolve([])
+        ]);
+        for (const m of extraCn) {
+          if (m && m.id) cnMovieIds.add(m.id);
+        }
+        const extra = filterValid(rawExtra);
         for (const it of extra) {
           if (!seen.has(it.id)) { seen.add(it.id); merged.push(it); }
         }
@@ -1935,9 +2242,8 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
       const latestYear = mediaType === "tv" ? todayYear : firstYear;
       const poolHit = lookupDoubanPool(title, orig, firstYear, latestYear, mediaType, null);
       const preScore = computeHotRecentScore(it, mediaType, poolHit, rawDate, today);
-      const preRating = (poolHit && poolHit.score)
-        ? poolHit.score
-        : (typeof it.vote_average === "number" && it.vote_count >= 15 ? it.vote_average : 0);
+      const safeRawRating = (typeof it.vote_count === "number" && it.vote_count >= 15) ? safeRatingNum(it.vote_average) : 0;
+      const preRating = (poolHit && safeRatingNum(poolHit.score)) ? poolHit.score : safeRawRating;
       return { raw: it, mediaType, title, orig, rawDate, firstYear, latestYear, dbInfo: poolHit, preScore, preRating };
     });
 
@@ -1959,18 +2265,33 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
     candidates = candidates.slice(0, 20);
 
     // 阶段 1B：全量拉取 TMDB 详情（受全局 TMDB_GATE 统一管控）
-    const details = mediaType === "tv"
-      ? await Promise.all(candidates.map((c) => fetchTvDetailInfo(c.raw.id, isVariety)))
+    let details = mediaType === "tv"
+      ? await Promise.all(candidates.map((c) => fetchTvDetailInfo(c.raw.id)))
       : await Promise.all(candidates.map((c) => fetchMovieDetailInfo(c.raw.id)));
 
-    // 用精准季号和最新年份再 0ms 复查批量池，收集仍未拿到豆瓣分的条目（前 16 部）
+    if (excludeCN && mediaType === "movie") {
+      const keptCandidates = [];
+      const keptDetails = [];
+      for (let i = 0; i < candidates.length; i++) {
+        const det = details[i];
+        if (det && det.isCN) continue;
+        keptCandidates.push(candidates[i]);
+        keptDetails.push(det);
+      }
+      candidates = keptCandidates;
+      details = keptDetails;
+    }
+
+    // 用精准季号和最新年份复查批量池，收集仍未拿到豆瓣分的条目（前 16 部）
     const missIndices = [];
     for (let i = 0; i < candidates.length; i++) {
       const det = details[i];
       const c = candidates[i];
       if (mediaType === "tv" && det) {
         if (det.airDate) c.latestYear = det.airDate.slice(0, 4) || c.latestYear;
-        if (!c.dbInfo || !c.dbInfo.score) {
+        if (det.season && det.season > 1) {
+          c.dbInfo = lookupDoubanPool(c.title, c.orig, c.firstYear, c.latestYear, "tv", det.season) || c.dbInfo;
+        } else if (!c.dbInfo || !c.dbInfo.score) {
           const sPool = lookupDoubanPool(c.title, c.orig, c.firstYear, c.latestYear, "tv", det.season);
           if (sPool && sPool.score) c.dbInfo = sPool;
         }
@@ -2005,6 +2326,7 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
         airedEp: Math.max(fb.airedEp || 0, prev.airedEp || 0) || null,
         totalEp: Math.max(fb.totalEp || 0, prev.totalEp || 0) || null,
         isFinished: !!(fb.isFinished || prev.isFinished),
+        exactSeasonMatch: !!(fb.exactSeasonMatch || prev.exactSeasonMatch),
         inHotPool: !!prev.inHotPool
       } : fb;
     }
@@ -2023,25 +2345,26 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
     sortMappedItems(mapped, sortMode);
 
     const finalItems = mapped.map((e) => e.item);
-    if (finalItems.length > 0) {
+    const hadDetailFailure = details.some((d) => !d);
+    if (finalItems.length > 0 && !hadDetailFailure) {
       mapSetBounded(CATEGORY_CACHE, flightKey, { ts: Date.now(), value: finalItems }, 120);
+      recordPageSeenIds(baseKey, page, finalItems.map((it) => it.id));
     }
     return finalItems;
   });
 }
 
 // ==============================================================================
-// 混合双媒体类型流水线（用于「最近更新 · 追更与新片」及「纪录片 · 全部类型」）
+// 混合双媒体类型流水线（用于「纪录片 · 全部类型」）
 // ==============================================================================
 async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options) {
   const scope = (options && options.scope) || ((tvBaseParams && movieBaseParams) ? "all" : (tvBaseParams ? "tv" : "movie"));
-  const page = Math.max(1, parseInt((options && options.page) || 1, 10));
+  const page = parseSafePage(options && options.page);
   const sortMode = (options && options.sortMode) || "hot_recent";
-  const isRecentUpdates = !!(options && options.isRecentUpdates);
-  const recentDays = Math.max(3, Math.min(90, parseInt((options && options.recentDays) || 21, 10)));
-  const minVotesTv = tvBaseParams ? (tvBaseParams["vote_count.gte"] || 0) : 0;
-  const minVotesMv = movieBaseParams ? (movieBaseParams["vote_count.gte"] || 0) : 0;
-  const flightKey = `mix:${catKey}:${scope}:p${page}:d${recentDays}:v${minVotesTv}-${minVotesMv}:${sortMode}`;
+  const minVotesTv = tvBaseParams ? parseSafeMinVotes(tvBaseParams["vote_count.gte"], 0) : 0;
+  const minVotesMv = movieBaseParams ? parseSafeMinVotes(movieBaseParams["vote_count.gte"], 0) : 0;
+  const baseKey = `mix:${catKey}:${scope}:v${minVotesTv}-${minVotesMv}:${sortMode}`;
+  const flightKey = `${baseKey}:p${page}`;
 
   const catCached = CATEGORY_CACHE.get(flightKey);
   if (catCached && (Date.now() - catCached.ts) < CATEGORY_TTL_MS) {
@@ -2055,7 +2378,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
     const today = todayISO();
     const yest = yesterdayISO();
     const todayYear = today.slice(0, 4);
-    const windowDays = isRecentUpdates ? recentDays : ((options && options.hotWindowDays) || 150);
+    const windowDays = (options && options.hotWindowDays) || 150;
     const windowStart = beijingDateShifted(-windowDays);
 
     const tasks = [];
@@ -2070,7 +2393,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
         sort_by: "popularity.desc",
         "air_date.gte": windowStart,
         "air_date.lte": today
-      }, tvBaseParams);
+      }, tvBaseParams, { "vote_count.gte": minVotesTv });
       const tvLatest = Object.assign({
         language: "zh-CN",
         include_adult: false,
@@ -2078,7 +2401,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
         sort_by: "first_air_date.desc",
         "first_air_date.gte": windowStart,
         "first_air_date.lte": today
-      }, tvBaseParams);
+      }, tvBaseParams, { "vote_count.gte": minVotesTv });
       tasks.push(
         fetchDiscover("tv", tvHot).then((arr) => arr.map((r) => ({ mediaType: "tv", raw: r }))).catch(() => []),
         fetchDiscover("tv", tvLatest).then((arr) => arr.map((r) => ({ mediaType: "tv", raw: r }))).catch(() => [])
@@ -2105,7 +2428,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
         sort_by: "popularity.desc",
         "primary_release_date.gte": windowStart,
         "primary_release_date.lte": today
-      }, movieBaseParams);
+      }, movieBaseParams, { "vote_count.gte": minVotesMv });
       const mvLatest = Object.assign({
         language: "zh-CN",
         include_adult: false,
@@ -2113,7 +2436,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
         sort_by: "primary_release_date.desc",
         "primary_release_date.gte": windowStart,
         "primary_release_date.lte": today
-      }, movieBaseParams);
+      }, movieBaseParams, { "vote_count.gte": minVotesMv });
       tasks.push(
         fetchDiscover("movie", mvHot).then((arr) => arr.map((r) => ({ mediaType: "movie", raw: r }))).catch(() => []),
         fetchDiscover("movie", mvLatest).then((arr) => arr.map((r) => ({ mediaType: "movie", raw: r }))).catch(() => [])
@@ -2137,6 +2460,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
       warmDoubanPoolForCategory(catKey).catch(() => {})
     ]);
 
+    const priorIds = getPriorSeenIds(baseKey, page);
     const seen = new Set();
     const merged = [];
     for (const group of lists) {
@@ -2144,6 +2468,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
         const item = entry && entry.raw;
         if (!item || !item.id || !(item.poster_path || item.backdrop_path)) continue;
         const uid = `${entry.mediaType}:${item.id}`;
+        if (priorIds.has(uid)) continue;
         if (!seen.has(uid)) {
           seen.add(uid);
           merged.push(entry);
@@ -2160,21 +2485,13 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
       const firstYear = rawDate.slice(0, 4);
       const latestYear = mt === "tv" ? todayYear : firstYear;
       const poolHit = lookupDoubanPool(title, orig, firstYear, latestYear, mt, null);
-      const preScore = isRecentUpdates
-        ? computeRecencyCompositeScore(it, mt, poolHit, rawDate, today)
-        : computeHotRecentScore(it, mt, poolHit, rawDate, today);
-      const preRating = (poolHit && poolHit.score)
-        ? poolHit.score
-        : (typeof it.vote_average === "number" && it.vote_count >= 15 ? it.vote_average : 0);
+      const preScore = computeHotRecentScore(it, mt, poolHit, rawDate, today);
+      const safeRawRating = (typeof it.vote_count === "number" && it.vote_count >= 15) ? safeRatingNum(it.vote_average) : 0;
+      const preRating = (poolHit && safeRatingNum(poolHit.score)) ? poolHit.score : safeRawRating;
       return { raw: it, mediaType: mt, title, orig, rawDate, firstYear, latestYear, dbInfo: poolHit, preScore, preRating };
     });
 
-    if (isRecentUpdates) {
-      candidates.sort((a, b) => {
-        if (b.preScore !== a.preScore) return b.preScore - a.preScore;
-        return b.rawDate.localeCompare(a.rawDate);
-      });
-    } else if (sortMode === "latest_update") {
+    if (sortMode === "latest_update") {
       candidates.sort((a, b) => {
         if (b.rawDate !== a.rawDate) return b.rawDate.localeCompare(a.rawDate);
         return b.preScore - a.preScore;
@@ -2192,7 +2509,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
 
     const details = await Promise.all(candidates.map((c) => (
       c.mediaType === "tv"
-        ? fetchTvDetailInfo(c.raw.id, isVariety)
+        ? fetchTvDetailInfo(c.raw.id)
         : fetchMovieDetailInfo(c.raw.id)
     )));
 
@@ -2202,7 +2519,9 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
       const c = candidates[i];
       if (c.mediaType === "tv" && det) {
         if (det.airDate) c.latestYear = det.airDate.slice(0, 4) || c.latestYear;
-        if (!c.dbInfo || !c.dbInfo.score) {
+        if (det.season && det.season > 1) {
+          c.dbInfo = lookupDoubanPool(c.title, c.orig, c.firstYear, c.latestYear, "tv", det.season) || c.dbInfo;
+        } else if (!c.dbInfo || !c.dbInfo.score) {
           const sPool = lookupDoubanPool(c.title, c.orig, c.firstYear, c.latestYear, "tv", det.season);
           if (sPool && sPool.score) c.dbInfo = sPool;
         }
@@ -2236,35 +2555,29 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
         airedEp: Math.max(fb.airedEp || 0, prev.airedEp || 0) || null,
         totalEp: Math.max(fb.totalEp || 0, prev.totalEp || 0) || null,
         isFinished: !!(fb.isFinished || prev.isFinished),
+        exactSeasonMatch: !!(fb.exactSeasonMatch || prev.exactSeasonMatch),
         inHotPool: !!prev.inHotPool
       } : fb;
     }
 
-    let mapped = candidates.map((c, idx) => {
+    const mapped = candidates.map((c, idx) => {
       const det = idx < details.length ? details[idx] : null;
       return buildVideoItem(c, c.mediaType, det, c.dbInfo || null, {
         isVariety,
         isMixed,
-        isRecentUpdates,
         minReliableVotes,
         today,
         yest
       });
     });
 
-    if (isRecentUpdates) {
-      mapped = mapped.filter((e) => !e._sortDate || e._sortDate <= today);
-      mapped.sort((a, b) => {
-        if (b._finalScore !== a._finalScore) return b._finalScore - a._finalScore;
-        return b._sortDate.localeCompare(a._sortDate);
-      });
-    } else {
-      sortMappedItems(mapped, sortMode);
-    }
+    sortMappedItems(mapped, sortMode);
 
     const finalItems = mapped.map((e) => e.item);
-    if (finalItems.length > 0) {
+    const hadDetailFailure = details.some((d) => !d);
+    if (finalItems.length > 0 && !hadDetailFailure) {
       mapSetBounded(CATEGORY_CACHE, flightKey, { ts: Date.now(), value: finalItems }, 120);
+      recordPageSeenIds(baseKey, page, finalItems.map((it) => `${it.mediaType}:${String(it.id).replace(/^(?:tv|movie)\./, "")}`));
     }
     return finalItems;
   });
@@ -2275,9 +2588,10 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
 // ==============================================================================
 async function overseasMovieLatest(params = {}) {
   try {
+    const p = (params && typeof params === "object") ? params : {};
     return await queryHotAndLatest("movie", {
-      "vote_count.gte": Number(params.min_votes != null ? params.min_votes : 8)
-    }, { catKey: "overseasMovie", page: params.page, excludeCN: true, minReliableVotes: 4, sortMode: params.sort_mode });
+      "vote_count.gte": parseSafeMinVotes(p.min_votes, 8)
+    }, { catKey: "overseasMovie", page: p.page, excludeCN: true, minReliableVotes: 4, sortMode: p.sort_mode });
   } catch (error) {
     console.error("[jcc.private.cinema][overseasMovieLatest] 失败:", error && error.message ? error.message : error);
     throw error;
@@ -2286,10 +2600,11 @@ async function overseasMovieLatest(params = {}) {
 
 async function overseasDramaLatest(params = {}) {
   try {
+    const p = (params && typeof params === "object") ? params : {};
     return await queryHotAndLatest("tv", {
       without_genres: "16,10764,10767,10766,10763",
-      "vote_count.gte": Number(params.min_votes != null ? params.min_votes : 5)
-    }, { catKey: "overseasDrama", page: params.page, excludeCN: true, minReliableVotes: 3, sortMode: params.sort_mode });
+      "vote_count.gte": parseSafeMinVotes(p.min_votes, 5)
+    }, { catKey: "overseasDrama", page: p.page, excludeCN: true, minReliableVotes: 3, sortMode: p.sort_mode });
   } catch (error) {
     console.error("[jcc.private.cinema][overseasDramaLatest] 失败:", error && error.message ? error.message : error);
     throw error;
@@ -2298,11 +2613,12 @@ async function overseasDramaLatest(params = {}) {
 
 async function cnDramaLatest(params = {}) {
   try {
+    const p = (params && typeof params === "object") ? params : {};
     return await queryHotAndLatest("tv", {
       with_origin_country: "CN",
       without_genres: "16,10764,10767,10766,10763",
-      "vote_count.gte": Number(params.min_votes != null ? params.min_votes : 3)
-    }, { catKey: "cnDrama", page: params.page, excludeCN: false, minReliableVotes: 2, sortMode: params.sort_mode });
+      "vote_count.gte": parseSafeMinVotes(p.min_votes, 3)
+    }, { catKey: "cnDrama", page: p.page, excludeCN: false, minReliableVotes: 2, sortMode: p.sort_mode });
   } catch (error) {
     console.error("[jcc.private.cinema][cnDramaLatest] 失败:", error && error.message ? error.message : error);
     throw error;
@@ -2311,10 +2627,11 @@ async function cnDramaLatest(params = {}) {
 
 async function cnMovieLatest(params = {}) {
   try {
+    const p = (params && typeof params === "object") ? params : {};
     return await queryHotAndLatest("movie", {
       with_origin_country: "CN",
-      "vote_count.gte": Number(params.min_votes != null ? params.min_votes : 3)
-    }, { catKey: "cnMovie", page: params.page, excludeCN: false, minReliableVotes: 3, sortMode: params.sort_mode });
+      "vote_count.gte": parseSafeMinVotes(p.min_votes, 3)
+    }, { catKey: "cnMovie", page: p.page, excludeCN: false, minReliableVotes: 3, sortMode: p.sort_mode });
   } catch (error) {
     console.error("[jcc.private.cinema][cnMovieLatest] 失败:", error && error.message ? error.message : error);
     throw error;
@@ -2323,11 +2640,12 @@ async function cnMovieLatest(params = {}) {
 
 async function overseasAnimeLatest(params = {}) {
   try {
+    const p = (params && typeof params === "object") ? params : {};
     return await queryHotAndLatest("tv", {
       with_genres: "16",
       without_genres: "10763,10766",
-      "vote_count.gte": Number(params.min_votes != null ? params.min_votes : 5)
-    }, { catKey: "overseasAnime", page: params.page, excludeCN: true, minReliableVotes: 3, sortMode: params.sort_mode });
+      "vote_count.gte": parseSafeMinVotes(p.min_votes, 5)
+    }, { catKey: "overseasAnime", page: p.page, excludeCN: true, minReliableVotes: 3, sortMode: p.sort_mode });
   } catch (error) {
     console.error("[jcc.private.cinema][overseasAnimeLatest] 失败:", error && error.message ? error.message : error);
     throw error;
@@ -2336,11 +2654,12 @@ async function overseasAnimeLatest(params = {}) {
 
 async function cnAnimeLatest(params = {}) {
   try {
+    const p = (params && typeof params === "object") ? params : {};
     return await queryHotAndLatest("tv", {
       with_origin_country: "CN",
       with_genres: "16",
-      "vote_count.gte": Number(params.min_votes != null ? params.min_votes : 2)
-    }, { catKey: "cnAnime", page: params.page, excludeCN: false, minReliableVotes: 2, sortMode: params.sort_mode });
+      "vote_count.gte": parseSafeMinVotes(p.min_votes, 2)
+    }, { catKey: "cnAnime", page: p.page, excludeCN: false, minReliableVotes: 2, sortMode: p.sort_mode });
   } catch (error) {
     console.error("[jcc.private.cinema][cnAnimeLatest] 失败:", error && error.message ? error.message : error);
     throw error;
@@ -2349,29 +2668,30 @@ async function cnAnimeLatest(params = {}) {
 
 async function documentaryLatest(params = {}) {
   try {
-    const docType = (params && (params.doc_type === "tv" || params.doc_type === "movie" || params.doc_type === "all"))
-      ? params.doc_type
+    const p = (params && typeof params === "object") ? params : {};
+    const docType = (p.doc_type === "tv" || p.doc_type === "movie" || p.doc_type === "all")
+      ? p.doc_type
       : "all";
-    const minVotes = Math.max(0, Number((params && params.min_votes) != null ? params.min_votes : 3));
-    const sortMode = (params && params.sort_mode) || "hot_recent";
+    const minVotes = parseSafeMinVotes(p.min_votes, 3);
+    const sortMode = p.sort_mode || "hot_recent";
     if (docType === "tv") {
       return await queryHotAndLatest("tv", {
         with_genres: "99",
         without_genres: "10763,10766",
         "vote_count.gte": minVotes
-      }, { catKey: "documentary", page: params.page, hotWindowDays: 365, minReliableVotes: 2, sortMode });
+      }, { catKey: "documentary", page: p.page, hotWindowDays: 365, minReliableVotes: 2, sortMode });
     }
     if (docType === "movie") {
       return await queryHotAndLatest("movie", {
         with_genres: "99",
         "vote_count.gte": minVotes
-      }, { catKey: "documentary", page: params.page, hotWindowDays: 365, minReliableVotes: 2, sortMode });
+      }, { catKey: "documentary", page: p.page, hotWindowDays: 365, minReliableVotes: 2, sortMode });
     }
     return await queryMixedCategory(
       "documentary",
       { with_genres: "99", without_genres: "10763,10766", "vote_count.gte": minVotes },
       { with_genres: "99", "vote_count.gte": minVotes },
-      { scope: "all", page: params.page, hotWindowDays: 365, minReliableVotes: 2, sortMode }
+      { scope: "all", page: p.page, hotWindowDays: 365, minReliableVotes: 2, sortMode }
     );
   } catch (error) {
     console.error("[jcc.private.cinema][documentaryLatest] 失败:", error && error.message ? error.message : error);
@@ -2381,11 +2701,12 @@ async function documentaryLatest(params = {}) {
 
 async function cnVarietyLatest(params = {}) {
   try {
+    const p = (params && typeof params === "object") ? params : {};
     return await queryHotAndLatest("tv", {
       with_origin_country: "CN",
       with_genres: "10764|10767",
-      "vote_count.gte": Number(params.min_votes != null ? params.min_votes : 1)
-    }, { catKey: "cnVariety", page: params.page, excludeCN: false, isVariety: true, minReliableVotes: 2, sortMode: params.sort_mode });
+      "vote_count.gte": parseSafeMinVotes(p.min_votes, 1)
+    }, { catKey: "cnVariety", page: p.page, excludeCN: false, isVariety: true, minReliableVotes: 2, sortMode: p.sort_mode });
   } catch (error) {
     console.error("[jcc.private.cinema][cnVarietyLatest] 失败:", error && error.message ? error.message : error);
     throw error;
@@ -2394,11 +2715,12 @@ async function cnVarietyLatest(params = {}) {
 
 async function kidsAnimationLatest(params = {}) {
   try {
+    const p = (params && typeof params === "object") ? params : {};
     return await queryHotAndLatest("tv", {
       with_genres: "16,10762",
       without_genres: "10763,10766",
-      "vote_count.gte": Number(params.min_votes != null ? params.min_votes : 3)
-    }, { catKey: "kidsAnimation", page: params.page, excludeCN: false, hotWindowDays: 150, minReliableVotes: 2, sortMode: params.sort_mode });
+      "vote_count.gte": parseSafeMinVotes(p.min_votes, 3)
+    }, { catKey: "kidsAnimation", page: p.page, excludeCN: false, hotWindowDays: 150, minReliableVotes: 2, sortMode: p.sort_mode });
   } catch (error) {
     console.error("[jcc.private.cinema][kidsAnimationLatest] 失败:", error && error.message ? error.message : error);
     throw error;
@@ -2407,6 +2729,7 @@ async function kidsAnimationLatest(params = {}) {
 
 async function homeBanner(params = {}) {
   try {
+    const p = (params && typeof params === "object") ? params : {};
     const handlers = {
       overseasMovieLatest,
       overseasDramaLatest,
@@ -2418,15 +2741,15 @@ async function homeBanner(params = {}) {
       cnVarietyLatest,
       kidsAnimationLatest
     };
-    const reqCat = params && params.category;
+    const reqCat = p.category;
     const category = (typeof reqCat === "string" && Object.prototype.hasOwnProperty.call(handlers, reqCat))
       ? reqCat
       : "overseasMovieLatest";
     const items = await handlers[category]({
-      page: (params && params.page) || 1,
-      min_votes: params && params.min_votes,
-      sort_mode: params && params.sort_mode,
-      doc_type: params && params.doc_type
+      page: p.page || 1,
+      min_votes: p.min_votes,
+      sort_mode: p.sort_mode,
+      doc_type: p.doc_type
     });
     const withBackdrop = items.filter((it) => !!it.backdropPath);
     const chosen = withBackdrop.length >= 5 ? withBackdrop : items;

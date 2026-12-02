@@ -6,13 +6,15 @@ import json
 import math
 import os
 import re
+import shutil
 import struct
+import subprocess
 import tempfile
 import zipfile
 import zlib
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -345,8 +347,56 @@ def _require(cond: bool, msg: str) -> None:
         raise ValueError(msg)
 
 
-def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_script_name: str) -> None:
+def _zip_write_deterministic(zf: zipfile.ZipFile, arcname: str, data: bytes) -> None:
+    info = zipfile.ZipInfo(filename=arcname, date_time=(2026, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3
+    info.external_attr = 0o644 << 16
+    zf.writestr(info, data)
+
+
+def _validate_png_bytes(png_bytes: bytes, expected_size: tuple[int, int] = (256, 256)) -> None:
+    _require(png_bytes.startswith(b"\x89PNG\r\n\x1a\n") and len(png_bytes) > 8, "avatarData is not a valid PNG")
+    offset = 8
+    chunks: list[tuple[bytes, bytes]] = []
+    while offset < len(png_bytes):
+        _require(offset + 12 <= len(png_bytes), "truncated PNG chunk header")
+        length = struct.unpack(">I", png_bytes[offset : offset + 4])[0]
+        tag = png_bytes[offset + 4 : offset + 8]
+        data_end = offset + 8 + length
+        _require(data_end + 4 <= len(png_bytes), f"truncated PNG chunk {tag!r}")
+        chunk_data = png_bytes[offset + 8 : data_end]
+        expected_crc = struct.unpack(">I", png_bytes[data_end : data_end + 4])[0]
+        actual_crc = zlib.crc32(tag + chunk_data) & 0xFFFFFFFF
+        _require(actual_crc == expected_crc, f"PNG CRC mismatch in chunk {tag!r}")
+        chunks.append((tag, chunk_data))
+        offset = data_end + 4
+
+    _require(len(chunks) >= 3 and chunks[0][0] == b"IHDR" and chunks[-1][0] == b"IEND", "invalid PNG chunk structure")
+    _require(len(chunks[-1][1]) == 0, "non-empty PNG IEND chunk")
+    ihdr = chunks[0][1]
+    _require(len(ihdr) == 13, "invalid PNG IHDR length")
+    ihdr_w, ihdr_h = struct.unpack(">II", ihdr[:8])
+    _require((ihdr_w, ihdr_h) == expected_size, f"unexpected avatar dimensions: {ihdr_w}x{ihdr_h}")
+
+    idat_raw = b"".join(data for tag, data in chunks if tag == b"IDAT")
+    _require(bool(idat_raw), "missing PNG IDAT chunks")
+    try:
+        decompressed = zlib.decompress(idat_raw)
+    except zlib.error as exc:
+        raise ValueError(f"corrupted PNG IDAT stream: {exc}") from exc
+    _require(len(decompressed) > 0, "empty decompressed PNG IDAT stream")
+
+
+def validate_rex_package(
+    rex_path: Path,
+    expected_manifest_ver: int,
+    expected_script_name: str,
+    expected_icon_bytes: bytes | None = None,
+    expect_html: bool | None = None,
+) -> dict:
     with zipfile.ZipFile(rex_path, "r") as zf:
+        _require(zf.testzip() is None, f"{rex_path.name}: corrupted ZIP CRC")
         names = set(zf.namelist())
         for req in ("rex-manifest.json", "rex-layout.json", "rex-home.json", f"rex-scripts/{expected_script_name}"):
             _require(req in names, f"{rex_path.name}: missing {req}")
@@ -358,9 +408,9 @@ def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_sc
         home = json.loads(zf.read("rex-home.json").decode("utf-8"))
         _require(isinstance(home.get("title"), str) and bool(home["title"]), "missing rex-home title")
         png_bytes = base64.b64decode(home["avatarData"])
-        _require(png_bytes.startswith(b"\x89PNG\r\n\x1a\n"), "avatarData is not a valid PNG")
-        ihdr_w, ihdr_h = struct.unpack(">II", png_bytes[16:24])
-        _require((ihdr_w, ihdr_h) == (256, 256), f"unexpected avatar dimensions: {ihdr_w}x{ihdr_h}")
+        _validate_png_bytes(png_bytes, (256, 256))
+        if expected_icon_bytes is not None:
+            _require(png_bytes == expected_icon_bytes, f"{rex_path.name}: avatarData mismatch vs icon.png")
 
         script_text = zf.read(f"rex-scripts/{expected_script_name}").decode("utf-8")
         # Verify WidgetMetadata is the first non-comment, non-blank statement
@@ -378,52 +428,158 @@ def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_sc
         m_meta = re.search(r"WidgetMetadata\s*=\s*(\{[\s\S]*?\n\});", script_text)
         _require(bool(m_meta), f"failed to parse WidgetMetadata in {expected_script_name}")
         meta_obj = json.loads(m_meta.group(1))
+        _require(meta_obj.get("version") == VERSION, f"{expected_script_name}: metadata version mismatch")
+        _require(meta_obj.get("author") == AUTHOR, f"{expected_script_name}: metadata author mismatch")
+        _require(
+            isinstance(meta_obj.get("requiredVersion"), str) and bool(meta_obj["requiredVersion"].strip()),
+            f"{expected_script_name}: missing requiredVersion",
+        )
+        _require(
+            meta_obj.get("icon") == f"{RAW_DIST_BASE}/icon.png",
+            f"{expected_script_name}: icon mismatch: {meta_obj.get('icon')!r}",
+        )
         _require(not meta_obj.get("globalParams"), f"{expected_script_name}: unexpected globalParams")
-        _require(len(meta_obj["modules"]) == 10, f"{expected_script_name}: expected 10 modules, got {len(meta_obj['modules'])}")
+        modules = meta_obj.get("modules")
+        _require(
+            isinstance(modules, list) and len(modules) == 10,
+            f"{expected_script_name}: expected 10 modules, got {len(modules) if isinstance(modules, list) else type(modules).__name__}",
+        )
 
-        modules_by_fn = {m["functionName"]: m for m in meta_obj["modules"]}
+        modules_by_fn = {}
+        for mod in modules:
+            fn_name = mod.get("functionName")
+            _require(isinstance(fn_name, str) and bool(fn_name), f"{expected_script_name}: empty module functionName")
+            _require(fn_name not in modules_by_fn, f"{expected_script_name}: duplicate functionName {fn_name}")
+            _require(
+                bool(re.search(rf"(?m)^(?:async\s+)?function\s+{re.escape(fn_name)}\s*\(", script_text)),
+                f"{expected_script_name}: missing JS handler function {fn_name}",
+            )
+            modules_by_fn[fn_name] = mod
+
+        if shutil.which("node"):
+            with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tmp_js:
+                tmp_js.write(script_text)
+                tmp_js.flush()
+                proc = subprocess.run(["node", "--check", tmp_js.name], capture_output=True, text=True)
+                _require(proc.returncode == 0, f"{expected_script_name}: JS syntax check failed: {proc.stderr.strip()}")
+
+        banner_params = {p.get("name"): p for p in modules_by_fn.get("homeBanner", {}).get("params", [])}
+        banner_cat = banner_params.get("category", {})
+        banner_opts = banner_cat.get("enumOptions", [])
+        _require(isinstance(banner_opts, list) and len(banner_opts) == 9, f"{expected_script_name}: invalid homeBanner enumOptions")
+        for opt in banner_opts:
+            oval = opt.get("value")
+            _require(
+                isinstance(oval, str) and oval != "homeBanner" and oval in modules_by_fn,
+                f"{expected_script_name}: invalid homeBanner category option {oval!r}",
+            )
 
         layout = json.loads(zf.read("rex-layout.json").decode("utf-8"))
         _require(isinstance(layout, list) and len(layout) == 11, f"expected 11 layout sections, got {len(layout)}")
 
-        for section in layout:
-            for item in section.get("items", []):
-                fn = item.get("functionId", "")
-                if fn:
-                    _require(fn in modules_by_fn, f"{rex_path.name}: unknown functionId {fn}")
-                    _require(item.get("widgetId") == meta_obj["id"], f"{rex_path.name}: widgetId mismatch on {fn}")
-                    _require(item.get("widgetBundleId") == meta_obj["id"], f"{rex_path.name}: widgetBundleId mismatch on {fn}")
-                    _require(
-                        item.get("widgetURL") == f"{RAW_DIST_BASE}/{expected_script_name}",
-                        f"{rex_path.name}: widgetURL mismatch on {fn}: {item.get('widgetURL')!r}",
-                    )
+        seen_section_ids: set[str] = set()
+        seen_item_ids: set[str] = set()
+        referenced_fns: set[str] = set()
+        native_continue_count = 0
 
-                    mod_params = {p.get("name"): p for p in modules_by_fn[fn].get("params", [])}
-                    for lp in item.get("params", []):
-                        pkey = lp.get("key")
-                        pval = lp.get("value")
-                        _require(pkey in mod_params, f"{rex_path.name}: {fn} layout param {pkey!r} not in WidgetMetadata")
-                        spec = mod_params[pkey]
-                        if spec.get("type") == "enumeration":
-                            valid_vals = {opt.get("value") for opt in spec.get("enumOptions", [])}
-                            _require(pval in valid_vals, f"{rex_path.name}: {fn} param {pkey}={pval!r} not in {valid_vals}")
+        for section in layout:
+            sec_id = section.get("id")
+            _require(isinstance(sec_id, str) and bool(sec_id), f"{rex_path.name}: missing section id")
+            _require(sec_id != "row-1-recent-updates", f"{rex_path.name}: legacy row-1-recent-updates present")
+            _require(sec_id not in seen_section_ids, f"{rex_path.name}: duplicate section id {sec_id}")
+            seen_section_ids.add(sec_id)
+
+            items = section.get("items")
+            _require(isinstance(items, list) and len(items) > 0, f"{rex_path.name}: empty items in section {sec_id}")
+
+            for item in items:
+                item_id = item.get("id")
+                _require(isinstance(item_id, str) and bool(item_id), f"{rex_path.name}: missing item id in {sec_id}")
+                _require(item_id not in seen_item_ids, f"{rex_path.name}: duplicate item id {item_id}")
+                seen_item_ids.add(item_id)
+
+                is_native_continue = sec_id == "home-continue" and item.get("style") == "fullWidthWatchProgress"
+                if is_native_continue:
+                    native_continue_count += 1
+                    for empty_field in ("functionId", "widgetId", "widgetBundleId", "widgetURL", "htmlTemplate"):
+                        _require(not item.get(empty_field), f"{rex_path.name}: native home-continue must not set {empty_field}")
+                    continue
+
+                fn = item.get("functionId")
+                _require(isinstance(fn, str) and bool(fn), f"{rex_path.name}: empty functionId on item {item_id}")
+                _require(fn in modules_by_fn, f"{rex_path.name}: unknown functionId {fn}")
+                referenced_fns.add(fn)
+                _require(item.get("widgetId") == meta_obj["id"], f"{rex_path.name}: widgetId mismatch on {fn}")
+                _require(item.get("widgetBundleId") == meta_obj["id"], f"{rex_path.name}: widgetBundleId mismatch on {fn}")
+                _require(
+                    item.get("widgetURL") == f"{RAW_DIST_BASE}/{expected_script_name}",
+                    f"{rex_path.name}: widgetURL mismatch on {fn}: {item.get('widgetURL')!r}",
+                )
+
+                mod_params = {p.get("name"): p for p in modules_by_fn[fn].get("params", [])}
+                for lp in item.get("params", []):
+                    pkey = lp.get("key")
+                    pval = lp.get("value")
+                    _require(pkey in mod_params, f"{rex_path.name}: {fn} layout param {pkey!r} not in WidgetMetadata")
+                    spec = mod_params[pkey]
+                    if spec.get("type") == "enumeration":
+                        valid_vals = {opt.get("value") for opt in spec.get("enumOptions", [])}
+                        _require(pval in valid_vals, f"{rex_path.name}: {fn} param {pkey}={pval!r} not in {valid_vals}")
+
                 tpl = item.get("htmlTemplate")
+                if expect_html is True and fn != "homeBanner":
+                    _require(isinstance(tpl, str) and bool(tpl), f"{rex_path.name}: missing htmlTemplate on {fn}")
+                elif expect_html is False:
+                    _require(not tpl, f"{rex_path.name}: unexpected htmlTemplate {tpl!r} in tvOS layout")
                 if tpl:
                     _require(f"rex-html/{tpl}" in names, f"{rex_path.name}: missing rex-html/{tpl}")
 
+        _require(native_continue_count == 1, f"{rex_path.name}: expected 1 native home-continue item, got {native_continue_count}")
+        _require(
+            referenced_fns == set(modules_by_fn.keys()),
+            f"{rex_path.name}: layout must cover all 10 modules, missing={set(modules_by_fn.keys()) - referenced_fns}",
+        )
+        html_members = [n for n in names if n.startswith("rex-html/")]
+        if expect_html is True:
+            _require(len(html_members) == 3, f"{rex_path.name}: expected 3 rex-html templates, got {html_members}")
+        elif expect_html is False:
+            _require(len(html_members) == 0, f"{rex_path.name}: unexpected rex-html templates in tvOS package: {html_members}")
 
-def validate_fwd_index(fwd_path: Path) -> dict:
+        return meta_obj
+
+
+def validate_fwd_index(fwd_path: Path, expected_metas: dict | None = None) -> dict:
     fwd_obj = json.loads(fwd_path.read_text(encoding="utf-8"))
     _require(isinstance(fwd_obj, dict), "cinema.fwd must be a JSON object")
+    _require(isinstance(fwd_obj.get("title"), str) and bool(fwd_obj["title"].strip()), "cinema.fwd missing title")
+    _require(isinstance(fwd_obj.get("description"), str) and bool(fwd_obj["description"].strip()), "cinema.fwd missing description")
     _require(fwd_obj.get("icon") == f"{RAW_DIST_BASE}/icon.png", "cinema.fwd icon mismatch")
     widgets = fwd_obj.get("widgets")
     _require(isinstance(widgets, list) and len(widgets) == 2, f"cinema.fwd must contain 2 widgets, got {widgets}")
+
+    expected_urls = {
+        "jcc.private.cinema": f"{RAW_DIST_BASE}/jcc.private.cinema.js",
+        "jcc.private.cinema.tv": f"{RAW_DIST_BASE}/jcc.private.cinema.tv.js",
+    }
+    seen_ids: set[str] = set()
     for w in widgets:
         for req_key in ("id", "title", "description", "requiredVersion", "version", "author", "url"):
             _require(isinstance(w.get(req_key), str) and bool(w[req_key]), f"cinema.fwd widget missing {req_key}")
+        wid = w["id"]
+        _require(wid in expected_urls, f"cinema.fwd unexpected widget id: {wid!r}")
+        _require(wid not in seen_ids, f"cinema.fwd duplicate widget id: {wid!r}")
+        seen_ids.add(wid)
         _require(w["version"] == VERSION, f"cinema.fwd widget version mismatch: {w['version']!r}")
         _require(w["author"] == AUTHOR, f"cinema.fwd widget author mismatch: {w['author']!r}")
-        _require(w["url"].startswith(f"{RAW_DIST_BASE}/"), f"cinema.fwd unexpected url: {w['url']!r}")
+        _require(w["url"] == expected_urls[wid], f"cinema.fwd unexpected url for {wid}: {w['url']!r}")
+        if expected_metas and wid in expected_metas:
+            meta = expected_metas[wid]
+            for cmp_key in ("title", "description", "requiredVersion", "version", "author"):
+                _require(
+                    w[cmp_key] == meta.get(cmp_key),
+                    f"cinema.fwd {wid}.{cmp_key} mismatch vs WidgetMetadata",
+                )
+    _require(seen_ids == set(expected_urls.keys()), f"cinema.fwd incomplete widget set: {seen_ids}")
     return fwd_obj
 
 
@@ -460,6 +616,7 @@ def main() -> None:
         stage_dir = Path(tmp)
         staged_outputs = []
         fwd_widgets = []
+        expected_metas = {}
 
         icon_stage = stage_dir / "icon.png"
         icon_stage.write_bytes(icon_bytes)
@@ -502,16 +659,23 @@ def main() -> None:
 
             rex_stage = stage_dir / spec["rex_name"]
             with zipfile.ZipFile(rex_stage, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-                zf.writestr("rex-manifest.json", manifest_bytes)
-                zf.writestr("rex-layout.json", layout_bytes)
-                zf.writestr("rex-home.json", home_bytes)
-                zf.writestr(f"rex-scripts/{spec['script_name']}", script_code.encode("utf-8"))
+                _zip_write_deterministic(zf, "rex-manifest.json", manifest_bytes)
+                _zip_write_deterministic(zf, "rex-layout.json", layout_bytes)
+                _zip_write_deterministic(zf, "rex-home.json", home_bytes)
+                _zip_write_deterministic(zf, f"rex-scripts/{spec['script_name']}", script_code.encode("utf-8"))
                 if spec["include_html"]:
                     for tpl_name in ("template-1.html", "template-2.html", "template-3.html"):
                         tpl_bytes = (HTML_DIR / tpl_name).read_bytes()
-                        zf.writestr(f"rex-html/{tpl_name}", tpl_bytes)
+                        _zip_write_deterministic(zf, f"rex-html/{tpl_name}", tpl_bytes)
 
-            validate_rex_package(rex_stage, spec["manifest_version"], spec["script_name"])
+            meta_obj = validate_rex_package(
+                rex_stage,
+                spec["manifest_version"],
+                spec["script_name"],
+                expected_icon_bytes=icon_bytes,
+                expect_html=spec["include_html"],
+            )
+            expected_metas[meta_obj["id"]] = meta_obj
             staged_outputs.append((script_stage, DIST_DIR / spec["script_name"], rex_stage, DIST_DIR / spec["rex_name"]))
 
         fwd_stage = stage_dir / "cinema.fwd"
@@ -522,20 +686,44 @@ def main() -> None:
             "widgets": fwd_widgets,
         }
         fwd_stage.write_text(json.dumps(fwd_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        validate_fwd_index(fwd_stage)
+        validate_fwd_index(fwd_stage, expected_metas=expected_metas)
 
-        # Stage in same filesystem (DIST_DIR) so os.replace performs atomic swaps after all validations pass
-        os.replace(icon_stage, DIST_DIR / "icon.png")
-        os.replace(fwd_stage, DIST_DIR / "cinema.fwd")
-        new_rex_names = {rex_dst.name for _, _, _, rex_dst in staged_outputs}
+        # Artifacts-first, index-last swap in same filesystem with rollback on OSError
+        swap_pairs = [(icon_stage, DIST_DIR / "icon.png")]
         for script_src, script_dst, rex_src, rex_dst in staged_outputs:
-            os.replace(script_src, script_dst)
-            os.replace(rex_src, rex_dst)
+            swap_pairs.append((script_src, script_dst))
+            swap_pairs.append((rex_src, rex_dst))
+        swap_pairs.append((fwd_stage, DIST_DIR / "cinema.fwd"))
+
+        backup_dir = stage_dir / "_backup"
+        backup_dir.mkdir(exist_ok=True)
+        applied = []
+        try:
+            for src, dst in swap_pairs:
+                backup_path = None
+                if dst.exists():
+                    backup_path = backup_dir / dst.name
+                    shutil.copy2(dst, backup_path)
+                os.replace(src, dst)
+                applied.append((dst, backup_path))
+        except OSError:
+            for dst, backup_path in reversed(applied):
+                try:
+                    if backup_path is not None and backup_path.exists():
+                        os.replace(backup_path, dst)
+                    elif dst.exists():
+                        dst.unlink()
+                except OSError:
+                    pass
+            raise
+
+        for _, script_dst, _, rex_dst in staged_outputs:
             print(
                 f"✅ Validation passed: {rex_dst.name} "
                 f"({rex_dst.stat().st_size} bytes, script {script_dst.stat().st_size} bytes)"
             )
         print(f"✅ Validation passed: cinema.fwd ({(DIST_DIR / 'cinema.fwd').stat().st_size} bytes, icon.png {(DIST_DIR / 'icon.png').stat().st_size} bytes)")
+        new_rex_names = {rex_dst.name for _, _, _, rex_dst in staged_outputs}
         for old_rex in DIST_DIR.glob("jcc-private-cinema-v*-*.rex"):
             if old_rex.name not in new_rex_names:
                 old_rex.unlink()

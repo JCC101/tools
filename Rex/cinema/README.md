@@ -33,12 +33,13 @@ Rex/cinema/
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-iOS.rex`
    - **Apple TV (tvOS)**：导入 `dist/jcc-private-cinema-tvOS.rex`：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-tvOS.rex`
-   - **`.fwd` 模块合集订阅**（可在模块订阅中添加，便于检查更新）：
+   - **`.fwd` 模块合集订阅**（可在模块订阅中添加，便于检查更新；合集同时列出 `jcc.private.cinema` (iOS) 与 `jcc.private.cinema.tv` (tvOS)，请仅启用/刷新匹配当前设备平台的模块）：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/cinema.fwd`
    - **仅加载数据模块**：也可直接导入 `dist/jcc.private.cinema.js` 或 `dist/jcc.private.cinema.tv.js`。
-2. **后续直接在 Rex 内更新（无需重下 `.rex`）**：
-   - **日常 JS 引擎更新**：`.rex` 内各栏目已直接绑定固定的 GitHub Raw `widgetURL`（并在 `cinema.fwd` 声明版本号）。后续仓库更新榜单/豆瓣匹配逻辑后，直接在 Rex 模块管理中点刷新/更新即可升级。
-   - **仅修改首页栏目或 iOS 卡片样式时**：直接用上方同一个固定 `.rex` 链接重新导入一次覆盖外观与布局。
+2. **`v1.1.x -> v1.2.x` 升级必读与后续更新机制**：
+   - **重要迁移提示（从 `v1.1.3` 或更早版本升级）**：`v1.2.0` 起已从远端 `main` 分支脚本中移除 `recentUpdatesLatest`（原第 1 排）与 Emby 全局设置。若旧版本仅在 Rex 模块管理里刷新 JS 而不重导 `.rex`，已导入首页的原第 1 排会因找不到入口而失效，原轮播若选过「最近更新」也会静默回退到「海外电影」。**所有 `v1.1.x` 用户升级请务必重新导入一次上方固定 `.rex` 链接覆盖首页布局**。
+   - **日常 JS 引擎更新**：`.rex` 各栏目内置 `rex-scripts/` 兜底脚本并绑定了固定的 GitHub Raw `widgetURL`（同时在 `cinema.fwd` 中声明版本）。同构版本后续调整榜单或豆瓣逻辑时，可在 Rex 中尝试刷新更新（不重导 `.rex`）；其中内置脚本与远端 `widgetURL` 的实际覆盖优先级以 iOS / tvOS 宿主实机表现为准，且远端更新与 `icon.png` 加载均依赖设备可公开访问 `raw.githubusercontent.com`。
+   - **修改首页栏目结构或 iOS 卡片样式时**：请直接用上方同一个固定 `.rex` 链接重新导入一次覆盖外观与布局。
 
 ## 3. 首页栏目一览（轮播 + 原生继续观看 + 9 大精品分类）
 
@@ -52,7 +53,7 @@ Rex/cinema/
 | 第 4 排 | 国产电影 · 近期热门 | `cnMovieLatest` | `min_votes`、`sort_mode` |
 | 第 5 排 | 海外动漫 · 近期热门 | `overseasAnimeLatest` | `min_votes`、`sort_mode` |
 | 第 6 排 | 国产动漫 · 近期热门 | `cnAnimeLatest` | `min_votes`、`sort_mode` |
-| 第 7 排 | 纪录片 · 高分精选 | `documentaryLatest` | `doc_type`（全部 / 纪录剧集 / 纪录电影）、`sort_mode`（支持 `top_rated` 高分优选） |
+| 第 7 排 | 纪录片 · 高分精选 | `documentaryLatest` | `doc_type`（全部 / 纪录剧集 / 纪录电影）、`min_votes`、`sort_mode`（支持 `top_rated` 高分优选） |
 | 第 8 排 | 国产综艺 · 近期热门 | `cnVarietyLatest` | `min_votes`、`sort_mode` |
 | 第 9 排 | 儿童动画 · 近期热门 | `kidsAnimationLatest` | `min_votes`、`sort_mode` |
 
