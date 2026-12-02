@@ -12,7 +12,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
-VERSION = "1.1.3"
+VERSION = "1.2.0"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -139,12 +139,11 @@ def build_widget_metadata(platform: str) -> dict:
     description = (
         f"作者：{AUTHOR}｜v{VERSION} "
         + ("Apple TV 原生巨幕版" if is_tvos else "iOS 暗夜极简版")
-        + "：Emby 最近入库 + 9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定"
+        + "：9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定"
     )
 
     banner_options = [
         {"title": "海外电影 · 近期热门（默认推荐）", "value": "overseasMovieLatest"},
-        {"title": "Emby 最近入库（未填Emby则显示全网追更）", "value": "recentUpdatesLatest"},
         {"title": "海外剧集 · 近期热门", "value": "overseasDramaLatest"},
         {"title": "国产剧 · 近期热门", "value": "cnDramaLatest"},
         {"title": "国产电影 · 近期热门", "value": "cnMovieLatest"},
@@ -177,48 +176,11 @@ def build_widget_metadata(platform: str) -> dict:
         "icon": f"{RAW_DIST_BASE}/icon.png",
         "version": VERSION,
         "requiredVersion": "0.0.1",
-        "globalParams": [
-            {
-                "name": "emby_url",
-                "title": "Emby 服务器地址",
-                "description": "可选，填写如 https://emby.example.com 或 http://192.168.1.10:8096（公网域名/公网IP默认HTTPS，局域网私网IP/.local/.lan默认HTTP；不填则第1排自动回退全网追更）",
-                "type": "input",
-                "value": "",
-            },
-            {
-                "name": "emby_api_key",
-                "title": "Emby API Key（优先）",
-                "description": "可选，在 Emby 后台 API 密钥中生成；与下方账号密码二选一填写即可（兼容 Jellyfin）",
-                "type": "input",
-                "value": "",
-            },
-            {
-                "name": "emby_username",
-                "title": "Emby 用户名",
-                "description": "无 API Key 时用于账号密码登录；若同时填了 API Key（包括搭配 Emby 用户 ID），将严格校验并仅读取该用户名对应的库视图",
-                "type": "input",
-                "value": "",
-            },
-            {
-                "name": "emby_password",
-                "title": "Emby 密码",
-                "description": "仅在未使用 API Key 时填写；脚本仅在本地缓存登录后的 Token，不保存明文密码",
-                "type": "input",
-                "value": "",
-            },
-            {
-                "name": "emby_user_id",
-                "title": "Emby 用户 ID（可选）",
-                "description": "可选，仅在使用无法列出用户的静态 API Key 时填写（未填用户名时可跳过 /Users 列表直接读取该 ID）",
-                "type": "input",
-                "value": "",
-            },
-        ],
         "modules": [
             {
                 "id": "homeBanner",
                 "title": "首页轮播 · 自选分类",
-                "description": "自由选择 10 大片单栏目中的任意一个作为首页顶部轮播图",
+                "description": "自由选择 9 大片单栏目中的任意一个作为首页顶部轮播图",
                 "requiresWebView": False,
                 "functionName": "homeBanner",
                 "params": [
@@ -230,80 +192,6 @@ def build_widget_metadata(platform: str) -> dict:
                         "enumOptions": banner_options,
                     },
                     {"name": "page", "title": "页码", "type": "page"},
-                    {
-                        "name": "scope",
-                        "title": "内容范围（最近入库/纪录片用）",
-                        "type": "enumeration",
-                        "value": "all",
-                        "enumOptions": [
-                            {"title": "全部", "value": "all"},
-                            {"title": "仅剧集 / 动漫", "value": "tv"},
-                            {"title": "仅电影", "value": "movie"},
-                        ],
-                    },
-                    {
-                        "name": "enrich_douban",
-                        "title": "豆瓣评分增强（Emby 最近入库用）",
-                        "type": "enumeration",
-                        "value": "on",
-                        "enumOptions": [
-                            {"title": "开启（匹配豆瓣评分与双源全集）", "value": "on"},
-                            {"title": "关闭（仅 TMDB/Emby 元数据，极速）", "value": "off"},
-                        ],
-                    },
-                    {
-                        "name": "allow_title_search",
-                        "title": "允许片名匹配 TMDB（Emby 最近入库用）",
-                        "type": "enumeration",
-                        "value": "on",
-                        "enumOptions": [
-                            {"title": "开启（本地缺 TMDB/IMDb ID 时按片名+年份查找）", "value": "on"},
-                            {"title": "关闭（仅使用已有 TMDB/IMDb ID，不外发本地自定义片名）", "value": "off"},
-                        ],
-                    },
-                ],
-            },
-            {
-                "id": "recentUpdatesLatest",
-                "title": "Emby 最近入库",
-                "description": "读取本地 Emby/Jellyfin 媒体库最新入库的电影与剧集（自动匹配 TMDB/豆瓣评分）；未配置 Emby 时自动回退为全网追更与新片",
-                "requiresWebView": False,
-                "functionName": "recentUpdatesLatest",
-                "params": [
-                    {"name": "page", "title": "页码", "type": "page"},
-                    {
-                        "name": "scope",
-                        "title": "内容范围",
-                        "type": "enumeration",
-                        "value": "all",
-                        "enumOptions": [
-                            {"title": "全部（剧集 + 电影）", "value": "all"},
-                            {"title": "仅剧集 / 动漫 / 综艺", "value": "tv"},
-                            {"title": "仅电影", "value": "movie"},
-                        ],
-                    },
-                    {
-                        "name": "enrich_douban",
-                        "title": "豆瓣评分增强",
-                        "type": "enumeration",
-                        "value": "on",
-                        "enumOptions": [
-                            {"title": "开启（匹配豆瓣评分与双源全集）", "value": "on"},
-                            {"title": "关闭（仅 TMDB/Emby 元数据，极速）", "value": "off"},
-                        ],
-                    },
-                    {
-                        "name": "allow_title_search",
-                        "title": "允许片名匹配 TMDB",
-                        "type": "enumeration",
-                        "value": "on",
-                        "enumOptions": [
-                            {"title": "开启（本地缺 TMDB/IMDb ID 时按片名+年份查找）", "value": "on"},
-                            {"title": "关闭（仅使用已有 TMDB/IMDb ID，不外发本地自定义片名）", "value": "off"},
-                        ],
-                    },
-                    {"name": "days", "title": "回溯天数（未配Emby兜底用）", "type": "input", "value": "21"},
-                    {"name": "min_votes", "title": "最低评分数（未配Emby兜底用）", "type": "input", "value": "3"},
                 ],
             },
             {
@@ -490,17 +378,13 @@ def validate_rex_package(rex_path: Path, expected_manifest_ver: int, expected_sc
         m_meta = re.search(r"WidgetMetadata\s*=\s*(\{[\s\S]*?\n\});", script_text)
         _require(bool(m_meta), f"failed to parse WidgetMetadata in {expected_script_name}")
         meta_obj = json.loads(m_meta.group(1))
-        gparams = meta_obj.get("globalParams")
-        _require(isinstance(gparams, list), f"{expected_script_name}: missing globalParams")
-        gp_map = {p.get("name"): p for p in gparams}
-        for req_gp in ("emby_url", "emby_api_key", "emby_username", "emby_password", "emby_user_id"):
-            _require(req_gp in gp_map, f"{expected_script_name}: missing globalParam {req_gp}")
-            _require(not gp_map[req_gp].get("value"), f"{expected_script_name}: globalParam {req_gp} must default empty")
+        _require(not meta_obj.get("globalParams"), f"{expected_script_name}: unexpected globalParams")
+        _require(len(meta_obj["modules"]) == 10, f"{expected_script_name}: expected 10 modules, got {len(meta_obj['modules'])}")
 
         modules_by_fn = {m["functionName"]: m for m in meta_obj["modules"]}
 
         layout = json.loads(zf.read("rex-layout.json").decode("utf-8"))
-        _require(isinstance(layout, list) and len(layout) == 12, f"expected 12 layout sections, got {len(layout)}")
+        _require(isinstance(layout, list) and len(layout) == 11, f"expected 11 layout sections, got {len(layout)}")
 
         for section in layout:
             for item in section.get("items", []):
@@ -557,7 +441,7 @@ def main() -> None:
             "rex_name": "jcc-private-cinema-iOS.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
             "home_title": "私人影院 (iOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜极简版：Emby 最近入库 + 9大精品分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜极简版：9大精品分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
             "include_html": True,
         },
         {
@@ -567,7 +451,7 @@ def main() -> None:
             "rex_name": "jcc-private-cinema-tvOS.rex",
             "layout_file": SRC_DIR / "layout-tvos.json",
             "home_title": "私人影院 (tvOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：Emby 最近入库 + 9大精品分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：9大精品分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
             "include_html": False,
         },
     ]
@@ -633,7 +517,7 @@ def main() -> None:
         fwd_stage = stage_dir / "cinema.fwd"
         fwd_payload = {
             "title": "私人影院 · JCC101",
-            "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：Emby/Jellyfin 最近入库 + 9大精品分类",
+            "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：9大精品分类（TMDB + 豆瓣双源引擎）",
             "icon": f"{RAW_DIST_BASE}/icon.png",
             "widgets": fwd_widgets,
         }

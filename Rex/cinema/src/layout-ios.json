@@ -60,53 +60,6 @@
     "isActive": true
   },
   {
-    "id": "row-1-recent-updates",
-    "title": "Emby 最近入库",
-    "items": [
-      {
-        "name": "私人影院 (iOS)",
-        "functionId": "recentUpdatesLatest",
-        "widgetId": "jcc.private.cinema",
-        "title": "Emby 最近入库",
-        "id": "row-1-recent-updates-card",
-        "subtitle": "",
-        "htmlTemplate": "template-2.html",
-        "gridSize": [
-          -1,
-          2.0
-        ],
-        "params": [
-          {
-            "key": "scope",
-            "value": "all"
-          },
-          {
-            "key": "enrich_douban",
-            "value": "on"
-          },
-          {
-            "key": "allow_title_search",
-            "value": "on"
-          },
-          {
-            "key": "days",
-            "value": "21"
-          },
-          {
-            "key": "min_votes",
-            "value": "3"
-          }
-        ],
-        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",
-        "iconUrl": "",
-        "style": "fullWidthPoster",
-        "count": 0,
-        "widgetBundleId": "jcc.private.cinema"
-      }
-    ],
-    "isActive": true
-  },
-  {
     "id": "row-2-overseas-movie",
     "title": "海外电影 · 近期热门",
     "items": [
