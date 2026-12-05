@@ -7,8 +7,14 @@ const vm = require("vm");
 const assert = require("assert/strict");
 
 const BASE_DIR = __dirname;
-const IOS_JS = path.join(BASE_DIR, "dist", "jcc.private.cinema.js");
-const TVOS_JS = path.join(BASE_DIR, "dist", "jcc.private.cinema.tv.js");
+const DIST_DIR = process.env.REX_DIST_DIR
+  ? path.resolve(process.env.REX_DIST_DIR)
+  : path.join(BASE_DIR, "dist");
+const EXPECTED_BASE_URL = (
+  process.env.REX_BASE_URL || "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
+).replace(/\/+$/, "");
+const IOS_JS = path.join(DIST_DIR, "jcc.private.cinema.js");
+const TVOS_JS = path.join(DIST_DIR, "jcc.private.cinema.tv.js");
 const HTML_DIR = path.join(BASE_DIR, "src", "html");
 
 function pad2(n) {
@@ -736,6 +742,19 @@ function createCatalogSandbox(scriptPath, opts = {}) {
     }
   };
 
+  if (opts.storage !== null) {
+    if (opts.storage && typeof opts.storage === "object") {
+      Widget.storage = opts.storage;
+    } else {
+      const memStore = new Map();
+      Widget.storage = {
+        get: (k) => (memStore.has(k) ? memStore.get(k) : null),
+        set: (k, v) => { memStore.set(k, v); },
+        remove: (k) => { memStore.delete(k); }
+      };
+    }
+  }
+
   const sandbox = {
     Widget,
     WidgetMetadata: {},
@@ -816,6 +835,8 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   const styleCss = styleMatch[1];
   assert.ok(!styleCss.includes("calc("), `${templateName} style must not use unsupported calc()`);
   assert.ok(!styleCss.includes("backdrop-filter"), `${templateName} style must not use unsupported backdrop-filter`);
+  assert.ok(!styleCss.includes("::before"), `${templateName} style must not use unsupported ::before pseudo-element`);
+  assert.ok(styleCss.includes("rgba(6,8,12,.42)"), `${templateName} .shade must use rgba(6,8,12,.42) top stop`);
   for (const pillCls of [".pill", ".pill-ep", ".pill-rate"]) {
     const ruleMatch = styleCss.match(new RegExp(`\\${pillCls}\\{([^}]*)\\}`));
     assert.ok(ruleMatch, `${templateName} missing ${pillCls} rule`);
@@ -1034,6 +1055,7 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   assert.equal(t1Done.elements.rateBadge.textContent, "豆瓣 8.9");
   assert.ok(t1Done.elements.rateBadge.className.includes("is-db"), "Douban rating pill should have is-db");
   assert.ok(t1Done.elements.meta.className.includes("is-fresh"), "yesterday update should highlight is-fresh");
+  assert.ok(t1Done.elements.meta.textContent.startsWith("• 昨日更新"), `expected • 昨日更新 prefix, got ${t1Done.elements.meta.textContent}`);
   assert.ok(t1Done.elements.art.getAttribute("src").includes("clean_2001_p.jpg"), "template-1 must pick posterPath");
 
   const t1Tmdb = runHtmlTemplateCheck("template-1.html", changAnIos);
@@ -1042,11 +1064,13 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   assert.equal(t1Tmdb.elements.rateBadge.textContent, "TMDB 7.8");
   assert.ok(t1Tmdb.elements.rateBadge.className.includes("is-tmdb"), "TMDB rating pill should have is-tmdb");
   assert.ok(t1Tmdb.elements.meta.className.includes("is-fresh"), "today update should highlight is-fresh");
+  assert.ok(t1Tmdb.elements.meta.textContent.startsWith("• 今日更新"), `expected • 今日更新 prefix, got ${t1Tmdb.elements.meta.textContent}`);
 
   const starMovieIos = iosOverseasMovie.find((it) => it.id === 1001);
   const t2Movie = runHtmlTemplateCheck("template-2.html", starMovieIos);
   assert.ok(t2Movie.elements.art.getAttribute("src").includes("clean_1001_b.jpg"), "template-2 must pick backdropPath");
   assert.ok(t2Movie.elements.meta.className.includes("is-fresh"), "today release movie should highlight is-fresh");
+  assert.ok(t2Movie.elements.meta.textContent.startsWith("• 今日上映"), `expected • 今日上映 prefix, got ${t2Movie.elements.meta.textContent}`);
   t2Movie.elements.open._listeners.click();
   await delay(0);
   assert.deepEqual(t2Movie.openCalls, [{ target: "item", id: 1001 }]);
@@ -1068,7 +1092,7 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
     assert.equal(t.elements.rateBadge.textContent, "豆瓣 8.8");
     assert.ok(t.elements.rateBadge.className.includes("is-db"));
     assert.ok(t.elements.meta.className.includes("is-fresh"));
-    assert.equal(t.elements.meta.textContent, "今日更新 · 剧情");
+    assert.equal(t.elements.meta.textContent, "• 今日更新 · 剧情");
 
     // 1) Sync throw, async reject, NON-VACUOUS pending open(0), & same-item lock preservation
     t.elements.open._listeners.click();
@@ -1395,7 +1419,7 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   // --------------------------------------------------------------------------
   // 6. Distribution & .fwd subscription index verification
   // --------------------------------------------------------------------------
-  const distDir = path.join(BASE_DIR, "dist");
+  const distDir = DIST_DIR;
   const fwdPath = path.join(distDir, "cinema.fwd");
   const iconPath = path.join(distDir, "icon.png");
   const iosRexPath = path.join(distDir, "jcc-private-cinema-iOS.rex");
@@ -1415,10 +1439,13 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
 
   const fwd = JSON.parse(fs.readFileSync(fwdPath, "utf8"));
   assert.ok(Array.isArray(fwd.widgets) && fwd.widgets.length === 2, "cinema.fwd must list 2 widgets");
+  assert.equal(fwd.icon, `${EXPECTED_BASE_URL}/icon.png`);
+  assert.equal(metaIos.icon, `${EXPECTED_BASE_URL}/icon.png`);
+  assert.equal(metaTv.icon, `${EXPECTED_BASE_URL}/icon.png`);
   const fwdIos = fwd.widgets.find((w) => w.id === "jcc.private.cinema");
   const fwdTvos = fwd.widgets.find((w) => w.id === "jcc.private.cinema.tv");
-  assert.ok(fwdIos && fwdIos.version === metaIos.version && fwdIos.url === "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js");
-  assert.ok(fwdTvos && fwdTvos.version === metaTv.version && fwdTvos.url === "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.tv.js");
+  assert.ok(fwdIos && fwdIos.version === metaIos.version && fwdIos.url === `${EXPECTED_BASE_URL}/jcc.private.cinema.js`);
+  assert.ok(fwdTvos && fwdTvos.version === metaTv.version && fwdTvos.url === `${EXPECTED_BASE_URL}/jcc.private.cinema.tv.js`);
 
   // --------------------------------------------------------------------------
   // 7. v1.2.4 cross-review regressions (High #1-#3, Medium #4-#7, Core Low)
@@ -1846,7 +1873,623 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
     `tvOS error log must use [jcc.private.cinema.tv], got: ${tvErrBox.errorLogs.join(" | ")}`
   );
 
-  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.2.5 tests passed");
+  // --------------------------------------------------------------------------
+  // 8. v1.3.0 regressions (8A ranking, 8B wider/month, 8C region, 8D S2+, 8E storage)
+  // --------------------------------------------------------------------------
+  const emptyDoubanGet = async (url) => {
+    if (url.includes("m.douban.com/rexxar/api/v2/tv/recommend") || url.includes("m.douban.com/rexxar/api/v2/movie/recommend")) {
+      return { status: 200, data: { items: [] } };
+    }
+    if (url.includes("m.douban.com/rexxar/api/v2/subject_collection/")) {
+      return { status: 200, data: { subject_collection_items: [] } };
+    }
+    if (url.includes("movie.douban.com/j/search_subjects")) {
+      return { status: 200, data: { subjects: [] } };
+    }
+    if (url.includes("m.douban.com/rexxar/api/v2/search/weixin")) {
+      return { status: 200, data: { subjects: { items: [] } } };
+    }
+    if (url.includes("movie.douban.com/j/subject_suggest")) {
+      return { status: 200, data: [] };
+    }
+    return { status: 200, data: {} };
+  };
+  const emptyImdbPost = async () => ({ status: 404, data: { code: 5000, msg: "movie_not_found" } });
+
+  // 8A. Old-series decay, active high-rated old IP protection, exemptions, boundaries, top-20 fresh protection
+  const scoreBox = createCatalogSandbox(IOS_JS);
+  const simpsonsScore = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 80, vote_count: 10000, vote_average: 8.0, first_air_date: "1989-12-17" },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "overseasAnime", det: null }
+  );
+  const freshAnimeScore = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 80, vote_count: 120, vote_average: 7.5, first_air_date: DAYS_20_AGO },
+    "tv", null, DAYS_20_AGO, TODAY, { catKey: "overseasAnime", det: null }
+  );
+  assert.ok(freshAnimeScore > simpsonsScore, `fresh seasonal anime (${freshAnimeScore}) must outrank 1989 high-vote show (${simpsonsScore})`);
+
+  const ahsScore = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 75, vote_count: 6000, vote_average: 7.8, first_air_date: "2011-10-05" },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "overseasDrama", det: null }
+  );
+  const freshDramaScore = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 75, vote_count: 100, vote_average: 7.8, first_air_date: DAYS_20_AGO },
+    "tv", null, DAYS_20_AGO, TODAY, { catKey: "overseasDrama", det: null }
+  );
+  assert.ok(freshDramaScore > ahsScore, `fresh drama (${freshDramaScore}) must outrank 2011 series (${ahsScore})`);
+
+  const activeOldIp = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 80, vote_count: 5000, vote_average: 8.7, first_air_date: "1999-10-20" },
+    "tv", { score: 8.8 }, DAYS_10_AGO, TODAY, { catKey: "overseasAnime", det: { airDate: DAYS_10_AGO, episode: 1125 } }
+  );
+  const staleOldIp = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 80, vote_count: 5000, vote_average: 8.7, first_air_date: "1999-10-20" },
+    "tv", { score: 8.8 }, DAYS_10_AGO, TODAY, { catKey: "overseasAnime", det: { airDate: bjDateShift(-25), episode: 1123 } }
+  );
+  const futureDetOldIp = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 80, vote_count: 5000, vote_average: 8.7, first_air_date: "1999-10-20" },
+    "tv", { score: 8.8 }, DAYS_10_AGO, TODAY, { catKey: "overseasAnime", det: { airDate: TOMORROW, episode: 1126 } }
+  );
+  assert.equal(Number((activeOldIp - staleOldIp).toFixed(4)), 5, "high-rated active old IP must halve -10 decay to -5");
+  assert.equal(staleOldIp, futureDetOldIp, "future episode airDate must NOT trigger active old IP protection");
+
+  const kidsExemptScore = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 80, vote_count: 10000, vote_average: 8.0, first_air_date: "1989-12-17" },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "kidsAnimation", det: null }
+  );
+  const docExemptScore = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 80, vote_count: 10000, vote_average: 8.0, first_air_date: "1989-12-17" },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "documentary", det: null }
+  );
+  assert.ok(kidsExemptScore > simpsonsScore + 25, "kidsAnimation must be exempt from old-series vote cap and decay");
+  assert.equal(kidsExemptScore, docExemptScore, "documentary must also be exempt from old-series decay");
+
+  const missingFirstAirScore = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 60, vote_count: 1000, vote_average: 7.5, first_air_date: "" },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "overseasDrama", det: null }
+  );
+  const futureFirstAirScore = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 60, vote_count: 1000, vote_average: 7.5, first_air_date: TOMORROW },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "overseasDrama", det: null }
+  );
+  assert.equal(missingFirstAirScore, futureFirstAirScore, "missing and future first_air_date must neither boost nor decay");
+
+  const day180Score = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 60, vote_count: 100, vote_average: 7.5, first_air_date: bjDateShift(-180) },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "overseasDrama", det: null }
+  );
+  const day181Score = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 60, vote_count: 100, vote_average: 7.5, first_air_date: bjDateShift(-181) },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "overseasDrama", det: null }
+  );
+  assert.equal(Number((day180Score - day181Score).toFixed(4)), 10, "180d vs 181d first_air_date boundary must match +10 boost");
+
+  const yr8ExactScore = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 60, vote_count: 1000, vote_average: 7.5, first_air_date: bjDateShift(-(365 * 8)) },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "overseasDrama", det: null }
+  );
+  const yr8Plus1Score = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 60, vote_count: 1000, vote_average: 7.5, first_air_date: bjDateShift(-(365 * 8 + 1)) },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "overseasDrama", det: null }
+  );
+  assert.ok(yr8ExactScore - yr8Plus1Score > 6, "8-year boundary (> 365*8) must apply both -6 decay and 300-vote cap");
+
+  // Pre-slice top-20 fresh-series 4-slot protection
+  const legacyPool24 = Array.from({ length: 24 }, (_, idx) => ({
+    id: 8100 + idx,
+    name: `长寿老剧${idx}`,
+    original_name: `Old Show ${idx}`,
+    first_air_date: "2010-01-01",
+    popularity: 600 - idx,
+    vote_count: 10000,
+    vote_average: 7.8,
+    genre_ids: [18],
+    poster_path: `/p_${8100 + idx}.jpg`,
+    backdrop_path: `/b_${8100 + idx}.jpg`
+  }));
+  const freshPool4 = Array.from({ length: 4 }, (_, idx) => ({
+    id: 8201 + idx,
+    name: `当季新剧${idx}`,
+    original_name: `Fresh Show ${idx}`,
+    first_air_date: DAYS_10_AGO,
+    popularity: 5 + idx,
+    vote_count: 5,
+    vote_average: 7.6,
+    genre_ids: [18],
+    poster_path: `/p_${8201 + idx}.jpg`,
+    backdrop_path: `/b_${8201 + idx}.jpg`
+  }));
+  const all28Shows = legacyPool24.concat(freshPool4);
+  const all28ById = new Map(all28Shows.map((s) => [s.id, s]));
+  const rankBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onHttpGet: emptyDoubanGet,
+    onHttpPost: emptyImdbPost,
+    onTmdbGet: async (apiPath) => {
+      if (apiPath === "discover/tv") return { results: all28Shows };
+      if (/^tv\/\d+$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const s = all28ById.get(id);
+        return {
+          id,
+          name: s.name,
+          original_name: s.original_name,
+          first_air_date: s.first_air_date,
+          vote_average: s.vote_average,
+          vote_count: s.vote_count,
+          status: "Returning Series",
+          last_episode_to_air: { season_number: 1, episode_number: 4, air_date: DAYS_10_AGO },
+          next_episode_to_air: null,
+          seasons: [{ season_number: 1, episode_count: 12 }],
+          external_ids: {},
+          images: { backdrops: [{ file_path: `/cb_${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/cp_${id}.jpg`, iso_639_1: null, width: 1000 }] }
+        };
+      }
+      if (/^tv\/\d+\/season\/\d+$/.test(apiPath)) {
+        return { episodes: [{ episode_number: 4, air_date: DAYS_10_AGO }] };
+      }
+      return { results: [] };
+    }
+  });
+  const rankDramaRes = await rankBox.ctx.overseasDramaLatest({ sort_mode: "hot_recent" });
+  const rankDramaIds = rankDramaRes.map((it) => it.id);
+  for (const fid of [8201, 8202, 8203, 8204]) {
+    assert.ok(rankDramaIds.includes(fid), `fresh series ${fid} must be protected inside top-20 results`);
+  }
+  const rankDocTvRes = await rankBox.ctx.documentaryLatest({ doc_type: "tv", sort_mode: "hot_recent" });
+  assert.ok(!rankDocTvRes.some((it) => it.id === 8201), "documentary category must NOT trigger forced fresh-series pre-slice swap");
+
+  // 8B. Wider fallback tiering, documentary 365d wider window not narrowing, monthsAgoISO clamping
+  const monthCases = [
+    ["2026-08-31T04:00:00Z", 6, "2026-02-28"],
+    ["2026-08-31T04:00:00Z", 3, "2026-05-31"],
+    ["2024-08-31T04:00:00Z", 6, "2024-02-29"],
+    ["2026-01-31T04:00:00Z", 1, "2025-12-31"]
+  ];
+  for (const [isoNow, m, expected] of monthCases) {
+    const fixedMs = Date.parse(isoNow);
+    const savedNow = scoreBox.ctx.Date.now;
+    scoreBox.ctx.Date.now = () => fixedMs;
+    try {
+      const actual = scoreBox.ctx.monthsAgoISO(m);
+      assert.equal(actual, expected, `monthsAgoISO(${m}) at ${isoNow} must be ${expected}, got ${actual}`);
+    } finally {
+      scoreBox.ctx.Date.now = savedNow;
+    }
+  }
+
+  const widerMovies = {
+    primary: [
+      { id: 8301, title: "热窗新片A", original_title: "New A", release_date: DAYS_10_AGO, popularity: 20, vote_count: 10, vote_average: 7.1, genre_ids: [18], poster_path: "/m8301.jpg", backdrop_path: "/mb8301.jpg" },
+      { id: 8302, title: "热窗新片B", original_title: "New B", release_date: DAYS_20_AGO, popularity: 18, vote_count: 9, vote_average: 7.0, genre_ids: [18], poster_path: "/m8302.jpg", backdrop_path: "/mb8302.jpg" }
+    ],
+    wider: [
+      { id: 8311, title: "火遮眼(半年旧片)", original_title: "Old Eye", release_date: bjDateShift(-150), popularity: 950, vote_count: 8000, vote_average: 8.1, genre_ids: [28], poster_path: "/m8311.jpg", backdrop_path: "/mb8311.jpg" },
+      { id: 8312, title: "半年前动作片", original_title: "Old Act", release_date: bjDateShift(-130), popularity: 800, vote_count: 5000, vote_average: 8.5, genre_ids: [99], poster_path: "/m8312.jpg", backdrop_path: "/mb8312.jpg" },
+      { id: 8303, title: "补宽重召回新片", original_title: "Wider Recent", release_date: bjDateShift(-25), popularity: 60, vote_count: 40, vote_average: 9.2, genre_ids: [99], poster_path: "/m8303.jpg", backdrop_path: "/mb8303.jpg" }
+    ]
+  };
+  const docTvWiderDates = [];
+  const widerBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onHttpGet: emptyDoubanGet,
+    onHttpPost: emptyImdbPost,
+    onTmdbGet: async (apiPath, params) => {
+      if (apiPath === "discover/movie") {
+        if (params.with_origin_country === "CN") return { results: [] };
+        const gte = params["primary_release_date.gte"] || "";
+        if (gte && gte < bjDateShift(-120)) return { results: widerMovies.wider };
+        return { results: widerMovies.primary };
+      }
+      if (apiPath === "discover/tv") {
+        if (params["air_date.gte"]) docTvWiderDates.push(params["air_date.gte"]);
+        return { results: [{ id: 8351, name: "纪录剧A", original_name: "Doc Show A", first_air_date: DAYS_20_AGO, popularity: 40, vote_count: 20, vote_average: 8.2, genre_ids: [99], poster_path: "/td8351.jpg" }] };
+      }
+      if (/^movie\/\d+$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const m = widerMovies.primary.concat(widerMovies.wider).find((x) => x.id === id);
+        return { id, title: m.title, original_title: m.original_title, release_date: m.release_date, origin_country: ["HK"], vote_average: m.vote_average, vote_count: m.vote_count, imdb_id: "", images: { backdrops: [{ file_path: m.backdrop_path, iso_639_1: null, width: 1920 }], posters: [{ file_path: m.poster_path, iso_639_1: null, width: 1000 }] } };
+      }
+      if (/^tv\/\d+$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        return { id, name: "纪录剧A", original_name: "Doc Show A", first_air_date: DAYS_20_AGO, status: "Ended", last_episode_to_air: { season_number: 1, episode_number: 3, air_date: DAYS_20_AGO }, seasons: [{ season_number: 1, episode_count: 3 }], external_ids: {}, images: { backdrops: [], posters: [{ file_path: "/td8351.jpg", iso_639_1: null, width: 1000 }] } };
+      }
+      if (/^tv\/\d+\/season\/\d+$/.test(apiPath)) {
+        return { episodes: [{ episode_number: 3, air_date: DAYS_20_AGO }] };
+      }
+      return { results: [] };
+    }
+  });
+  const widerHotRes = await widerBox.ctx.overseasMovieLatest({ sort_mode: "hot_recent" });
+  const tier0Ids = widerHotRes.slice(0, 3).map((x) => x.id);
+  const tier1Ids = Array.from(widerHotRes.slice(3), (x) => x.id);
+  assert.ok(tier0Ids.includes(8301) && tier0Ids.includes(8302) && tier0Ids.includes(8303), `in-window movies must occupy top tier0 slots, got ${widerHotRes.map((x) => x.id)}`);
+  assert.deepEqual(tier1Ids.sort(), [8311, 8312], "6-month out-of-window wider movies must be strictly grouped at tail in hot_recent");
+
+  const widerLatestRes = await widerBox.ctx.overseasMovieLatest({ sort_mode: "latest_update" });
+  assert.equal(widerLatestRes[0].id, 8301, "latest_update must sort strictly by release date");
+  const widerDocTopRes = await widerBox.ctx.documentaryLatest({ doc_type: "movie", sort_mode: "top_rated" });
+  assert.equal(widerDocTopRes[0].id, 8303, "documentary top_rated must remain ordered by rating without _windowTier grouping");
+
+  await widerBox.ctx.documentaryLatest({ doc_type: "tv" });
+  assert.ok(docTvWiderDates.some((d) => d < bjDateShift(-365)), `documentary 365d wider query must expand past 365d (not narrow to 6m), got: ${docTvWiderDates}`);
+
+  // 8C. Single-country region filter (jp/kr) & cache/pagination isolation + [JP,CN] exclusion
+  const regionTvsP1 = [
+    { id: 8401, name: "美剧Alpha", original_name: "US Alpha", origin_country: ["US"], first_air_date: DAYS_10_AGO, popularity: 120, vote_count: 50, vote_average: 7.9, genre_ids: [18], poster_path: "/p8401.jpg" },
+    { id: 8402, name: "日剧Beta", original_name: "JP Beta", origin_country: ["JP"], first_air_date: DAYS_10_AGO, popularity: 110, vote_count: 45, vote_average: 8.0, genre_ids: [18], poster_path: "/p8402.jpg" },
+    { id: 8403, name: "韩剧Gamma", original_name: "KR Gamma", origin_country: ["KR"], first_air_date: DAYS_10_AGO, popularity: 100, vote_count: 40, vote_average: 8.1, genre_ids: [18], poster_path: "/p8403.jpg" },
+    { id: 8404, name: "日中合拍", original_name: "JP CN Co", origin_country: ["JP", "CN"], first_air_date: DAYS_10_AGO, popularity: 200, vote_count: 90, vote_average: 8.5, genre_ids: [18, 16], poster_path: "/p8404.jpg" },
+    { id: 8405, name: "日剧Delta", original_name: "JP Delta", origin_country: ["JP"], first_air_date: DAYS_20_AGO, popularity: 95, vote_count: 35, vote_average: 7.7, genre_ids: [18], poster_path: "/p8405.jpg" },
+    { id: 8406, name: "日漫One", original_name: "JP Anime 1", origin_country: ["JP"], first_air_date: DAYS_10_AGO, popularity: 140, vote_count: 60, vote_average: 8.4, genre_ids: [16], poster_path: "/p8406.jpg" }
+  ];
+  const regionTvsP2 = [
+    regionTvsP1[1], // 8402 JP (overlaps JP p1)
+    regionTvsP1[2], // 8403 KR (seen in KR p1, should still appear in all p2 if not in all p1 or vice versa)
+    { id: 8407, name: "日剧P2", original_name: "JP P2", origin_country: ["JP"], first_air_date: DAYS_20_AGO, popularity: 80, vote_count: 30, vote_average: 7.6, genre_ids: [18], poster_path: "/p8407.jpg" },
+    { id: 8408, name: "韩剧P2", original_name: "KR P2", origin_country: ["KR"], first_air_date: DAYS_20_AGO, popularity: 85, vote_count: 32, vote_average: 7.8, genre_ids: [18], poster_path: "/p8408.jpg" },
+    { id: 8409, name: "日漫P2", original_name: "JP Anime P2", origin_country: ["JP"], first_air_date: DAYS_20_AGO, popularity: 90, vote_count: 34, vote_average: 8.2, genre_ids: [16], poster_path: "/p8409.jpg" },
+    regionTvsP1[5]  // 8406 JP anime overlap
+  ];
+  const regionTvsById = new Map(regionTvsP1.concat(regionTvsP2).map((s) => [s.id, s]));
+  const regionBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onHttpGet: emptyDoubanGet,
+    onHttpPost: emptyImdbPost,
+    onTmdbGet: async (apiPath, params) => {
+      if (apiPath === "discover/tv") {
+        const pg = Number(params.page || 1);
+        let list = (pg === 2 ? regionTvsP2 : regionTvsP1).slice();
+        if (params.with_origin_country) {
+          list = list.filter((s) => Array.isArray(s.origin_country) && s.origin_country.includes(params.with_origin_country));
+        }
+        list = list.filter((s) => matchesGenreFilter(s.genre_ids, params.with_genres, params.without_genres));
+        return { results: list };
+      }
+      if (/^tv\/\d+$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const s = regionTvsById.get(id);
+        return {
+          id, name: s.name, original_name: s.original_name, first_air_date: s.first_air_date, status: "Ended",
+          last_episode_to_air: { season_number: 1, episode_number: 6, air_date: DAYS_10_AGO },
+          seasons: [{ season_number: 1, episode_count: 6 }], external_ids: {}, images: { backdrops: [], posters: [{ file_path: s.poster_path, iso_639_1: null, width: 1000 }] }
+        };
+      }
+      if (/^tv\/\d+\/season\/\d+$/.test(apiPath)) return { episodes: [{ episode_number: 6, air_date: DAYS_10_AGO }] };
+      return { results: [] };
+    }
+  });
+  const [drAllP1, drJpP1, drKrP1] = await Promise.all([
+    regionBox.ctx.overseasDramaLatest({ page: 1, region: "all" }),
+    regionBox.ctx.overseasDramaLatest({ page: 1, region: "jp" }),
+    regionBox.ctx.overseasDramaLatest({ page: 1, region: "kr" })
+  ]);
+  assert.ok(!drAllP1.some((x) => x.id === 8404) && !drJpP1.some((x) => x.id === 8404), "[JP,CN] co-production must stay excluded");
+  assert.deepEqual(Array.from(drJpP1, (x) => x.id).sort(), [8402, 8405]);
+  assert.deepEqual(Array.from(drKrP1, (x) => x.id).sort(), [8403]);
+  assert.ok(drAllP1.some((x) => x.id === 8401) && drAllP1.some((x) => x.id === 8402) && drAllP1.some((x) => x.id === 8403));
+
+  const [drJpP2, drKrP2] = await Promise.all([
+    regionBox.ctx.overseasDramaLatest({ page: 2, region: "jp" }),
+    regionBox.ctx.overseasDramaLatest({ page: 2, region: "kr" })
+  ]);
+  assert.deepEqual(Array.from(drJpP2, (x) => x.id), [8407], "JP p2 must dedupe only JP p1 (8402) without leaking KR/all seen sets");
+  assert.deepEqual(Array.from(drKrP2, (x) => x.id), [8408], "KR p2 must dedupe only KR p1 (8403)");
+
+  const tmdbBeforeInvalid = regionBox.tmdbCalls.length;
+  const drInvalid1 = await regionBox.ctx.overseasDramaLatest({ page: 1, region: "west" });
+  const drInvalid2 = await regionBox.ctx.overseasDramaLatest({ page: 1, region: "toString" });
+  assert.equal(regionBox.tmdbCalls.length, tmdbBeforeInvalid, "invalid region params must normalize to 'all' and hit 'all' cache");
+  assert.deepEqual(Array.from(drInvalid1, (x) => x.id), Array.from(drAllP1, (x) => x.id));
+  assert.deepEqual(Array.from(drInvalid2, (x) => x.id), Array.from(drAllP1, (x) => x.id));
+
+  const anAllP1 = await regionBox.ctx.overseasAnimeLatest({ page: 1, region: "all" });
+  const anJpP1 = await regionBox.ctx.overseasAnimeLatest({ page: 1, region: "jp" });
+  const anJpP2 = await regionBox.ctx.overseasAnimeLatest({ page: 2, region: "jp" });
+  assert.deepEqual(Array.from(anAllP1, (x) => x.id), [8406]);
+  assert.deepEqual(Array.from(anJpP1, (x) => x.id), [8406]);
+  assert.deepEqual(Array.from(anJpP2, (x) => x.id), [8409], "JP anime p2 must exclude p1 overlap 8406 and exclude [JP,CN] 8404");
+
+  // 8D. S2+ score ownership split, Channel 2 upgrade & season-first sort, short-TTL retry, cross-season isolation
+  let weixinMode = "upgrade";
+  const weixinQueries = [];
+  const s2UpgradeBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onTmdbGet: async (apiPath) => {
+      if (apiPath === "discover/tv") {
+        return {
+          results: [
+            { id: 9701, name: "多季剧", original_name: "Multi Season Show", origin_country: ["US"], first_air_date: `${PREV_2_YEAR}-01-01`, popularity: 120, vote_count: 80, vote_average: 8.1, genre_ids: [18], poster_path: "/p9701.jpg" }
+          ]
+        };
+      }
+      if (apiPath === "tv/9701") {
+        return {
+          id: 9701, name: "多季剧", original_name: "Multi Season Show", first_air_date: `${PREV_2_YEAR}-01-01`, status: "Returning Series",
+          last_episode_to_air: { season_number: 2, episode_number: 10, air_date: DAYS_10_AGO },
+          seasons: [{ season_number: 1, episode_count: 10 }, { season_number: 2, episode_count: 10 }],
+          external_ids: { imdb_id: "tt9701001" },
+          images: { backdrops: [{ file_path: "/b9701.jpg", iso_639_1: null, width: 1920 }], posters: [{ file_path: "/p9701.jpg", iso_639_1: null, width: 1000 }] }
+        };
+      }
+      if (apiPath === "tv/9701/season/2") {
+        return { episodes: Array.from({ length: 10 }, (_, idx) => ({ episode_number: idx + 1, air_date: DAYS_10_AGO })) };
+      }
+      return { results: [] };
+    },
+    onHttpPost: async (url) => {
+      if (url.includes("tt9701001")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/9701", title: "多季剧", rating: { average: "7.4", numRaters: 5000 } } };
+      if (url.includes("tt9702001")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/9702", title: "暗涌", rating: { average: "7.2", numRaters: 2000 } } };
+      if (url.includes("tt9703001")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/9703", title: "恢复测试剧", rating: { average: "7.5", numRaters: 1800 } } };
+      return emptyImdbPost();
+    },
+    onHttpGet: async (url) => {
+      if (url.includes("m.douban.com/rexxar/api/v2/search/weixin")) {
+        const m = url.match(/q=([^&]+)/);
+        const q = m ? decodeURIComponent(m[1]) : "";
+        weixinQueries.push(q);
+        if (url.includes(encodeURIComponent("多季剧"))) {
+          return {
+            status: 200,
+            data: {
+              subjects: {
+                items: [
+                  { target: { id: "97010", type: "tv", title: "多季剧", year: PREV_2_YEAR, rating: { value: 7.4, count: 5000 } } },
+                  { target: { id: "97012", type: "tv", title: "多季剧 第二季", year: CUR_YEAR, rating: { value: 8.9, count: 1500 }, episodes_info: "全10集" } }
+                ]
+              }
+            }
+          };
+        }
+        if (url.includes(encodeURIComponent("恢复测试剧"))) {
+          if (weixinMode === "403") return { status: 403, data: {} };
+          return {
+            status: 200,
+            data: {
+              subjects: {
+                items: [{ target: { id: "97032", type: "tv", title: "恢复测试剧 第二季", year: CUR_YEAR, rating: { value: 9.0, count: 900 } } }]
+              }
+            }
+          };
+        }
+        if (url.includes(encodeURIComponent("跨季隔离剧"))) {
+          return {
+            status: 200,
+            data: {
+              subjects: {
+                items: [
+                  { target: { id: "97041", type: "tv", title: "跨季隔离剧", year: PREV_2_YEAR, rating: { value: 8.1, count: 3000 }, episodes_info: "全12集" } },
+                  { target: { id: "97042", type: "tv", title: "跨季隔离剧 第二季", year: PREV_1_YEAR, rating: { value: 8.7, count: 2200 }, episodes_info: "全8集" } },
+                  { target: { id: "97043", type: "tv", title: "跨季隔离剧 第三季", year: CUR_YEAR, rating: { value: 0, count: 0 }, episodes_info: "更新至4集" } }
+                ]
+              }
+            }
+          };
+        }
+        return { status: 200, data: { subjects: { items: [] } } };
+      }
+      return emptyDoubanGet(url);
+    }
+  });
+
+  // 8D-1: Seed pool with S2 series-score fallback + S2 episodes, verify Stage 2 triggers upgrade to 8.9
+  s2UpgradeBox.ctx.upsertDoubanPool("多季剧", "Multi Season Show", "tv", { score: 7.4, airedEp: 10, totalEp: 10, isFinished: true, year: PREV_2_YEAR });
+  s2UpgradeBox.ctx.upsertDoubanPool("多季剧 第2季", "Multi Season Show Season 2", "tv", { score: null, airedEp: 10, totalEp: 10, isFinished: true, year: CUR_YEAR });
+  const prePoolS2 = s2UpgradeBox.ctx.lookupDoubanPool("多季剧", "Multi Season Show", PREV_2_YEAR, CUR_YEAR, "tv", 2);
+  assert.equal(prePoolS2.score, 7.4);
+  assert.equal(prePoolS2.exactSeasonMatch, true);
+  assert.equal(prePoolS2.scoreExactSeason, false, "borrowed series score must NOT claim scoreExactSeason=true");
+
+  const s2PipelineRes = await s2UpgradeBox.ctx.overseasDramaLatest({ page: 1 });
+  const upgradedShow = s2PipelineRes.find((x) => x.id === 9701);
+  assert.ok(upgradedShow && upgradedShow.rating === 8.9, `S2 must upgrade series score 7.4 -> season score 8.9, got ${upgradedShow && upgradedShow.rating}`);
+  assert.ok(weixinQueries.some((q) => q.includes("多季剧 第2季") || q.includes("多季剧 第二季")), `Channel 2 upgrade must query season name, saw: ${weixinQueries}`);
+
+  // 8D-2: Unrated S2 episodes + Channel 1 series score must NOT write series score into S2 pool bucket
+  s2UpgradeBox.ctx.upsertDoubanPool("暗涌", "", "tv", { score: 7.2, airedEp: 10, totalEp: 10, isFinished: true, year: PREV_1_YEAR });
+  s2UpgradeBox.ctx.upsertDoubanPool("暗涌 第2季", "", "tv", { score: null, airedEp: 10, totalEp: 10, isFinished: true, year: CUR_YEAR });
+  const s2NoSeasonPrec = await s2UpgradeBox.ctx.fetchDoubanPrecision({
+    title: "暗涌", origTitle: "", imdbId: "tt9702001", firstYear: PREV_1_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2
+  });
+  assert.equal(s2NoSeasonPrec.score, 7.2);
+  assert.equal(s2NoSeasonPrec.scoreExactSeason, false);
+  const s2PoolCheck = s2UpgradeBox.evalInSandbox('DOUBAN_POOL_INDEX.get("tv:暗涌第2季")');
+  const s2NonStrictLeak = s2UpgradeBox.evalInSandbox('DOUBAN_POOL_INDEX.get("tv:暗涌")');
+  assert.ok(!s2PoolCheck || s2PoolCheck.every((e) => e.score === null), "S2 pool key must NEVER absorb series score 7.2");
+  assert.ok(s2NonStrictLeak && s2NonStrictLeak.length === 1 && s2NonStrictLeak[0].year === PREV_1_YEAR, "S2 fallback must NOT overwrite base key");
+
+  // 8D-3: Channel 2 403 -> still returns series score 7.5 with NEG_CACHE_TTL_MS (5 min) and recovers after short TTL expires
+  weixinMode = "403";
+  const r403 = await s2UpgradeBox.ctx.fetchDoubanPrecision({
+    title: "恢复测试剧", origTitle: "", imdbId: "tt9703001", firstYear: PREV_1_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2
+  });
+  assert.equal(r403.score, 7.5);
+  assert.equal(r403.scoreExactSeason, false);
+  const cachedTtl403 = s2UpgradeBox.evalInSandbox('DOUBAN_ITEM_CACHE.get("tv:tt9703001:s2:' + PREV_1_YEAR + '").ttl');
+  assert.equal(cachedTtl403, 5 * 60 * 1000, "S2 Channel 2 403 must cache series fallback with short 5m TTL");
+  // Simulate 5m passing (both item cache TTL and 15s GET backoff expired) and retry
+  s2UpgradeBox.evalInSandbox('DOUBAN_ITEM_CACHE.get("tv:tt9703001:s2:' + PREV_1_YEAR + '").ts = Date.now() - (5 * 60 * 1000 + 1000); DOUBAN_GET_BACKOFF_UNTIL = 0; DOUBAN_GET_LIMIT_STREAK = 0;');
+  weixinMode = "upgrade";
+  const recoveredS2 = await s2UpgradeBox.ctx.fetchDoubanPrecision({
+    title: "恢复测试剧", origTitle: "", imdbId: "tt9703001", firstYear: PREV_1_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2
+  });
+  assert.equal(recoveredS2.score, 9.0, "after 5m short TTL expiry, Channel 2 recovery must upgrade to 9.0");
+  assert.equal(recoveredS2.scoreExactSeason, true);
+
+  // 8D-4: S1 / S2 / S3 interleaved cross-season isolation
+  const [isoS1, isoS2, isoS3] = await Promise.all([
+    s2UpgradeBox.ctx.fetchDoubanPrecision({ title: "跨季隔离剧", origTitle: "", imdbId: "", firstYear: PREV_2_YEAR, latestYear: PREV_2_YEAR, mediaType: "tv", seasonNum: 1 }),
+    s2UpgradeBox.ctx.fetchDoubanPrecision({ title: "跨季隔离剧", origTitle: "", imdbId: "", firstYear: PREV_2_YEAR, latestYear: PREV_1_YEAR, mediaType: "tv", seasonNum: 2 }),
+    s2UpgradeBox.ctx.fetchDoubanPrecision({ title: "跨季隔离剧", origTitle: "", imdbId: "", firstYear: PREV_2_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 3 })
+  ]);
+  assert.equal(isoS1.score, 8.1);
+  assert.equal(isoS2.score, 8.7);
+  assert.equal(isoS2.scoreExactSeason, true);
+  assert.equal(isoS3.airedEp, 4);
+  assert.equal(isoS3.scoreExactSeason, false, "S3 with unrated S3 entry and earlier seasons must NOT claim S3 scoreExactSeason");
+
+  // 8E. Widget.storage persistent cache (sync/Promise, 9-row concurrent flush, cold reload 0 Douban HTTP, no ep/neg/S2-series persist, corruption/LRU/24h TTL)
+  const makeBackingStorage = (isAsync) => {
+    const rawMap = new Map();
+    const calls = { get: 0, set: 0 };
+    const api = {
+      get: (k) => {
+        calls.get++;
+        const v = rawMap.has(k) ? rawMap.get(k) : null;
+        return isAsync ? delay(4).then(() => v) : v;
+      },
+      set: (k, v) => {
+        calls.set++;
+        if (isAsync) return delay(5).then(() => { rawMap.set(k, v); });
+        rawMap.set(k, v);
+      },
+      remove: (k) => { rawMap.delete(k); }
+    };
+    return { rawMap, calls, api };
+  };
+
+  for (const asyncStorageMode of [false, true]) {
+    const store = makeBackingStorage(asyncStorageMode);
+    let tvEpNow = 12;
+    const mkPersistSandbox = (forbidPrecision) => createCatalogSandbox(IOS_JS, {
+      tmdbDelayMs: 1,
+      storage: store.api,
+      onTmdbGet: async (apiPath, params) => {
+        if (apiPath === "discover/movie") {
+          if (params.with_origin_country === "CN") return { results: [] };
+          return {
+            results: [{ id: 8801, title: "冷启动电影", original_title: "Cold Movie", release_date: DAYS_10_AGO, popularity: 120, vote_count: 60, vote_average: 7.4, genre_ids: [18], poster_path: "/pm8801.jpg", backdrop_path: "/bm8801.jpg" }]
+          };
+        }
+        if (apiPath === "discover/tv") {
+          return {
+            results: [{ id: 8802, name: "冷启动S1剧", original_name: "Cold Show", origin_country: ["US"], first_air_date: DAYS_20_AGO, popularity: 110, vote_count: 50, vote_average: 7.5, genre_ids: [18], poster_path: "/pt8802.jpg" }]
+          };
+        }
+        if (apiPath === "movie/8801") {
+          return { id: 8801, title: "冷启动电影", original_title: "Cold Movie", release_date: DAYS_10_AGO, origin_country: ["US"], vote_average: 7.4, vote_count: 60, imdb_id: "tt8801001", images: { backdrops: [{ file_path: "/bm8801.jpg", iso_639_1: null, width: 1920 }], posters: [{ file_path: "/pm8801.jpg", iso_639_1: null, width: 1000 }] } };
+        }
+        if (apiPath === "tv/8802") {
+          return {
+            id: 8802, name: "冷启动S1剧", original_name: "Cold Show", first_air_date: DAYS_20_AGO, status: "Returning Series",
+            last_episode_to_air: { season_number: 1, episode_number: tvEpNow, air_date: TODAY },
+            next_episode_to_air: { season_number: 1, episode_number: tvEpNow + 1, air_date: TOMORROW },
+            seasons: [{ season_number: 1, episode_count: 20 }], external_ids: { imdb_id: "tt8802001" },
+            images: { backdrops: [], posters: [{ file_path: "/pt8802.jpg", iso_639_1: null, width: 1000 }] }
+          };
+        }
+        if (/^tv\/8802\/season\/1$/.test(apiPath)) {
+          return { episodes: [{ episode_number: tvEpNow, air_date: TODAY }] };
+        }
+        return { results: [] };
+      },
+      onHttpPost: async (url) => {
+        if (forbidPrecision) throw new Error(`cold restart must NOT hit Douban POST: ${url}`);
+        if (url.includes("tt8801001")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/8801", rating: { average: "8.3", numRaters: 1500 } } };
+        if (url.includes("tt8802001")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/8802", title: "冷启动S1剧", rating: { average: "8.6", numRaters: 1200 }, attrs: { episodes: ["12"] } } };
+        return emptyImdbPost();
+      },
+      onHttpGet: async (url) => {
+        if (forbidPrecision && (url.includes("search/weixin") || url.includes("subject_suggest") || url.includes("subject_abstract"))) {
+          throw new Error(`cold restart must NOT hit Douban precision GET: ${url}`);
+        }
+        return emptyDoubanGet(url);
+      }
+    });
+
+    const cold1 = mkPersistSandbox(false);
+    const [mCold1, tCold1] = await Promise.all([
+      cold1.ctx.overseasMovieLatest({}),
+      cold1.ctx.overseasDramaLatest({})
+    ]);
+    assert.equal(mCold1[0].rating, 8.3);
+    assert.equal(tCold1[0].rating, 8.6);
+    const persistedJson = JSON.parse(store.rawMap.get("jcc_cinema_db_scores_v1"));
+    assert.equal(persistedJson.entries["m:imdb:tt8801001"].s, 8.3);
+    const tvKey = Object.keys(persistedJson.entries).find((k) => k.startsWith("tv:t:"));
+    assert.ok(tvKey && persistedJson.entries[tvKey].s === 8.6);
+    assert.equal(persistedJson.entries[tvKey].airedEp, undefined, "persistent cache must NEVER store episode counts");
+
+    // Simulate restart in new VM sandbox + updated TMDB episode count
+    tvEpNow = 14;
+    const cold2 = mkPersistSandbox(true);
+    const [mCold2, tCold2] = await Promise.all([
+      cold2.ctx.overseasMovieLatest({}),
+      cold2.ctx.overseasDramaLatest({})
+    ]);
+    assert.equal(mCold2[0].rating, 8.3, `async=${asyncStorageMode}: cold restart must hit persisted movie rating`);
+    assert.equal(tCold2[0].rating, 8.6, `async=${asyncStorageMode}: cold restart must hit persisted TV rating`);
+    assert.ok(tCold2[0].genreTitle.includes("更至14集"), `TV episode status must follow live TMDB det (14), got ${tCold2[0].genreTitle}`);
+  }
+
+  // 8E-2: Concurrent 12-item serialized writes without lost updates under slow async set
+  const raceStore = makeBackingStorage(true);
+  const raceBox = createCatalogSandbox(IOS_JS, { storage: raceStore.api });
+  for (let i = 0; i < 12; i++) {
+    raceBox.ctx.savePersistedScore(`m:imdb:tt99900${String(i).padStart(2, "0")}`, 7.0 + (i % 3) * 0.5, CUR_YEAR);
+  }
+  await raceBox.ctx.flushPersistedScores(1000);
+  const raceParsed = JSON.parse(raceStore.rawMap.get("jcc_cinema_db_scores_v1"));
+  assert.equal(Object.keys(raceParsed.entries).length, 12, "serialized dirty-flush queue must retain all 12 concurrent writes");
+
+  // 8E-3: S2+ series fallback score and unrated miss must NOT persist
+  const noLeakStore = makeBackingStorage(false);
+  const noLeakBox = createCatalogSandbox(IOS_JS, {
+    storage: noLeakStore.api,
+    onHttpPost: async (url) => {
+      if (url.includes("tt9801001")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/9801", title: "仅系列分剧", rating: { average: "7.3", numRaters: 2000 } } };
+      return emptyImdbPost();
+    },
+    onHttpGet: emptyDoubanGet
+  });
+  await Promise.all([
+    noLeakBox.ctx.fetchDoubanPrecision({ title: "仅系列分剧", origTitle: "", imdbId: "tt9801001", firstYear: PREV_1_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2 }),
+    noLeakBox.ctx.fetchDoubanPrecision({ title: "彻底无分片", origTitle: "", imdbId: "tt9802001", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "movie", seasonNum: null })
+  ]);
+  await noLeakBox.ctx.flushPersistedScores(500);
+  assert.equal(noLeakStore.rawMap.size, 0, "S2 series fallback score and negative misses must NEVER be persisted");
+
+  // 8E-4: Graceful degradation (corrupted JSON, sync throw, rejected Promise, missing Widget.storage)
+  const degradedStorages = [
+    { get: () => "{corrupted_json", set: () => {}, remove: () => {} },
+    { get: () => { throw new Error("sync get fail"); }, set: () => { throw new Error("sync set fail"); }, remove: () => {} },
+    { get: async () => { throw new Error("async get fail"); }, set: async () => { throw new Error("async set fail"); }, remove: async () => {} },
+    null
+  ];
+  for (const badSt of degradedStorages) {
+    const badBox = createCatalogSandbox(IOS_JS, { storage: badSt, tmdbDelayMs: 1 });
+    const okRes = await badBox.ctx.overseasMovieLatest({});
+    assert.ok(Array.isArray(okRes) && okRes.length > 0, "broken or absent Widget.storage must gracefully degrade");
+  }
+
+  // 8E-5: 24h TTL expiry & 300-entry oldest-timestamp LRU eviction
+  const lruStore = makeBackingStorage(false);
+  const nowTs = Date.now();
+  lruStore.rawMap.set("jcc_cinema_db_scores_v1", JSON.stringify({
+    v: 1,
+    entries: {
+      "m:imdb:tt0000001": { s: 7.1, y: PREV_1_YEAR, t: nowTs - 25 * 3600 * 1000 },
+      "m:imdb:tt0000002": { s: 8.2, y: CUR_YEAR, t: nowTs - 600000 }
+    }
+  }));
+  const lruBox = createCatalogSandbox(IOS_JS, { storage: lruStore.api });
+  const loadedLru = await lruBox.ctx.loadPersistedScores();
+  assert.equal(loadedLru.has("m:imdb:tt0000001"), false, "25h expired persistent entry must be dropped on load");
+  assert.equal(loadedLru.get("m:imdb:tt0000002").s, 8.2);
+  for (let i = 0; i < 305; i++) {
+    lruBox.ctx.savePersistedScore(`m:t:item${i}:${CUR_YEAR}`, 8.0, CUR_YEAR);
+    // Assign deterministic strictly increasing timestamps earlier than Date.now() for oldest-t eviction test
+    lruBox.evalInSandbox(`PERSIST_SCORE_MAP.get("m:t:item${i}:${CUR_YEAR}").t = ${nowTs - 500000 + i * 100}`);
+  }
+  lruBox.ctx.savePersistedScore(`m:t:final:${CUR_YEAR}`, 8.5, CUR_YEAR);
+  const persistSize = lruBox.evalInSandbox("PERSIST_SCORE_MAP.size");
+  const hasOldest = lruBox.evalInSandbox('PERSIST_SCORE_MAP.has("m:imdb:tt0000002")');
+  const hasNewest = lruBox.evalInSandbox(`PERSIST_SCORE_MAP.has("m:t:final:${CUR_YEAR}")`);
+  assert.equal(persistSize, 300, "PERSIST_SCORE_MAP must enforce 300-entry cap");
+  assert.equal(hasOldest, false, "oldest entry must be evicted past 300 cap");
+  assert.equal(hasNewest, true, "newest entry must be retained");
+
+  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.3.0 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);

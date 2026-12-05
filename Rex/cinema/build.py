@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build dual-platform (iOS & tvOS) Rex Home Packages for 私人影院."""
 
+import argparse
 import base64
 import json
 import math
@@ -13,8 +14,9 @@ import tempfile
 import zipfile
 import zlib
 from pathlib import Path
+from urllib.parse import urlsplit
 
-VERSION = "1.2.5"
+VERSION = "1.3.0"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -22,6 +24,17 @@ SRC_DIR = BASE_DIR / "src"
 HTML_DIR = SRC_DIR / "html"
 DIST_DIR = BASE_DIR / "dist"
 CUSTOM_ICON_PATH = SRC_DIR / "icon.png"
+
+
+def _normalize_base_url(raw_url: str) -> str:
+    """Validate and normalize an HTTPS base URL without whitespace, query, fragment, or trailing slash."""
+    if not isinstance(raw_url, str) or not raw_url or re.search(r"\s", raw_url):
+        raise ValueError(f"invalid --base-url (must be non-empty HTTPS URL without whitespace): {raw_url!r}")
+    normalized = raw_url.rstrip("/")
+    parts = urlsplit(normalized)
+    if parts.scheme != "https" or not parts.netloc or parts.query or parts.fragment:
+        raise ValueError(f"invalid --base-url (must be https:// without query or fragment): {raw_url!r}")
+    return normalized
 
 
 def _png_chunk(tag: bytes, data: bytes) -> bytes:
@@ -135,7 +148,8 @@ def generate_dark_cinema_icon_png(size: int = 256) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"IDAT", idat) + _png_chunk(b"IEND", b"")
 
 
-def build_widget_metadata(platform: str) -> dict:
+def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
+    base_url = _normalize_base_url(base_url)
     is_tvos = platform == "tvos"
     widget_id = "jcc.private.cinema.tv" if is_tvos else "jcc.private.cinema"
     title = "私人影院 (tvOS)" if is_tvos else "私人影院 (iOS)"
@@ -176,7 +190,7 @@ def build_widget_metadata(platform: str) -> dict:
         "description": description,
         "author": AUTHOR,
         "site": "https://www.themoviedb.org",
-        "icon": f"{RAW_DIST_BASE}/icon.png",
+        "icon": f"{base_url}/icon.png",
         "version": VERSION,
         "requiredVersion": "0.0.1",
         "modules": [
@@ -217,6 +231,17 @@ def build_widget_metadata(platform: str) -> dict:
                 "functionName": "overseasDramaLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "region",
+                        "title": "地区筛选",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": [
+                            {"title": "全部海外（默认）", "value": "all"},
+                            {"title": "日剧", "value": "jp"},
+                            {"title": "韩剧", "value": "kr"},
+                        ],
+                    },
                     {"name": "min_votes", "title": "最低评分数", "type": "input", "value": "5"},
                     std_sort_param(False),
                 ],
@@ -253,6 +278,16 @@ def build_widget_metadata(platform: str) -> dict:
                 "functionName": "overseasAnimeLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "region",
+                        "title": "地区筛选",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": [
+                            {"title": "全部海外（默认）", "value": "all"},
+                            {"title": "日本番剧", "value": "jp"},
+                        ],
+                    },
                     {"name": "min_votes", "title": "最低评分数", "type": "input", "value": "5"},
                     std_sort_param(False),
                 ],
@@ -330,8 +365,9 @@ def build_widget_metadata(platform: str) -> dict:
     }
 
 
-def generate_script(platform: str, engine_core: str) -> tuple[str, dict]:
-    meta = build_widget_metadata(platform)
+def generate_script(platform: str, engine_core: str, base_url: str = RAW_DIST_BASE) -> tuple[str, dict]:
+    base_url = _normalize_base_url(base_url)
+    meta = build_widget_metadata(platform, base_url=base_url)
     meta_json = json.dumps(meta, ensure_ascii=False, indent=2)
     header = (
         f"// 私人影院数据模块 ({meta['id']}) v{VERSION} · "
@@ -408,7 +444,9 @@ def validate_rex_package(
     expected_script_name: str,
     expected_icon_bytes: bytes | None = None,
     expect_html: bool | None = None,
+    expected_base_url: str = RAW_DIST_BASE,
 ) -> dict:
+    expected_base = _normalize_base_url(expected_base_url)
     with zipfile.ZipFile(rex_path, "r") as zf:
         _require(zf.testzip() is None, f"{rex_path.name}: corrupted ZIP CRC")
         raw_names = zf.namelist()
@@ -456,7 +494,7 @@ def validate_rex_package(
             f"{expected_script_name}: missing requiredVersion",
         )
         _require(
-            meta_obj.get("icon") == f"{RAW_DIST_BASE}/icon.png",
+            meta_obj.get("icon") == f"{expected_base}/icon.png",
             f"{expected_script_name}: icon mismatch: {meta_obj.get('icon')!r}",
         )
         _require(not meta_obj.get("globalParams"), f"{expected_script_name}: unexpected globalParams")
@@ -533,7 +571,7 @@ def validate_rex_package(
                 _require(item.get("widgetId") == meta_obj["id"], f"{rex_path.name}: widgetId mismatch on {fn}")
                 _require(item.get("widgetBundleId") == meta_obj["id"], f"{rex_path.name}: widgetBundleId mismatch on {fn}")
                 _require(
-                    item.get("widgetURL") == f"{RAW_DIST_BASE}/{expected_script_name}",
+                    item.get("widgetURL") == f"{expected_base}/{expected_script_name}",
                     f"{rex_path.name}: widgetURL mismatch on {fn}: {item.get('widgetURL')!r}",
                 )
 
@@ -569,18 +607,23 @@ def validate_rex_package(
         return meta_obj
 
 
-def validate_fwd_index(fwd_path: Path, expected_metas: dict | None = None) -> dict:
+def validate_fwd_index(
+    fwd_path: Path,
+    expected_metas: dict | None = None,
+    expected_base_url: str = RAW_DIST_BASE,
+) -> dict:
+    expected_base = _normalize_base_url(expected_base_url)
     fwd_obj = json.loads(fwd_path.read_text(encoding="utf-8"))
     _require(isinstance(fwd_obj, dict), "cinema.fwd must be a JSON object")
     _require(isinstance(fwd_obj.get("title"), str) and bool(fwd_obj["title"].strip()), "cinema.fwd missing title")
     _require(isinstance(fwd_obj.get("description"), str) and bool(fwd_obj["description"].strip()), "cinema.fwd missing description")
-    _require(fwd_obj.get("icon") == f"{RAW_DIST_BASE}/icon.png", "cinema.fwd icon mismatch")
+    _require(fwd_obj.get("icon") == f"{expected_base}/icon.png", "cinema.fwd icon mismatch")
     widgets = fwd_obj.get("widgets")
     _require(isinstance(widgets, list) and len(widgets) == 2, f"cinema.fwd must contain 2 widgets, got {widgets}")
 
     expected_urls = {
-        "jcc.private.cinema": f"{RAW_DIST_BASE}/jcc.private.cinema.js",
-        "jcc.private.cinema.tv": f"{RAW_DIST_BASE}/jcc.private.cinema.tv.js",
+        "jcc.private.cinema": f"{expected_base}/jcc.private.cinema.js",
+        "jcc.private.cinema.tv": f"{expected_base}/jcc.private.cinema.tv.js",
     }
     if expected_metas is not None:
         _require(
@@ -638,8 +681,37 @@ def _atomic_swap_files(swap_pairs: list[tuple[Path, Path]], backup_dir: Path) ->
         raise
 
 
-def main() -> None:
-    DIST_DIR.mkdir(parents=True, exist_ok=True)
+def _rewrite_layout_widget_urls(layout_obj: list, script_url: str) -> list:
+    """Update non-native script items in-memory to point at the chosen script_url."""
+    for section in layout_obj:
+        sec_id = section.get("id")
+        for item in section.get("items", []):
+            if sec_id == "home-continue" and item.get("style") == "fullWidthWatchProgress":
+                continue
+            item["widgetURL"] = script_url
+    return layout_obj
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Build dual-platform Rex Home Packages for 私人影院.")
+    parser.add_argument(
+        "--base-url",
+        default=RAW_DIST_BASE,
+        help=f"HTTPS base URL for dist assets and layout widgetURL (default: {RAW_DIST_BASE})",
+    )
+    parser.add_argument(
+        "--out-dir",
+        default=str(DIST_DIR),
+        help=f"Output directory for generated artifacts (default: {DIST_DIR})",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    base_url = _normalize_base_url(args.base_url)
+    out_dir = Path(args.out_dir).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
     engine_core = (SRC_DIR / "engine-core.js").read_text(encoding="utf-8")
     if CUSTOM_ICON_PATH.exists():
         icon_bytes = CUSTOM_ICON_PATH.read_bytes()
@@ -671,7 +743,7 @@ def main() -> None:
         },
     ]
 
-    with tempfile.TemporaryDirectory(prefix=".rex_stage_", dir=DIST_DIR) as tmp:
+    with tempfile.TemporaryDirectory(prefix=".rex_stage_", dir=out_dir) as tmp:
         stage_dir = Path(tmp)
         staged_outputs = []
         fwd_widgets = []
@@ -681,9 +753,10 @@ def main() -> None:
         icon_stage.write_bytes(icon_bytes)
 
         for spec in specs:
-            script_code, meta = generate_script(spec["platform"], engine_core)
+            script_code, meta = generate_script(spec["platform"], engine_core, base_url=base_url)
             script_stage = stage_dir / spec["script_name"]
             script_stage.write_text(script_code, encoding="utf-8")
+            script_url = f"{base_url}/{spec['script_name']}"
 
             fwd_widgets.append(
                 {
@@ -693,7 +766,7 @@ def main() -> None:
                     "requiredVersion": meta["requiredVersion"],
                     "version": meta["version"],
                     "author": meta["author"],
-                    "url": f"{RAW_DIST_BASE}/{spec['script_name']}",
+                    "url": script_url,
                 }
             )
 
@@ -702,7 +775,10 @@ def main() -> None:
                 ensure_ascii=False,
                 separators=(",", ":"),
             ).encode("utf-8")
-            layout_obj = json.loads(spec["layout_file"].read_text(encoding="utf-8"))
+            layout_obj = _rewrite_layout_widget_urls(
+                json.loads(spec["layout_file"].read_text(encoding="utf-8")),
+                script_url,
+            )
             layout_bytes = json.dumps(layout_obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             home_bytes = json.dumps(
                 {
@@ -733,26 +809,27 @@ def main() -> None:
                 spec["script_name"],
                 expected_icon_bytes=icon_bytes,
                 expect_html=spec["include_html"],
+                expected_base_url=base_url,
             )
             expected_metas[meta_obj["id"]] = meta_obj
-            staged_outputs.append((script_stage, DIST_DIR / spec["script_name"], rex_stage, DIST_DIR / spec["rex_name"]))
+            staged_outputs.append((script_stage, out_dir / spec["script_name"], rex_stage, out_dir / spec["rex_name"]))
 
         fwd_stage = stage_dir / "cinema.fwd"
         fwd_payload = {
             "title": "私人影院 · JCC101",
             "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：9大精品分类（TMDB + 豆瓣双源引擎）",
-            "icon": f"{RAW_DIST_BASE}/icon.png",
+            "icon": f"{base_url}/icon.png",
             "widgets": fwd_widgets,
         }
         fwd_stage.write_text(json.dumps(fwd_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        validate_fwd_index(fwd_stage, expected_metas=expected_metas)
+        validate_fwd_index(fwd_stage, expected_metas=expected_metas, expected_base_url=base_url)
 
         # Artifacts-first, index-last swap in same filesystem with rollback on OSError
-        swap_pairs = [(icon_stage, DIST_DIR / "icon.png")]
+        swap_pairs = [(icon_stage, out_dir / "icon.png")]
         for script_src, script_dst, rex_src, rex_dst in staged_outputs:
             swap_pairs.append((script_src, script_dst))
             swap_pairs.append((rex_src, rex_dst))
-        swap_pairs.append((fwd_stage, DIST_DIR / "cinema.fwd"))
+        swap_pairs.append((fwd_stage, out_dir / "cinema.fwd"))
         _atomic_swap_files(swap_pairs, stage_dir / "_backup")
 
         for _, script_dst, _, rex_dst in staged_outputs:
@@ -760,9 +837,9 @@ def main() -> None:
                 f"✅ Validation passed: {rex_dst.name} "
                 f"({rex_dst.stat().st_size} bytes, script {script_dst.stat().st_size} bytes)"
             )
-        print(f"✅ Validation passed: cinema.fwd ({(DIST_DIR / 'cinema.fwd').stat().st_size} bytes, icon.png {(DIST_DIR / 'icon.png').stat().st_size} bytes)")
+        print(f"✅ Validation passed: cinema.fwd ({(out_dir / 'cinema.fwd').stat().st_size} bytes, icon.png {(out_dir / 'icon.png').stat().st_size} bytes)")
         new_rex_names = {rex_dst.name for _, _, _, rex_dst in staged_outputs}
-        for old_rex in DIST_DIR.glob("jcc-private-cinema-v*-*.rex"):
+        for old_rex in out_dir.glob("jcc-private-cinema-v*-*.rex"):
             if old_rex.name not in new_rex_names:
                 old_rex.unlink()
 
