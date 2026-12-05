@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const assert = require("assert/strict");
+const { execFileSync } = require("child_process");
 
 const BASE_DIR = __dirname;
 const DIST_DIR = process.env.REX_DIST_DIR
@@ -826,8 +827,23 @@ function assertValidVideoItems(items, { expectMixed, expectPlatform }) {
   }
 }
 
+function readPackagedTemplate(templateName) {
+  const iosRexPath = path.join(DIST_DIR, "jcc-private-cinema-iOS.rex");
+  return execFileSync(
+    "python3",
+    [
+      "-BO",
+      "-c",
+      "import sys, zipfile; sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]))",
+      iosRexPath,
+      `rex-html/${templateName}`
+    ],
+    { encoding: "utf8" }
+  );
+}
+
 function runHtmlTemplateCheck(templateName, item, opts = {}) {
-  const html = fs.readFileSync(path.join(HTML_DIR, templateName), "utf8");
+  const html = readPackagedTemplate(templateName);
   assert.ok(html.includes('name="rex-widget"'), `${templateName} missing rex-widget meta`);
   assert.ok(html.includes('name="rex-artwork" content="palette,bottom-blur"'), `${templateName} missing rex-artwork meta`);
   const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
@@ -2499,7 +2515,6 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   const lruBox = createCatalogSandbox(IOS_JS, { storage: lruStore.api });
   assert.equal(await lruBox.ctx.readPersistedScore("m:tmdb:100001"), null, "25h expired persistent entry must be dropped on read");
   await delay(5);
-  assert.equal(lruStore.rawMap.has("jcc_cinema_db_v2:m:tmdb:100001"), false, "expired entry must be removed from storage");
   assert.equal((await lruBox.ctx.readPersistedScore("m:tmdb:100002")).s, 8.2);
   for (let i = 0; i < 305; i++) {
     lruBox.ctx.savePersistedScore(`m:tmdb:${200000 + i}`, 8.0, CUR_YEAR, nowTs - 500000 + i * 100);
@@ -2608,8 +2623,7 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   const s1ImdbS2 = await guardBox.ctx.fetchDoubanPrecision({
     title: "串季剧", origTitle: "", tmdbId: 99201, imdbId: "tt9920001", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 1
   });
-  assert.equal(s1ImdbS2 && s1ImdbS2.scoreExactSeason, false, "IMDb returning S2 title for S1 must NOT set scoreExactSeason=true");
-  assert.equal(s1ImdbS2 && s1ImdbS2.totalEp, null, "IMDb returning S2 title for S1 must NOT copy S2 episodes");
+  assert.equal(s1ImdbS2, null, "IMDb returning S2 title for S1 must return null rather than leaking S2 score");
   const s2SpecialReject = await guardBox.ctx.fetchDoubanPrecision({
     title: "系列剧", origTitle: "", tmdbId: 99202, imdbId: "", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2
   });
@@ -2895,7 +2909,382 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   );
   assert.equal(Number((yr15Exact - yr15Plus1).toFixed(4)), 4, "15-year exact boundary (365*15 vs 365*15+1) must shift ageAdj from -6 to -10");
 
-  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.3.1 tests passed");
+  // --------------------------------------------------------------------------
+  // 10. v1.3.2 improvements (10A HTML single-source/narrow, 10B season, 10C storage v2, 10D concurrency/savings, 10E doc/ranking/dates/discover)
+  // --------------------------------------------------------------------------
+
+  // 10A. Single-source HTML template & narrow-card badge anti-overlap
+  assert.ok(fs.existsSync(path.join(HTML_DIR, "card-template.html")), "src/html/card-template.html must exist");
+  for (const legacyTpl of ["template-1.html", "template-2.html", "template-3.html"]) {
+    assert.equal(fs.existsSync(path.join(HTML_DIR, legacyTpl)), false, `legacy duplicate ${legacyTpl} must be removed from src/html`);
+  }
+  const narrowCardItem = {
+    id: 91001,
+    type: "tmdb",
+    mediaType: "tv",
+    title: "窄卡防遮挡测试",
+    posterPath: "https://img.test/p91001.jpg",
+    genreTitle: "S37 更至18集 · 豆瓣 8.9 · 今日更新 · 动画"
+  };
+  const tNarrow = runHtmlTemplateCheck("template-1.html", narrowCardItem);
+  tNarrow.triggerLayout({ width: 240, height: 336, fontScale: 1 });
+  assert.equal(tNarrow.elements.epBadge.textContent, "S37 更至18集");
+  assert.equal(tNarrow.elements.rateBadge.textContent, "豆瓣 8.9");
+  assert.equal(tNarrow.elements.epBadge.style.display, "block");
+  assert.equal(tNarrow.elements.rateBadge.style.display, "block");
+
+  tNarrow.triggerLayout({ width: 170, height: 250, fontScale: 1.1 });
+  assert.equal(tNarrow.elements.epBadge.textContent, "S37·18集", "medium-narrow card must compact ep badge");
+  assert.equal(tNarrow.elements.rateBadge.textContent, "豆 8.9", "medium-narrow card must compact rate badge");
+  assert.equal(tNarrow.elements.epBadge.style.display, "block");
+  assert.equal(tNarrow.elements.rateBadge.style.display, "block");
+
+  tNarrow.triggerLayout({ width: 125, height: 190, fontScale: 1.35 });
+  assert.equal(tNarrow.elements.epBadge.style.display, "none", "extreme-narrow card must hide epBadge to prevent overlap");
+  assert.equal(tNarrow.elements.rateBadge.textContent, "豆 8.9");
+  assert.equal(tNarrow.elements.rateBadge.style.display, "block");
+  assert.ok(tNarrow.elements.meta.textContent.includes("S37·18集"), `extreme-narrow card must fold ep into #meta, got ${tNarrow.elements.meta.textContent}`);
+
+  // 10B. Unified season parsing, IMDb/Pool leak prevention, and Ch3 loop continuation
+  const v132SeasonBox = createCatalogSandbox(IOS_JS, {
+    onHttpPost: async (url) => {
+      if (url.includes("tt9910011") || url.includes("tt9910012")) {
+        return { status: 200, data: { id: "https://api.douban.com/v2/movie/99100", title: "测试剧 第二季 OVA", rating: { average: "9.0", numRaters: 2000 } } };
+      }
+      return emptyImdbPost();
+    },
+    onHttpGet: async (url) => {
+      if (url.includes("subject_suggest?q=tt9910013")) {
+        return {
+          status: 200,
+          data: [
+            { id: "5011", title: "续作剧", year: PREV_2_YEAR, episode: "10" },
+            { id: "5012", title: "续作剧 第二季", year: CUR_YEAR, episode: "12" }
+          ]
+        };
+      }
+      if (url.includes("subject_abstract?subject_id=5012")) {
+        return { status: 200, data: { subject: { title: "续作剧 第二季", rate: "8.7", episodes_count: "12" } } };
+      }
+      if (url.includes("rexxar/api/v2/search/weixin") && url.includes(encodeURIComponent("测试剧A"))) {
+        return { status: 200, data: { subjects: { items: [{ target: { id: "5010", type: "tv", title: "测试剧A", year: CUR_YEAR, rating: { value: 7.8, count: 900 } } }] } } };
+      }
+      if (url.includes("rexxar/api/v2/search/weixin") && url.includes(encodeURIComponent("追分剧"))) {
+        return {
+          status: 200,
+          data: {
+            subjects: {
+              items: [{ target: { id: "5020", type: "tv", title: "追分剧", year: PREV_2_YEAR, rating: { value: 7.1, count: 1000 } } }]
+            }
+          }
+        };
+      }
+      if (url.includes(`subject_suggest?q=${encodeURIComponent("追分剧 第二季")}`)) {
+        return { status: 200, data: [{ id: "5021", title: "追分剧", year: PREV_2_YEAR, episode: "10" }] };
+      }
+      if (url.includes(`subject_suggest?q=${encodeURIComponent("追分剧 第2季")}`)) {
+        return { status: 200, data: [{ id: "5022", title: "追分剧 第2季", year: CUR_YEAR, episode: "12" }] };
+      }
+      if (url.includes("subject_abstract?subject_id=5022")) {
+        return { status: 200, data: { subject: { title: "追分剧 第2季", rate: "9.0", episodes_count: "12" } } };
+      }
+      return emptyDoubanGet(url);
+    }
+  });
+  // IMDb returning S2 OVA for S1 must reject 9.0 and fall through to Ch2's real S1 7.8 (or null if absent)
+  const imdbOvaFallback = await v132SeasonBox.ctx.fetchDoubanPrecision({
+    title: "测试剧A", origTitle: "", tmdbId: 9910011, imdbId: "tt9910011", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 1
+  });
+  assert.equal(imdbOvaFallback && imdbOvaFallback.score, 7.8, "rejected IMDb S2 OVA must fall through to Ch2 S1 7.8");
+  const imdbOvaNoOther = await v132SeasonBox.ctx.fetchDoubanPrecision({
+    title: "测试剧B", origTitle: "", tmdbId: 9910012, imdbId: "tt9910012", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 1
+  });
+  assert.equal(imdbOvaNoOther, null, "rejected IMDb S2 OVA with no S1 match must return null (not 9.0)");
+  // IMDb suggest picks exact S2 entry over S1 when multiple seasons appear
+  const imdbSugS2 = await v132SeasonBox.ctx.fetchDoubanPrecision({
+    title: "续作剧", origTitle: "", tmdbId: 9910013, imdbId: "tt9910013", firstYear: PREV_2_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2
+  });
+  assert.equal(imdbSugS2 && imdbSugS2.score, 8.7);
+  assert.equal(imdbSugS2 && imdbSugS2.scoreExactSeason, true);
+  // Pool S2 & Special isolation
+  v132SeasonBox.ctx.upsertDoubanPool("池测试剧 第2季", "PoolShow", "tv", { score: 8.9, airedEp: 8, year: CUR_YEAR, inHotPool: true });
+  v132SeasonBox.ctx.upsertDoubanPool("池测试剧 特别篇", "PoolShow", "tv", { score: 9.2, airedEp: 1, year: CUR_YEAR, inHotPool: true });
+  assert.equal(v132SeasonBox.ctx.lookupDoubanPool("池测试剧", "PoolShow", CUR_YEAR, CUR_YEAR, "tv", 1), null, "Pool S2/Special must NOT leak into S1");
+  v132SeasonBox.ctx.upsertDoubanPool("池测试剧", "PoolShow", "tv", { score: 7.6, airedEp: 12, year: CUR_YEAR, inHotPool: true });
+  assert.equal(v132SeasonBox.ctx.lookupDoubanPool("池测试剧", "PoolShow", CUR_YEAR, CUR_YEAR, "tv", 1).score, 7.6, "S1 real entry must coexist cleanly with S2 & Special");
+  assert.equal(v132SeasonBox.ctx.lookupDoubanPool("池测试剧", "PoolShow", CUR_YEAR, CUR_YEAR, "tv", 2).score, 8.9);
+  // Numeral & classifyTitleSeason edge cases
+  assert.equal(v132SeasonBox.ctx.classifyTitleSeason("美国恐怖故事 第十二季", 12, "美国恐怖故事"), "exact");
+  assert.equal(v132SeasonBox.ctx.classifyTitleSeason("美国恐怖故事 第十二季", 1, "美国恐怖故事"), "wrong_season");
+  assert.equal(v132SeasonBox.ctx.classifyTitleSeason("测试剧 第0季", 1, "测试剧"), "non_regular");
+  assert.equal(v132SeasonBox.ctx.classifyTitleSeason("Show Season 0", 1, "Show"), "non_regular");
+  assert.equal(v132SeasonBox.ctx.classifyTitleSeason("Show Season 2 Part 1", 2, "Show"), "exact");
+  assert.equal(v132SeasonBox.ctx.classifyTitleSeason("Show Season 2 Part 1", 1, "Show"), "wrong_season");
+  assert.equal(v132SeasonBox.ctx.classifyTitleSeason("测试剧 第一季 第二季", 2, "测试剧"), "ambiguous");
+  assert.equal(v132SeasonBox.ctx.unifyNumerals("Gen V"), "Gen V", "Roman V must not rewrite unrelated titles");
+  // Ch3 upgrade continues past skipped unseasoned variant to next season variant
+  v132SeasonBox.ctx.upsertDoubanPool("追分剧", "", "tv", { score: 7.1, year: PREV_2_YEAR });
+  const ch3ContRes = await v132SeasonBox.ctx.fetchDoubanPrecision({
+    title: "追分剧", origTitle: "", tmdbId: 9910020, imdbId: "", firstYear: PREV_2_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2
+  });
+  assert.equal(ch3ContRes && ch3ContRes.score, 9.0, "Ch3 upgrade must advance to second variant when first yields only series entry");
+  assert.equal(ch3ContRes && ch3ContRes.scoreExactSeason, true);
+
+  // 10C. Storage v2 races, hung set, memory cap on reads, and category TTL cap
+  // 1) Expired snapshot read must NOT delete concurrent VM B refresh
+  const expRaceMap = new Map();
+  let expRaceRemoved = false;
+  expRaceMap.set("jcc_cinema_db_v2:m:tmdb:77010", JSON.stringify({ s: 5.5, y: PREV_1_YEAR, t: Date.now() - 25 * 3600 * 1000 }));
+  const expRaceBox = createCatalogSandbox(IOS_JS, {
+    storage: {
+      get: async (k) => {
+        const snap = expRaceMap.get(k) || null;
+        await delay(15);
+        return snap;
+      },
+      set: (k, v) => { expRaceMap.set(k, v); },
+      remove: (k) => { expRaceRemoved = true; expRaceMap.delete(k); }
+    }
+  });
+  const expReadPromise = expRaceBox.ctx.readPersistedScore("m:tmdb:77010");
+  await delay(3);
+  expRaceMap.set("jcc_cinema_db_v2:m:tmdb:77010", JSON.stringify({ s: 8.8, y: CUR_YEAR, t: Date.now() }));
+  assert.equal(await expReadPromise, null);
+  await delay(10);
+  assert.equal(expRaceRemoved, false, "expired read must NOT call remove() and clobber VM B write");
+  assert.equal(JSON.parse(expRaceMap.get("jcc_cinema_db_v2:m:tmdb:77010")).s, 8.8);
+
+  // 2) Slow storage read (<250ms) returning stale snapshot must return newer PERSIST_SCORE_MAP score
+  const staleRaceBox = createCatalogSandbox(IOS_JS, {
+    storage: {
+      get: async () => {
+        await delay(20);
+        return JSON.stringify({ s: 6.1, y: CUR_YEAR, t: Date.now() - 20000 });
+      },
+      set: () => {},
+      remove: () => {}
+    }
+  });
+  const staleRaceP = staleRaceBox.ctx.readPersistedScore("m:tmdb:77011");
+  await delay(5);
+  staleRaceBox.ctx.savePersistedScore("m:tmdb:77011", 9.1, CUR_YEAR);
+  const staleRaceRes = await staleRaceP;
+  assert.equal(staleRaceRes && staleRaceRes.s, 9.1, "in-flight stale read must return newer memory score 9.1");
+
+  // 3) Rejected index read must NOT overwrite existing index
+  const rejIdxStore = new Map();
+  const existingIdxPayload = JSON.stringify({ v: 2, entries: { "m:tmdb:77000": Date.now() } });
+  rejIdxStore.set("jcc_cinema_db_v2_idx", existingIdxPayload);
+  const rejIdxBox = createCatalogSandbox(IOS_JS, {
+    storage: {
+      get: async (k) => {
+        if (k === "jcc_cinema_db_v2_idx") throw new Error("idx read rejected");
+        return rejIdxStore.get(k) || null;
+      },
+      set: (k, v) => { rejIdxStore.set(k, v); },
+      remove: () => {}
+    }
+  });
+  rejIdxBox.ctx.savePersistedScore("m:tmdb:77001", 8.2, CUR_YEAR);
+  await rejIdxBox.ctx.flushPersistedScores(1000);
+  assert.equal(rejIdxStore.get("jcc_cinema_db_v2_idx"), existingIdxPayload, "rejected index read must preserve pre-existing index");
+
+  // 4) Hung storage.set must timeout (400ms) and keep subsequent flushes working
+  const hungSetMap = new Map();
+  const hungSetBox = createCatalogSandbox(IOS_JS, {
+    storage: {
+      get: (k) => hungSetMap.get(k) || null,
+      set: (k, v) => {
+        if (k === "jcc_cinema_db_v2:m:tmdb:77020") return new Promise(() => {});
+        hungSetMap.set(k, v);
+      },
+      remove: () => {}
+    }
+  });
+  const tHangSetStart = Date.now();
+  hungSetBox.ctx.savePersistedScore("m:tmdb:77020", 7.9, CUR_YEAR);
+  await hungSetBox.ctx.flushPersistedScores(1500);
+  assert.ok((Date.now() - tHangSetStart) < 1200, "hung storage.set must time out cleanly without wedging queue");
+  hungSetBox.ctx.savePersistedScore("m:tmdb:77021", 8.5, CUR_YEAR);
+  await hungSetBox.ctx.flushPersistedScores(1000);
+  assert.equal(JSON.parse(hungSetMap.get("jcc_cinema_db_v2:m:tmdb:77021")).s, 8.5, "flush queue must stay healthy after hung set");
+
+  // 5) Reading >300 entries respects 300-entry PERSIST_SCORE_MAP cap
+  const bigReadMap = new Map();
+  const baseReadTs = Date.now();
+  for (let i = 0; i < 305; i++) {
+    bigReadMap.set(`jcc_cinema_db_v2:m:tmdb:${78000 + i}`, JSON.stringify({ s: 8.0, y: CUR_YEAR, t: baseReadTs - 5000 + i }));
+  }
+  const bigReadBox = createCatalogSandbox(IOS_JS, {
+    storage: { get: (k) => bigReadMap.get(k) || null, set: () => {}, remove: () => {} }
+  });
+  for (let i = 0; i < 305; i++) {
+    await bigReadBox.ctx.readPersistedScore(`m:tmdb:${78000 + i}`);
+  }
+  assert.equal(bigReadBox.evalInSandbox("PERSIST_SCORE_MAP.size"), 300, "PERSIST_SCORE_MAP cap must apply on read path too");
+
+  // 6) Category cache TTL capped to near-expiry persisted remaining TTL
+  const catTtlStore = makeBackingStorage(false);
+  catTtlStore.rawMap.set("jcc_cinema_db_v2:m:tmdb:1001", JSON.stringify({ s: 8.4, y: CUR_YEAR, t: Date.now() - (24 * 3600 * 1000 - 1500) }));
+  const catTtlBox = createCatalogSandbox(IOS_JS, {
+    storage: catTtlStore.api,
+    onHttpGet: emptyDoubanGet
+  });
+  await catTtlBox.ctx.overseasMovieLatest({});
+  const nearCatTtl = catTtlBox.evalInSandbox('CATEGORY_CACHE.get("cat:overseasMovie:movie:rall:v8:hot_recent:p1").ttl');
+  assert.ok(nearCatTtl > 0 && nearCatTtl <= 1500, `CATEGORY_CACHE ttl must respect near-expiry persist ttl <= 1500ms, got ${nearCatTtl}`);
+
+  // 10D. Concurrency queue-wait separation, region warmup trimming, conditional needEp, all-timeout fallback
+  const sem = v132SeasonBox.ctx.createSemaphore(3, 30000, 1500);
+  const semOut = await Promise.all(
+    Array.from({ length: 12 }, (_, idx) => sem(() => delay(40).then(() => idx + 1), 100))
+  );
+  assert.deepEqual(semOut, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "execTimeoutMs must start after dequeue so waves 3-4 do not starve");
+
+  const jpWarmBox = createCatalogSandbox(IOS_JS);
+  await jpWarmBox.ctx.overseasDramaLatest({ region: "jp" });
+  const warmUrls = jpWarmBox.httpCalls.filter((c) => c.url.includes("recommend") || c.url.includes("subject_collection")).map((c) => decodeURIComponent(c.url));
+  assert.equal(warmUrls.length, 2, `JP drama must trigger only 2 warmup batches, got ${warmUrls}`);
+  assert.ok(warmUrls.some((u) => u.includes("日本")) && warmUrls.some((u) => u.includes("tv_japanese")));
+  assert.ok(!warmUrls.some((u) => u.includes("韩国") || u.includes("欧美") || u.includes("tv_american") || u.includes("tv_korean")));
+
+  // Complete TMDB episode info + subject_abstract score skips redundant rexxar tv detail GET
+  const skipRexBox = createCatalogSandbox(IOS_JS, {
+    onTmdbGet: async (apiPath) => {
+      if (apiPath === "discover/tv") {
+        return { results: [{ id: 79001, name: "完整集数美剧", original_name: "Full Ep Show", origin_country: ["US"], first_air_date: DAYS_20_AGO, popularity: 120, vote_count: 80, vote_average: 7.9, genre_ids: [18], poster_path: "/p79001.jpg" }] };
+      }
+      if (apiPath === "tv/79001") {
+        return {
+          id: 79001, name: "完整集数美剧", original_name: "Full Ep Show", first_air_date: DAYS_20_AGO, status: "Returning Series",
+          last_episode_to_air: { season_number: 1, episode_number: 8, air_date: DAYS_20_AGO },
+          seasons: [{ season_number: 1, episode_count: 8 }], external_ids: {}, images: { backdrops: [], posters: [{ file_path: "/p79001.jpg", iso_639_1: null, width: 1000 }] }
+        };
+      }
+      return { results: [] };
+    },
+    onHttpGet: async (url) => {
+      if (url.includes("subject_suggest")) return { status: 200, data: [{ id: "7901", title: "完整集数美剧", year: CUR_YEAR, episode: "8" }] };
+      if (url.includes("subject_abstract?subject_id=7901")) return { status: 200, data: { subject: { title: "完整集数美剧", rate: "8.3", episodes_count: "8" } } };
+      return emptyDoubanGet(url);
+    }
+  });
+  const skipRexOut = await skipRexBox.ctx.overseasDramaLatest({});
+  assert.equal(skipRexOut[0].rating, 8.3);
+  assert.equal(
+    skipRexBox.httpCalls.some((c) => c.url.includes("rexxar/api/v2/tv/79001")),
+    false,
+    "overseas TV with complete TMDB episodes + abstract score must skip extra rexxar detail GET"
+  );
+
+  // All-detail-timeout fallback in overseasMovieLatest retains non-zh candidates and skips CATEGORY_CACHE
+  const mvFallbackBox = createCatalogSandbox(IOS_JS, {
+    onTmdbGet: async (apiPath, params) => {
+      if (apiPath === "discover/movie") {
+        if (params.with_origin_country === "CN") return { results: [] };
+        return {
+          results: [
+            { id: 79101, title: "海外保底片", original_title: "Fallback En", original_language: "en", release_date: DAYS_10_AGO, popularity: 120, vote_count: 80, vote_average: 7.7, genre_ids: [18], poster_path: "/m79101.jpg" },
+            { id: 79102, title: "华语片疑似", original_title: "Fallback Zh", original_language: "zh", release_date: DAYS_10_AGO, popularity: 130, vote_count: 90, vote_average: 7.9, genre_ids: [18], poster_path: "/m79102.jpg" }
+          ]
+        };
+      }
+      if (/^movie\/7910[12]$/.test(apiPath)) throw new Error("detail timeout");
+      return { results: [] };
+    },
+    onHttpGet: emptyDoubanGet,
+    onHttpPost: emptyImdbPost
+  });
+  const mvFallbackRes = await mvFallbackBox.ctx.overseasMovieLatest({});
+  assert.deepEqual(Array.from(mvFallbackRes, (x) => x.id), [79101], "all-detail-timeout must degrade to non-zh candidates");
+  assert.equal(mvFallbackBox.evalInSandbox("CATEGORY_CACHE.size"), 0, "degraded fallback list must NOT be cached");
+
+  // 10E. Documentary default top_rated, TV latest_update +8 by preScore, invalid calendar date in VideoItem, Discover failure recovery
+  const docDefBox = createCatalogSandbox(IOS_JS);
+  await docDefBox.ctx.documentaryLatest({});
+  assert.ok(
+    docDefBox.tmdbCalls.some((c) => c.path.startsWith("discover/") && c.params && c.params.sort_by === "vote_average.desc"),
+    "documentaryLatest default sort_mode must query vote_average.desc"
+  );
+
+  const l20New = Array.from({ length: 20 }, (_, i) => ({
+    id: 80100 + i, name: `新剧${i}`, original_name: `New ${i}`, origin_country: ["US"],
+    first_air_date: bjDateShift(-2), popularity: 100 - i, vote_count: 50, vote_average: 7.5, genre_ids: [18], poster_path: `/p${80100 + i}.jpg`
+  }));
+  const l10LowOld = Array.from({ length: 10 }, (_, i) => ({
+    id: 80200 + i, name: `冷门老剧${i}`, original_name: `Low Old ${i}`, origin_country: ["US"],
+    first_air_date: `${PREV_2_YEAR}-01-0${(i % 9) + 1}`, popularity: 5, vote_count: 10, vote_average: 6.5, genre_ids: [18], poster_path: `/p${80200 + i}.jpg`
+  }));
+  const lHighHotOld = {
+    id: 80299, name: "头部热门老剧", original_name: "Top Hot Old", origin_country: ["US"],
+    first_air_date: "2018-01-01", popularity: 500, vote_count: 900, vote_average: 8.8, genre_ids: [18], poster_path: "/p80299.jpg"
+  };
+  const lAllMap = new Map(l20New.concat(l10LowOld, [lHighHotOld]).map((x) => [x.id, x]));
+  const latestHotBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onHttpGet: emptyDoubanGet,
+    onHttpPost: emptyImdbPost,
+    onTmdbGet: async (apiPath) => {
+      if (apiPath === "discover/tv") return { results: l20New.concat(l10LowOld, [lHighHotOld]) };
+      if (/^tv\/80\d+$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const s = lAllMap.get(id);
+        const air = id === 80299 ? TODAY : bjDateShift(-15);
+        return {
+          id, name: s.name, original_name: s.original_name, first_air_date: s.first_air_date, status: "Returning Series",
+          last_episode_to_air: { season_number: 1, episode_number: 5, air_date: air },
+          seasons: [{ season_number: 1, episode_count: 10 }], external_ids: {},
+          images: { backdrops: [], posters: [{ file_path: s.poster_path, iso_639_1: null, width: 1000 }] }
+        };
+      }
+      if (/^tv\/80\d+\/season\/1$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const air = id === 80299 ? TODAY : bjDateShift(-15);
+        return { episodes: [{ episode_number: 5, air_date: air }] };
+      }
+      return { results: [] };
+    }
+  });
+  const latestHotRes = await latestHotBox.ctx.overseasDramaLatest({ sort_mode: "latest_update" });
+  assert.equal(latestHotRes[0].id, 80299, "TV latest_update +8 must pick highest preScore hot show across tail and rank #1");
+
+  const badDateItem = v132SeasonBox.ctx.buildVideoItem(
+    { raw: { id: 80301, release_date: "2026-02-30", vote_count: 50, vote_average: 7.5, genre_ids: [18] }, title: "坏日期电影" },
+    "movie", null, null, { today: TODAY, yest: YEST }
+  ).item;
+  assert.equal(badDateItem.releaseDate, "", "invalid calendar date '2026-02-30' must be stripped from releaseDate");
+  assert.equal(badDateItem.genreTitle.includes("02.30"), false, "invalid calendar date must not render as 02.30上映");
+
+  let discFailOnce = true;
+  const discFailBox = createCatalogSandbox(IOS_JS, {
+    onTmdbGet: async (apiPath, params) => {
+      if (apiPath === "discover/movie") {
+        if (params.with_origin_country === "CN") return { results: [] };
+        if (params.sort_by === "primary_release_date.desc" && discFailOnce) {
+          discFailOnce = false;
+          throw new Error("discover timeout");
+        }
+        if (params.sort_by === "primary_release_date.desc") {
+          return { results: [{ id: 80402, title: "恢复最新电影", original_title: "Rec Latest", release_date: TODAY, popularity: 90, vote_count: 40, vote_average: 7.8, genre_ids: [18], poster_path: "/m80402.jpg" }] };
+        }
+        return { results: [{ id: 80401, title: "热门电影", original_title: "Hot Movie", release_date: DAYS_10_AGO, popularity: 120, vote_count: 80, vote_average: 7.5, genre_ids: [18], poster_path: "/m80401.jpg" }] };
+      }
+      if (/^movie\/8040[12]$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        return { id, title: "M", origin_country: ["US"], vote_average: 7.5, vote_count: 50, imdb_id: "", images: { backdrops: [], posters: [{ file_path: `/m${id}.jpg`, iso_639_1: null, width: 1000 }] } };
+      }
+      return { results: [] };
+    },
+    onHttpGet: emptyDoubanGet,
+    onHttpPost: emptyImdbPost
+  });
+  const df1 = await discFailBox.ctx.overseasMovieLatest({});
+  assert.deepEqual(Array.from(df1, (x) => x.id), [80401]);
+  assert.equal(discFailBox.evalInSandbox("CATEGORY_CACHE.size"), 0, "primary discover failure must NOT cache partial list");
+  const df2 = await discFailBox.ctx.overseasMovieLatest({});
+  assert.ok(df2.some((x) => x.id === 80402), "retry after discover failure must recover latest track");
+
+  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.3.2 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);

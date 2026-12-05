@@ -296,7 +296,7 @@
           },
           {
             "key": "sort_mode",
-            "value": "hot_recent"
+            "value": "top_rated"
           }
         ],
         "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",

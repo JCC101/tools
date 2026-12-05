@@ -23,29 +23,120 @@ try:
 except ImportError:
     fcntl = None
 
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
 SRC_DIR = BASE_DIR / "src"
 HTML_DIR = SRC_DIR / "html"
+HTML_BASE_TEMPLATE = HTML_DIR / "card-template.html"
 DIST_DIR = BASE_DIR / "dist"
 CUSTOM_ICON_PATH = SRC_DIR / "icon.png"
 
+_COVER_POSTER_FIRST_JS = (
+    "    var rawList=[item.posterPath,item.detailPoster,item.coverUrl,item.backdropPath];\n"
+    "    if(Array.isArray(item.backdropPaths)){\n"
+    "      for(var b=0;b<item.backdropPaths.length;b++){\n"
+    "        rawList.push(item.backdropPaths[b]);\n"
+    "      }\n"
+    "    }"
+)
+_COVER_BACKDROP_FIRST_JS = (
+    "    var rawList=[item.backdropPath];\n"
+    "    if(Array.isArray(item.backdropPaths)){\n"
+    "      for(var b=0;b<item.backdropPaths.length;b++){\n"
+    "        rawList.push(item.backdropPaths[b]);\n"
+    "      }\n"
+    "    }\n"
+    "    rawList.push(item.coverUrl,item.posterPath,item.detailPoster);"
+)
+
+HTML_TEMPLATE_SPECS = {
+    "template-1.html": {
+        "__COMMENT_LABEL__": "私人影院 · 暗夜影院极简风 (2:3 竖版海报卡)",
+        "__WIDGET_META__": "type=rail; height=336; item-ratio=2:3",
+        "__TITLE__": "私人影院 · 竖版海报卡",
+        "__BG_COLOR__": "#0e1117",
+        "__DEFAULT_W__": "224",
+        "__DEFAULT_H__": "336",
+        "__PILL_INSET__": "10",
+        "__SHADE_BG__": "linear-gradient(180deg,rgba(6,8,12,.42) 0%,transparent 22%,transparent 48%,rgba(6,8,12,.28) 68%,rgba(6,8,12,.92) 100%)",
+        "__TITLE_CSS__": 'margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#f8fafc;text-shadow:0 2px 12px rgba(0,0,0,.72);max-height:48px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;word-break:break-word',
+        "__COVER_LIST_JS__": _COVER_POSTER_FIRST_JS,
+        "__PAD_RATIO__": "0.068",
+        "__TITLE_SIZE_EXPR__": "Math.min(23,Math.max(15,w*0.086))",
+        "__TITLE_MAX_H_JS__": "    el('title').style.maxHeight=Math.round(titleSz*2.48)+'px';",
+        "__LOGO_H_RATIO__": "0.14",
+    },
+    "template-2.html": {
+        "__COMMENT_LABEL__": "私人影院 · 暗夜影院极简风 (16:9 宽幅剧照卡)",
+        "__WIDGET_META__": "type=rail; height=216; item-ratio=16:9",
+        "__TITLE__": "私人影院 · 宽幅剧照卡",
+        "__BG_COLOR__": "#0d1016",
+        "__DEFAULT_W__": "384",
+        "__DEFAULT_H__": "216",
+        "__PILL_INSET__": "12",
+        "__SHADE_BG__": "linear-gradient(180deg,rgba(6,8,12,.42) 0%,transparent 24%,transparent 42%,rgba(6,8,12,.28) 65%,rgba(6,8,12,.92) 100%)",
+        "__TITLE_CSS__": 'margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#f8fafc;text-shadow:0 2px 12px rgba(0,0,0,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis',
+        "__COVER_LIST_JS__": _COVER_BACKDROP_FIRST_JS,
+        "__PAD_RATIO__": "0.045",
+        "__TITLE_SIZE_EXPR__": "Math.min(25,Math.max(16,h*0.105))",
+        "__TITLE_MAX_H_JS__": "",
+        "__LOGO_H_RATIO__": "0.2",
+    },
+    "template-3.html": {
+        "__COMMENT_LABEL__": "私人影院 · 暗夜影院极简风 (4:3 影院画廊卡)",
+        "__WIDGET_META__": "type=rail; height=256; item-ratio=4:3",
+        "__TITLE__": "私人影院 · 影院画廊卡",
+        "__BG_COLOR__": "#0c0f15",
+        "__DEFAULT_W__": "341",
+        "__DEFAULT_H__": "256",
+        "__PILL_INSET__": "12",
+        "__SHADE_BG__": "linear-gradient(180deg,rgba(6,8,12,.42) 0%,transparent 24%,transparent 42%,rgba(6,8,12,.28) 65%,rgba(6,8,12,.92) 100%)",
+        "__TITLE_CSS__": 'margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#f8fafc;text-shadow:0 2px 12px rgba(0,0,0,.72);max-height:52px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;word-break:break-word',
+        "__COVER_LIST_JS__": _COVER_BACKDROP_FIRST_JS,
+        "__PAD_RATIO__": "0.05",
+        "__TITLE_SIZE_EXPR__": "Math.min(25,Math.max(16,h*0.095))",
+        "__TITLE_MAX_H_JS__": "    el('title').style.maxHeight=Math.round(titleSz*2.45)+'px';",
+        "__LOGO_H_RATIO__": "0.19",
+    },
+}
+
+
+def render_html_template(tpl_name: str, base_html: str) -> bytes:
+    spec = HTML_TEMPLATE_SPECS[tpl_name]
+    out = base_html
+    for token, value in spec.items():
+        out = out.replace(token, value)
+    leftover = re.findall(r"__[A-Z0-9_]+__", out)
+    if leftover:
+        raise ValueError(f"{tpl_name}: unresolved template placeholder tokens: {leftover}")
+    return out.encode("utf-8")
+
 
 def _normalize_base_url(raw_url: str) -> str:
-    """Validate and normalize an HTTPS base URL without whitespace, control chars, userinfo, query, fragment, or invalid port."""
+    """Validate and normalize an HTTPS base URL without whitespace, control chars, userinfo, query, fragment, traversal, bad host, or bad percent-encoding."""
     if not isinstance(raw_url, str) or not raw_url:
         raise ValueError(f"invalid --base-url (must be non-empty HTTPS URL): {raw_url!r}")
     if re.search(r"[\s\x00-\x1f\x7f?#\\]", raw_url):
         raise ValueError(f"invalid --base-url (forbidden whitespace/control/?/#/backslash): {raw_url!r}")
+    if re.search(r"%(?![0-9A-Fa-f]{2})", raw_url):
+        raise ValueError(f"invalid --base-url (malformed percent-encoding): {raw_url!r}")
     normalized = raw_url.rstrip("/")
     parts = urlsplit(normalized)
     if parts.scheme != "https" or not parts.netloc or parts.username is not None or parts.password is not None:
         raise ValueError(f"invalid --base-url (must be https:// without credentials): {raw_url!r}")
     hostname = parts.hostname
-    if not hostname or re.search(r"[\s\x00-\x1f\x7f/?#@\\]", hostname):
+    if (
+        not hostname
+        or ".." in hostname
+        or hostname.startswith(".")
+        or hostname.endswith(".")
+        or re.search(r"[\s\x00-\x1f\x7f/?#@\\]", hostname)
+    ):
         raise ValueError(f"invalid --base-url hostname: {raw_url!r}")
+    if ".." in parts.path.split("/"):
+        raise ValueError(f"invalid --base-url path traversal '..': {raw_url!r}")
     try:
         port = parts.port
     except ValueError as exc:
@@ -63,10 +154,19 @@ def _validate_asset_url(url: object, expected_base: str, filename: str, label: s
         not re.search(r"[\s\x00-\x1f\x7f?#\\]", url),
         f"{label}: URL contains forbidden whitespace/control/?/#/backslash: {url!r}",
     )
+    _require(
+        not re.search(r"%(?![0-9A-Fa-f]{2})", url),
+        f"{label}: URL contains malformed percent-encoding: {url!r}",
+    )
     parts = urlsplit(url)
     _require(parts.scheme == "https", f"{label}: URL must use https: {url!r}")
     _require(parts.username is None and parts.password is None, f"{label}: URL must not embed credentials: {url!r}")
-    _require(bool(parts.hostname), f"{label}: URL missing hostname: {url!r}")
+    hostname = parts.hostname
+    _require(
+        bool(hostname) and ".." not in hostname and not hostname.startswith(".") and not hostname.endswith("."),
+        f"{label}: URL invalid hostname: {url!r}",
+    )
+    _require(".." not in parts.path.split("/"), f"{label}: URL contains path traversal '..': {url!r}")
     try:
         port = parts.port
     except ValueError as exc:
@@ -384,10 +484,10 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                         "name": "sort_mode",
                         "title": "排序方式",
                         "type": "enumeration",
-                        "value": "hot_recent",
+                        "value": "top_rated",
                         "enumOptions": [
-                            {"title": "近期热门+豆瓣综合（推荐）", "value": "hot_recent"},
                             {"title": "高分优选（豆瓣 / TMDB）", "value": "top_rated"},
+                            {"title": "近期热门+豆瓣综合（推荐）", "value": "hot_recent"},
                             {"title": "最新上线倒序", "value": "latest_update"},
                         ],
                     },
@@ -653,9 +753,22 @@ def validate_rex_package(
             referenced_fns == set(modules_by_fn.keys()),
             f"{rex_path.name}: layout must cover all 10 modules, missing={set(modules_by_fn.keys()) - referenced_fns}",
         )
-        html_members = [n for n in names if n.startswith("rex-html/")]
+        html_members = sorted(n for n in names if n.startswith("rex-html/"))
         if expect_html is True:
             _require(len(html_members) == 3, f"{rex_path.name}: expected 3 rex-html templates, got {html_members}")
+            has_node = bool(shutil.which("node"))
+            for hm in html_members:
+                html_text = zf.read(hm).decode("utf-8")
+                leftover = re.findall(r"__[A-Z0-9_]+__", html_text)
+                _require(not leftover, f"{rex_path.name}:{hm} unresolved placeholders: {leftover}")
+                m_js = re.search(r"<script>([\s\S]*?)</script>", html_text)
+                _require(bool(m_js), f"{rex_path.name}:{hm} missing inline <script>")
+                if has_node:
+                    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tmp_tpl_js:
+                        tmp_tpl_js.write(m_js.group(1))
+                        tmp_tpl_js.flush()
+                        proc = subprocess.run(["node", "--check", tmp_tpl_js.name], capture_output=True, text=True)
+                        _require(proc.returncode == 0, f"{rex_path.name}:{hm} JS syntax check failed: {proc.stderr.strip()}")
         elif expect_html is False:
             _require(len(html_members) == 0, f"{rex_path.name}: unexpected rex-html templates in tvOS package: {html_members}")
 
@@ -773,6 +886,7 @@ def main(argv: list[str] | None = None) -> None:
     out_dir = Path(args.out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     engine_core = (SRC_DIR / "engine-core.js").read_text(encoding="utf-8")
+    base_card_html = HTML_BASE_TEMPLATE.read_text(encoding="utf-8")
     if CUSTOM_ICON_PATH.exists():
         icon_bytes = CUSTOM_ICON_PATH.read_bytes()
         _validate_png_bytes(icon_bytes, (256, 256))
@@ -860,7 +974,7 @@ def main(argv: list[str] | None = None) -> None:
                 _zip_write_deterministic(zf, f"rex-scripts/{spec['script_name']}", script_code.encode("utf-8"))
                 if spec["include_html"]:
                     for tpl_name in ("template-1.html", "template-2.html", "template-3.html"):
-                        tpl_bytes = (HTML_DIR / tpl_name).read_bytes()
+                        tpl_bytes = render_html_template(tpl_name, base_card_html)
                         _zip_write_deterministic(zf, f"rex-html/{tpl_name}", tpl_bytes)
 
             meta_obj = validate_rex_package(
