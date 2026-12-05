@@ -1,7 +1,7 @@
 {
   "title": "私人影院 · JCC101",
   "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：9大精品分类（TMDB + 豆瓣双源引擎）",
-  "icon": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/icon.png",
+  "icon": "https://raw.githubusercontent.com/JCC101/tools/v1.2.5/Rex/cinema/dist/icon.png",
   "widgets": [
     {
       "id": "jcc.private.cinema",
@@ -10,7 +10,7 @@
       "requiredVersion": "0.0.1",
       "version": "1.2.5",
       "author": "JCC101",
-      "url": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js"
+      "url": "https://raw.githubusercontent.com/JCC101/tools/v1.2.5/Rex/cinema/dist/jcc.private.cinema.js"
     },
     {
       "id": "jcc.private.cinema.tv",
@@ -19,7 +19,7 @@
       "requiredVersion": "0.0.1",
       "version": "1.2.5",
       "author": "JCC101",
-      "url": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.tv.js"
+      "url": "https://raw.githubusercontent.com/JCC101/tools/v1.2.5/Rex/cinema/dist/jcc.private.cinema.tv.js"
     }
   ]
 }
