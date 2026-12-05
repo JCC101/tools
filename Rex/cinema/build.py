@@ -25,7 +25,7 @@ except ImportError:
 
 VERSION = "1.3.2"
 AUTHOR = "JCC101"
-RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/10416c2c3ec1e101de4b026eea0f39c5da04f257/Rex/cinema/dist"
+RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/ebaae99007e5df757227b9494b5ae132cff4c45e/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
 SRC_DIR = BASE_DIR / "src"
 HTML_DIR = SRC_DIR / "html"
