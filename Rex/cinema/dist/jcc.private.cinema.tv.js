@@ -1,14 +1,14 @@
-// 私人影院数据模块 (jcc.private.cinema.tv) v1.2.4 · tvOS 原生巨幕版
+// 私人影院数据模块 (jcc.private.cinema.tv) v1.2.5 · tvOS 原生巨幕版
 // 作者：JCC101
 
 WidgetMetadata = {
   "id": "jcc.private.cinema.tv",
   "title": "私人影院 (tvOS)",
-  "description": "作者：JCC101｜v1.2.4 Apple TV 原生巨幕版：9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
+  "description": "作者：JCC101｜v1.2.5 Apple TV 原生巨幕版：9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
   "author": "JCC101",
   "site": "https://www.themoviedb.org",
   "icon": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/icon.png",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "requiredVersion": "0.0.1",
   "modules": [
     {

@@ -811,8 +811,17 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   const html = fs.readFileSync(path.join(HTML_DIR, templateName), "utf8");
   assert.ok(html.includes('name="rex-widget"'), `${templateName} missing rex-widget meta`);
   assert.ok(html.includes('name="rex-artwork" content="palette,bottom-blur"'), `${templateName} missing rex-artwork meta`);
-  assert.match(html, /\.pill-ep\{[^}]*max-width:calc\(/, `${templateName} .pill-ep must cap max-width`);
-  assert.match(html, /\.pill-rate\{[^}]*max-width:calc\(/, `${templateName} .pill-rate must cap max-width`);
+  const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+  assert.ok(styleMatch, `${templateName} missing style block`);
+  const styleCss = styleMatch[1];
+  assert.ok(!styleCss.includes("calc("), `${templateName} style must not use unsupported calc()`);
+  assert.ok(!styleCss.includes("backdrop-filter"), `${templateName} style must not use unsupported backdrop-filter`);
+  for (const pillCls of [".pill", ".pill-ep", ".pill-rate"]) {
+    const ruleMatch = styleCss.match(new RegExp(`\\${pillCls}\\{([^}]*)\\}`));
+    assert.ok(ruleMatch, `${templateName} missing ${pillCls} rule`);
+    assert.ok(!ruleMatch[1].includes("max-width"), `${templateName} ${pillCls} must not set max-width`);
+    assert.ok(!/text-overflow\s*:\s*ellipsis/i.test(ruleMatch[1]), `${templateName} ${pillCls} must not truncate with ellipsis`);
+  }
   assert.ok(!html.includes(".pill-rate.is-local"), `${templateName} must remove dead .is-local rule`);
   const m = html.match(/<script>([\s\S]*?)<\/script>/);
   assert.ok(m, `${templateName} missing inline script`);
@@ -1837,7 +1846,7 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
     `tvOS error log must use [jcc.private.cinema.tv], got: ${tvErrBox.errorLogs.join(" | ")}`
   );
 
-  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.2.4 tests passed");
+  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.2.5 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);
