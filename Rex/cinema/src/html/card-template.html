@@ -129,8 +129,12 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
       if(parseFloat(fixedRate)>0)out.ratingText='TMDB '+fixedRate;
     }
     var rawDate=item.releaseDate?String(item.releaseDate).slice(0,10):'';
-    if(!out.dateText && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)){
-      var today=dateShiftISO(0), yest=dateShiftISO(-1), curYear=today.slice(0,4);
+    var todayISO=dateShiftISO(0);
+    var hasIsoDate=/^\d{4}-\d{2}-\d{2}$/.test(rawDate);
+    var isFutureDate=hasIsoDate && rawDate>todayISO;
+    var isNotPastDate=!hasIsoDate || rawDate>=todayISO;
+    if(!out.dateText && hasIsoDate){
+      var today=todayISO, yest=dateShiftISO(-1), curYear=today.slice(0,4);
       var isTv=(item.mediaType==='tv' || !!out.ep);
       if(isTv){
         if(rawDate===today){out.dateText='今日更新';out.isFresh=true;}
@@ -145,7 +149,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     }else if(!out.dateText && rawDate){
       out.dateText=rawDate;
     }
-    if(out.dateText && !out.ep && !out.ratingText && /(?:上映|开播)$/.test(out.dateText)) out.isUpcoming=true;
+    if(out.dateText && !out.ep && !out.ratingText && (isFutureDate || (isNotPastDate && (/^(?:明日上映|明日开播)$/.test(out.dateText) || /开播$/.test(out.dateText))))) out.isUpcoming=true;
     return out;
   }
   function estimatePillPx(text, sz){

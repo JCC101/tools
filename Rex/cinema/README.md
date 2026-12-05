@@ -82,6 +82,11 @@ python3 -BO Rex/cinema/build.py --base-url https://mirror.example.com/rex/dist -
 REX_DIST_DIR=/tmp/rex-mirror REX_BASE_URL=https://mirror.example.com/rex/dist node Rex/cinema/test-cinema.js
 ```
 
+### `v1.4.2` 联合审查深修与冷启动提速
+- **首屏优先分档调度**：`TMDB_GATE` 与 `DOUBAN_GATE` 全面接入按栏目首屏等级（`Tier 0..5`）+ 精查/详情分级优先级排队，首页轮播（`_priorityTier = 0`）与首屏「高分口碑」「本周追更」优先拿槽并发，不再被后排次要栏目挤慢；扩展队列等待预算消除高延迟超时。
+- **定档/追更/高分口碑/经典边界闭环**：`upcomingReleases` 改为首播轨与回归轨双配额预检 + 详情后有限回补（最多 2 轮/+16 条），支持 `episode_count: 0` 的未来定档季并阻止 `next_episode_to_air` 已知非首集时的误回退；`overseasAnime`/`cnAnime`/`cnVariety`/`overseasVariety` 新剧保护上限与 `detailLimit = 16` 对齐；`classicMasterpieces` 按媒体独立记录已消费 TMDB 页并严格在 `waitForEarlierPages` 后分配与回退、任意起始页冻结会话种子；跨北京时间午夜隔离 `TV_DETAIL_CACHE`、严格窗口缓存与无缝翻页去重集合，海外 TV 在 `extendedLatestTv` 截断前完成详查 `isCN` 与窗口过滤并回补；海外电影 CN 辅助补宽失败同样阻断坏缓存。
+- **豆瓣池抗串分与 Storage v2 全链路版本序列化**：`isOrigTitleCompatible` 去掉冒号前缀误兼容，华语批量池兜底绑定自身原名，存在原名冲突时拒绝空原名候选，统一拒绝 `count: 0` / 非数字 / `< 20` 低票噪分，并支持超 2.2s 迟到预热自动失效缓存；Storage v2 引入单调写序号 `w`、索引快照 `snapshots` 跨 VM 比新自愈、迟到修复重入队列串行落盘与版本化淘汰防护；同步修正 tvOS 跨年日期展示及无评分新片短卡 `isUpcoming` 误判。
+
 ### `v1.4.1` 核心加固与修复
 - **定档与追更语义严检**：`upcomingReleases` 对 TV 增加 `first_air_date.gte` + `air_date.gte` 双轨并与 `nextEpisodeNumber === 1` / 未播常规季日期联动，严防连载老剧普通续播集标为「明日开播」并清除超窗回退与综艺杂项；`weeklyOnAir` 禁用 185 天补宽、为近 3 天更新轨保留独立详情名额并按已播常规集严控 7 天窗口；定档缓存按北京时间换日自动过期、统一 tvOS 跨年日期格式、短卡（`height >= 110`）保留即将上线日期展示。
 - **高分口碑与高分经典精准性**：`recentTopRated` 关闭 455 天跨窗补宽并统一 TV 首播窗口与 `>= 7.0` / `>= 6.5` 门槛；`classicMasterpieces` 混排改为双媒体均衡保留名额、跨北京时间午夜冻结同会话轮换种子、规避稀疏第 1 页回落撞页并豁免老剧年龄衰减。

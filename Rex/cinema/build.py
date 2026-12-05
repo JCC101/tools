@@ -23,7 +23,7 @@ try:
 except ImportError:
     fcntl = None
 
-VERSION = "1.4.1"
+VERSION = "1.4.2"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
