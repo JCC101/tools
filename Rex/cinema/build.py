@@ -16,7 +16,7 @@ from pathlib import Path
 
 VERSION = "1.2.5"
 AUTHOR = "JCC101"
-RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/v1.2.5/Rex/cinema/dist"
+RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/e03f5b4e5d962cf55e9ad09d3108798f2df8ccb2/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
 SRC_DIR = BASE_DIR / "src"
 HTML_DIR = SRC_DIR / "html"
