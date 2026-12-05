@@ -2266,6 +2266,16 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
             }
           };
         }
+        if (url.includes(encodeURIComponent("暗涌"))) {
+          return {
+            status: 200,
+            data: {
+              subjects: {
+                items: [{ target: { id: "97022", type: "tv", title: "暗涌 第二季", year: CUR_YEAR, rating: { value: 0, count: 0 }, episodes_info: "更新至10集" } }]
+              }
+            }
+          };
+        }
         return { status: 200, data: { subjects: { items: [] } } };
       }
       return emptyDoubanGet(url);
@@ -2285,17 +2295,21 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   assert.ok(upgradedShow && upgradedShow.rating === 8.9, `S2 must upgrade series score 7.4 -> season score 8.9, got ${upgradedShow && upgradedShow.rating}`);
   assert.ok(weixinQueries.some((q) => q.includes("多季剧 第2季") || q.includes("多季剧 第二季")), `Channel 2 upgrade must query season name, saw: ${weixinQueries}`);
 
-  // 8D-2: Unrated S2 episodes + Channel 1 series score must NOT write series score into S2 pool bucket
+  // 8D-2: Channel 2 unrated S2 episodes merged with Channel 1 series score must write S2 episodes back with score === null
   s2UpgradeBox.ctx.upsertDoubanPool("暗涌", "", "tv", { score: 7.2, airedEp: 10, totalEp: 10, isFinished: true, year: PREV_1_YEAR });
-  s2UpgradeBox.ctx.upsertDoubanPool("暗涌 第2季", "", "tv", { score: null, airedEp: 10, totalEp: 10, isFinished: true, year: CUR_YEAR });
   const s2NoSeasonPrec = await s2UpgradeBox.ctx.fetchDoubanPrecision({
     title: "暗涌", origTitle: "", imdbId: "tt9702001", firstYear: PREV_1_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2
   });
   assert.equal(s2NoSeasonPrec.score, 7.2);
+  assert.equal(s2NoSeasonPrec.airedEp, 10, "Channel 2 unrated S2 episode count must still merge with Channel 1 series score");
+  assert.equal(s2NoSeasonPrec.exactSeasonMatch, true);
   assert.equal(s2NoSeasonPrec.scoreExactSeason, false);
   const s2PoolCheck = s2UpgradeBox.evalInSandbox('DOUBAN_POOL_INDEX.get("tv:暗涌第2季")');
   const s2NonStrictLeak = s2UpgradeBox.evalInSandbox('DOUBAN_POOL_INDEX.get("tv:暗涌")');
-  assert.ok(!s2PoolCheck || s2PoolCheck.every((e) => e.score === null), "S2 pool key must NEVER absorb series score 7.2");
+  assert.ok(
+    s2PoolCheck && s2PoolCheck.some((e) => e.airedEp === 10 && e.score === null) && s2PoolCheck.every((e) => e.score === null),
+    "S2 pool writeback must record airedEp=10 while keeping score=null"
+  );
   assert.ok(s2NonStrictLeak && s2NonStrictLeak.length === 1 && s2NonStrictLeak[0].year === PREV_1_YEAR, "S2 fallback must NOT overwrite base key");
 
   // 8D-3: Channel 2 403 -> still returns series score 7.5 with NEG_CACHE_TTL_MS (5 min) and recovers after short TTL expires
@@ -2351,7 +2365,8 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   for (const asyncStorageMode of [false, true]) {
     const store = makeBackingStorage(asyncStorageMode);
     let tvEpNow = 12;
-    const mkPersistSandbox = (forbidPrecision) => createCatalogSandbox(IOS_JS, {
+    let coldPrecisionHttpCalls = 0;
+    const mkPersistSandbox = (countPrecision) => createCatalogSandbox(IOS_JS, {
       tmdbDelayMs: 1,
       storage: store.api,
       onTmdbGet: async (apiPath, params) => {
@@ -2384,14 +2399,14 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
         return { results: [] };
       },
       onHttpPost: async (url) => {
-        if (forbidPrecision) throw new Error(`cold restart must NOT hit Douban POST: ${url}`);
+        if (countPrecision) coldPrecisionHttpCalls++;
         if (url.includes("tt8801001")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/8801", rating: { average: "8.3", numRaters: 1500 } } };
         if (url.includes("tt8802001")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/8802", title: "冷启动S1剧", rating: { average: "8.6", numRaters: 1200 }, attrs: { episodes: ["12"] } } };
         return emptyImdbPost();
       },
       onHttpGet: async (url) => {
-        if (forbidPrecision && (url.includes("search/weixin") || url.includes("subject_suggest") || url.includes("subject_abstract"))) {
-          throw new Error(`cold restart must NOT hit Douban precision GET: ${url}`);
+        if (countPrecision && (url.includes("search/weixin") || url.includes("subject_suggest") || url.includes("subject_abstract"))) {
+          coldPrecisionHttpCalls++;
         }
         return emptyDoubanGet(url);
       }
@@ -2404,19 +2419,23 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
     ]);
     assert.equal(mCold1[0].rating, 8.3);
     assert.equal(tCold1[0].rating, 8.6);
-    const persistedJson = JSON.parse(store.rawMap.get("jcc_cinema_db_scores_v1"));
-    assert.equal(persistedJson.entries["m:imdb:tt8801001"].s, 8.3);
-    const tvKey = Object.keys(persistedJson.entries).find((k) => k.startsWith("tv:t:"));
-    assert.ok(tvKey && persistedJson.entries[tvKey].s === 8.6);
-    assert.equal(persistedJson.entries[tvKey].airedEp, undefined, "persistent cache must NEVER store episode counts");
+    const mvEntry = JSON.parse(store.rawMap.get("jcc_cinema_db_v2:m:tmdb:8801"));
+    const tvEntry = JSON.parse(store.rawMap.get("jcc_cinema_db_v2:tv:tmdb:8802:s1"));
+    const idxObj = JSON.parse(store.rawMap.get("jcc_cinema_db_v2_idx"));
+    assert.equal(mvEntry.s, 8.3);
+    assert.equal(tvEntry.s, 8.6);
+    assert.equal(tvEntry.airedEp, undefined, "persistent cache must NEVER store episode counts");
+    assert.ok(idxObj.entries["m:tmdb:8801"] && idxObj.entries["tv:tmdb:8802:s1"]);
 
-    // Simulate restart in new VM sandbox + updated TMDB episode count
+    // Simulate restart in new VM sandbox + updated TMDB episode count; assert exact zero Douban precision calls
     tvEpNow = 14;
+    coldPrecisionHttpCalls = 0;
     const cold2 = mkPersistSandbox(true);
     const [mCold2, tCold2] = await Promise.all([
       cold2.ctx.overseasMovieLatest({}),
       cold2.ctx.overseasDramaLatest({})
     ]);
+    assert.equal(coldPrecisionHttpCalls, 0, `async=${asyncStorageMode}: cold restart must issue ZERO Douban precision HTTP calls`);
     assert.equal(mCold2[0].rating, 8.3, `async=${asyncStorageMode}: cold restart must hit persisted movie rating`);
     assert.equal(tCold2[0].rating, 8.6, `async=${asyncStorageMode}: cold restart must hit persisted TV rating`);
     assert.ok(tCold2[0].genreTitle.includes("更至14集"), `TV episode status must follow live TMDB det (14), got ${tCold2[0].genreTitle}`);
@@ -2426,11 +2445,14 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   const raceStore = makeBackingStorage(true);
   const raceBox = createCatalogSandbox(IOS_JS, { storage: raceStore.api });
   for (let i = 0; i < 12; i++) {
-    raceBox.ctx.savePersistedScore(`m:imdb:tt99900${String(i).padStart(2, "0")}`, 7.0 + (i % 3) * 0.5, CUR_YEAR);
+    raceBox.ctx.savePersistedScore(`m:tmdb:${99900 + i}`, 7.0 + (i % 3) * 0.5, CUR_YEAR);
   }
   await raceBox.ctx.flushPersistedScores(1000);
-  const raceParsed = JSON.parse(raceStore.rawMap.get("jcc_cinema_db_scores_v1"));
-  assert.equal(Object.keys(raceParsed.entries).length, 12, "serialized dirty-flush queue must retain all 12 concurrent writes");
+  const raceIdx = JSON.parse(raceStore.rawMap.get("jcc_cinema_db_v2_idx"));
+  assert.equal(Object.keys(raceIdx.entries).length, 12, "serialized dirty-flush queue must retain all 12 concurrent index keys");
+  for (let i = 0; i < 12; i++) {
+    assert.ok(raceStore.rawMap.has(`jcc_cinema_db_v2:m:tmdb:${99900 + i}`), `missing persisted item m:tmdb:${99900 + i}`);
+  }
 
   // 8E-3: S2+ series fallback score and unrated miss must NOT persist
   const noLeakStore = makeBackingStorage(false);
@@ -2465,31 +2487,415 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   // 8E-5: 24h TTL expiry & 300-entry oldest-timestamp LRU eviction
   const lruStore = makeBackingStorage(false);
   const nowTs = Date.now();
-  lruStore.rawMap.set("jcc_cinema_db_scores_v1", JSON.stringify({
-    v: 1,
+  lruStore.rawMap.set("jcc_cinema_db_v2:m:tmdb:100001", JSON.stringify({ s: 7.1, y: PREV_1_YEAR, t: nowTs - 25 * 3600 * 1000 }));
+  lruStore.rawMap.set("jcc_cinema_db_v2:m:tmdb:100002", JSON.stringify({ s: 8.2, y: CUR_YEAR, t: nowTs - 600000 }));
+  lruStore.rawMap.set("jcc_cinema_db_v2_idx", JSON.stringify({
+    v: 2,
     entries: {
-      "m:imdb:tt0000001": { s: 7.1, y: PREV_1_YEAR, t: nowTs - 25 * 3600 * 1000 },
-      "m:imdb:tt0000002": { s: 8.2, y: CUR_YEAR, t: nowTs - 600000 }
+      "m:tmdb:100001": nowTs - 25 * 3600 * 1000,
+      "m:tmdb:100002": nowTs - 600000
     }
   }));
   const lruBox = createCatalogSandbox(IOS_JS, { storage: lruStore.api });
-  const loadedLru = await lruBox.ctx.loadPersistedScores();
-  assert.equal(loadedLru.has("m:imdb:tt0000001"), false, "25h expired persistent entry must be dropped on load");
-  assert.equal(loadedLru.get("m:imdb:tt0000002").s, 8.2);
+  assert.equal(await lruBox.ctx.readPersistedScore("m:tmdb:100001"), null, "25h expired persistent entry must be dropped on read");
+  await delay(5);
+  assert.equal(lruStore.rawMap.has("jcc_cinema_db_v2:m:tmdb:100001"), false, "expired entry must be removed from storage");
+  assert.equal((await lruBox.ctx.readPersistedScore("m:tmdb:100002")).s, 8.2);
   for (let i = 0; i < 305; i++) {
-    lruBox.ctx.savePersistedScore(`m:t:item${i}:${CUR_YEAR}`, 8.0, CUR_YEAR);
-    // Assign deterministic strictly increasing timestamps earlier than Date.now() for oldest-t eviction test
-    lruBox.evalInSandbox(`PERSIST_SCORE_MAP.get("m:t:item${i}:${CUR_YEAR}").t = ${nowTs - 500000 + i * 100}`);
+    lruBox.ctx.savePersistedScore(`m:tmdb:${200000 + i}`, 8.0, CUR_YEAR, nowTs - 500000 + i * 100);
   }
-  lruBox.ctx.savePersistedScore(`m:t:final:${CUR_YEAR}`, 8.5, CUR_YEAR);
+  lruBox.ctx.savePersistedScore("m:tmdb:299999", 8.5, CUR_YEAR);
+  await lruBox.ctx.flushPersistedScores(2000);
   const persistSize = lruBox.evalInSandbox("PERSIST_SCORE_MAP.size");
-  const hasOldest = lruBox.evalInSandbox('PERSIST_SCORE_MAP.has("m:imdb:tt0000002")');
-  const hasNewest = lruBox.evalInSandbox(`PERSIST_SCORE_MAP.has("m:t:final:${CUR_YEAR}")`);
+  const idxAfterEvict = JSON.parse(lruStore.rawMap.get("jcc_cinema_db_v2_idx"));
   assert.equal(persistSize, 300, "PERSIST_SCORE_MAP must enforce 300-entry cap");
-  assert.equal(hasOldest, false, "oldest entry must be evicted past 300 cap");
-  assert.equal(hasNewest, true, "newest entry must be retained");
+  assert.equal(Object.keys(idxAfterEvict.entries).length, 300, "v2 index must enforce 300-entry cap");
+  assert.equal(lruStore.rawMap.has("jcc_cinema_db_v2:m:tmdb:100002"), false, "oldest item must be evicted from storage");
+  assert.equal(lruStore.rawMap.has("jcc_cinema_db_v2:m:tmdb:299999"), true, "newest item must remain in storage");
 
-  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.3.0 tests passed");
+  // --------------------------------------------------------------------------
+  // 9. v1.3.1 GPT cross-review regressions (High #1-#3, Medium #1-#5, Low #2)
+  // --------------------------------------------------------------------------
+
+  // 9A. High #1: Different shows with same title/year/season (different tmdbId/imdbId) must NOT share persisted score; v1 key ignored
+  const homonymStore = makeBackingStorage(false);
+  homonymStore.rawMap.set("jcc_cinema_db_scores_v1", JSON.stringify({
+    v: 1,
+    entries: { [`tv:t:${ios.ctx.normalizeStrict("同名异剧")}:s1:${CUR_YEAR}`]: { s: 9.9, y: CUR_YEAR, t: nowTs } }
+  }));
+  const homonymTvs = [
+    { id: 99101, name: "同名异剧", original_name: "Same Title A", origin_country: ["US"], first_air_date: DAYS_10_AGO, popularity: 120, vote_count: 50, vote_average: 7.2, genre_ids: [18], poster_path: "/p99101.jpg" },
+    { id: 99102, name: "同名异剧", original_name: "Same Title B", origin_country: ["UK"], first_air_date: DAYS_10_AGO, popularity: 110, vote_count: 50, vote_average: 6.2, genre_ids: [18], poster_path: "/p99102.jpg" }
+  ];
+  let homonymPrecCalls = 0;
+  const mkHomonymBox = () => createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    storage: homonymStore.api,
+    onTmdbGet: async (apiPath) => {
+      if (apiPath === "discover/tv") return { results: homonymTvs };
+      if (apiPath === "tv/99101" || apiPath === "tv/99102") {
+        const id = Number(apiPath.split("/")[1]);
+        const imdb = id === 99101 ? "tt11111" : "tt22222";
+        return {
+          id, name: "同名异剧", original_name: id === 99101 ? "Same Title A" : "Same Title B",
+          first_air_date: DAYS_10_AGO, status: "Ended",
+          last_episode_to_air: { season_number: 1, episode_number: 6, air_date: DAYS_10_AGO },
+          seasons: [{ season_number: 1, episode_count: 6 }], external_ids: { imdb_id: imdb },
+          images: { backdrops: [], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+        };
+      }
+      if (/^tv\/9910[12]\/season\/1$/.test(apiPath)) return { episodes: [{ episode_number: 6, air_date: DAYS_10_AGO }] };
+      return { results: [] };
+    },
+    onHttpPost: async (url) => {
+      homonymPrecCalls++;
+      if (url.includes("tt11111")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/99101", title: "同名异剧", rating: { average: "8.9", numRaters: 2000 } } };
+      if (url.includes("tt22222")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/99102", title: "同名异剧", rating: { average: "6.1", numRaters: 1800 } } };
+      return emptyImdbPost();
+    },
+    onHttpGet: async (url) => {
+      if (url.includes("search/weixin") || url.includes("subject_suggest") || url.includes("subject_abstract")) homonymPrecCalls++;
+      return emptyDoubanGet(url);
+    }
+  });
+  const homBox1 = mkHomonymBox();
+  const homRes1 = await homBox1.ctx.overseasDramaLatest({});
+  assert.equal(homRes1.find((x) => x.id === 99101).rating, 8.9, "99101 must get 8.9 and ignore legacy v1 key (9.9)");
+  assert.equal(homRes1.find((x) => x.id === 99102).rating, 6.1, "99102 must get 6.1 and NOT collide with 99101 persisted key");
+  homonymPrecCalls = 0;
+  const homBox2 = mkHomonymBox();
+  const homRes2 = await homBox2.ctx.overseasDramaLatest({});
+  assert.equal(homonymPrecCalls, 0, "cold restart must hit separate v2 keys for homonym shows with 0 precision calls");
+  assert.equal(homRes2.find((x) => x.id === 99101).rating, 8.9);
+  assert.equal(homRes2.find((x) => x.id === 99102).rating, 6.1);
+
+  // 9B. High #2: S1 rejects S2+ entries; S2+ rejects Specials/OVA; unknown seasonNum never marked exact or persisted
+  const guardStore = makeBackingStorage(false);
+  const guardBox = createCatalogSandbox(IOS_JS, {
+    storage: guardStore.api,
+    onHttpPost: async (url) => {
+      if (url.includes("tt9920001")) {
+        return { status: 200, data: { id: "https://api.douban.com/v2/movie/99201", title: "串季剧 第二季", rating: { average: "9.1", numRaters: 3000 }, attrs: { episodes: ["8"] } } };
+      }
+      return emptyImdbPost();
+    },
+    onHttpGet: async (url) => {
+      if (url.includes("search/weixin") && url.includes(encodeURIComponent("串季剧"))) {
+        return { status: 200, data: { subjects: { items: [{ target: { id: "99201", type: "tv", title: "串季剧 第二季", year: CUR_YEAR, rating: { value: 9.1, count: 3000 }, episodes_info: "全8集" } }] } } };
+      }
+      if (url.includes("subject_suggest") && url.includes(encodeURIComponent("串季剧"))) {
+        return { status: 200, data: [{ id: "99201", title: "串季剧 第二季", year: CUR_YEAR, episode: "8" }] };
+      }
+      if (url.includes("search/weixin") && url.includes(encodeURIComponent("系列剧"))) {
+        return { status: 200, data: { subjects: { items: [{ target: { id: "99202", type: "tv", title: "系列剧 第二季 特别篇", year: CUR_YEAR, rating: { value: 8.8, count: 1500 }, episodes_info: "全1集" } }] } } };
+      }
+      if (url.includes("subject_suggest") && url.includes(encodeURIComponent("未知季测试"))) {
+        return { status: 200, data: [{ id: "99203", title: "未知季测试", year: CUR_YEAR, episode: "12" }] };
+      }
+      if (url.includes("subject_abstract") && url.includes("99203")) {
+        return { status: 200, data: { subject: { title: "未知季测试", rate: "8.4", episodes_count: "12" } } };
+      }
+      if (url.includes("rexxar/api/v2/tv/99203")) {
+        return { status: 200, data: { id: "99203", title: "未知季测试", rating: { value: 8.4, count: 1200 }, episodes_info: "全12集" } };
+      }
+      return emptyDoubanGet(url);
+    }
+  });
+  const s1NoS2Search = await guardBox.ctx.fetchDoubanPrecision({
+    title: "串季剧", origTitle: "", tmdbId: 99200, imdbId: "", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 1
+  });
+  assert.equal(s1NoS2Search, null, "S1 search seeing ONLY S2 entry must return null rather than 9.1 / 8 eps");
+  const s1ImdbS2 = await guardBox.ctx.fetchDoubanPrecision({
+    title: "串季剧", origTitle: "", tmdbId: 99201, imdbId: "tt9920001", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 1
+  });
+  assert.equal(s1ImdbS2 && s1ImdbS2.scoreExactSeason, false, "IMDb returning S2 title for S1 must NOT set scoreExactSeason=true");
+  assert.equal(s1ImdbS2 && s1ImdbS2.totalEp, null, "IMDb returning S2 title for S1 must NOT copy S2 episodes");
+  const s2SpecialReject = await guardBox.ctx.fetchDoubanPrecision({
+    title: "系列剧", origTitle: "", tmdbId: 99202, imdbId: "", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: 2
+  });
+  assert.equal(s2SpecialReject, null, "S2 must reject '系列剧 第二季 特别篇' OVA/special");
+  const unknownSeasonRes = await guardBox.ctx.fetchDoubanPrecision({
+    title: "未知季测试", origTitle: "", tmdbId: 99203, imdbId: "", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "tv", seasonNum: null
+  });
+  assert.equal(unknownSeasonRes && unknownSeasonRes.score, 8.4);
+  assert.equal(unknownSeasonRes.exactSeasonMatch, false, "unknown seasonNum must NOT claim exactSeasonMatch");
+  assert.equal(unknownSeasonRes.scoreExactSeason, false, "unknown seasonNum must NOT claim scoreExactSeason");
+  await guardBox.ctx.flushPersistedScores(500);
+  assert.equal(guardStore.rawMap.size, 0, "rejected S1-from-S2, special, and unknown-season hits must NEVER persist");
+
+  // 9C. High #3: Hung Widget.storage.get() must timeout quickly (250ms), proceed to network, and late resolve must NOT clobber newer score
+  let resolveHungGet = null;
+  const hungGetWrites = new Map();
+  const hangBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    storage: {
+      get: (k) => {
+        if (k === "jcc_cinema_db_v2:m:tmdb:99301") {
+          return new Promise((res) => { resolveHungGet = res; });
+        }
+        return null;
+      },
+      set: (k, v) => { hungGetWrites.set(k, v); },
+      remove: () => {}
+    },
+    onTmdbGet: async (apiPath, params) => {
+      if (apiPath === "discover/movie") {
+        if (params.with_origin_country === "CN") return { results: [] };
+        return { results: [{ id: 99301, title: "挂起读取测试", original_title: "Hang Movie", release_date: DAYS_10_AGO, popularity: 100, vote_count: 50, vote_average: 7.0, genre_ids: [18], poster_path: "/p99301.jpg", backdrop_path: "/b99301.jpg" }] };
+      }
+      if (apiPath === "movie/99301") {
+        return { id: 99301, title: "挂起读取测试", original_title: "Hang Movie", release_date: DAYS_10_AGO, origin_country: ["US"], vote_average: 7.0, vote_count: 50, imdb_id: "tt99301", images: { backdrops: [{ file_path: "/b99301.jpg", iso_639_1: null, width: 1920 }], posters: [{ file_path: "/p99301.jpg", iso_639_1: null, width: 1000 }] } };
+      }
+      return { results: [] };
+    },
+    onHttpPost: async (url) => {
+      if (url.includes("tt99301")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/99301", rating: { average: "8.4", numRaters: 1200 } } };
+      return emptyImdbPost();
+    },
+    onHttpGet: emptyDoubanGet
+  });
+  const tStartHang = Date.now();
+  const hangRes = await hangBox.ctx.overseasMovieLatest({});
+  const hangElapsedMs = Date.now() - tStartHang;
+  assert.equal(hangRes[0].rating, 8.4, "category load must bypass hung storage read via 250ms timeout and hit network score");
+  assert.ok(hangElapsedMs < 1500, `hung storage read must resolve promptly, took ${hangElapsedMs}ms`);
+  assert.ok(typeof resolveHungGet === "function", "hung storage.get must have been invoked");
+  resolveHungGet(JSON.stringify({ s: 5.0, y: CUR_YEAR, t: Date.now() - 100000 }));
+  await delay(10);
+  assert.equal(hangBox.evalInSandbox('PERSIST_SCORE_MAP.get("m:tmdb:99301").s'), 8.4, "late storage.get resolve must NOT overwrite newer 8.4 score");
+
+  // 9D. Medium #1: Channel 3 S2+ upgrade when Channel 2 empty (with >3 candidates preferring seasonExact before slice) + CATEGORY_CACHE short TTL sync
+  let ch3Mode = "fail403";
+  let ch3SuggestCount = 0;
+  const ch3CatBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onTmdbGet: async (apiPath) => {
+      if (apiPath === "discover/tv") {
+        return {
+          results: [{ id: 99401, name: "多季剧A", original_name: "Multi Show A", origin_country: ["US"], first_air_date: `${PREV_2_YEAR}-01-01`, popularity: 120, vote_count: 60, vote_average: 7.5, genre_ids: [18], poster_path: "/p99401.jpg" }]
+        };
+      }
+      if (apiPath === "tv/99401") {
+        return {
+          id: 99401, name: "多季剧A", original_name: "Multi Show A", first_air_date: `${PREV_2_YEAR}-01-01`, status: "Returning Series",
+          last_episode_to_air: { season_number: 2, episode_number: 8, air_date: DAYS_10_AGO },
+          seasons: [{ season_number: 1, episode_count: 10 }, { season_number: 2, episode_count: 8 }],
+          external_ids: { imdb_id: "tt99401" },
+          images: { backdrops: [], posters: [{ file_path: "/p99401.jpg", iso_639_1: null, width: 1000 }] }
+        };
+      }
+      if (apiPath === "tv/99401/season/2") return { episodes: Array.from({ length: 8 }, (_, idx) => ({ episode_number: idx + 1, air_date: DAYS_10_AGO })) };
+      return { results: [] };
+    },
+    onHttpPost: async (url) => {
+      if (url.includes("tt99401")) return { status: 200, data: { id: "https://api.douban.com/v2/movie/99401", title: "多季剧A", rating: { average: "7.3", numRaters: 2500 } } };
+      return emptyImdbPost();
+    },
+    onHttpGet: async (url) => {
+      if (url.includes("search/weixin")) {
+        if (ch3Mode === "fail403") return { status: 403, data: {} };
+        return { status: 200, data: { subjects: { items: [] } } };
+      }
+      if (url.includes("subject_suggest")) {
+        ch3SuggestCount++;
+        if (ch3Mode === "fail403") return { status: 403, data: {} };
+        return {
+          status: 200,
+          data: [
+            { id: "99411", title: "多季剧A", year: PREV_2_YEAR, episode: "10" },
+            { id: "99412", title: "多季剧A：", year: PREV_1_YEAR, episode: "10" },
+            { id: "99413", title: "多季剧A：", year: CUR_YEAR, episode: "10" },
+            { id: "99420", title: "多季剧A 第二季", year: CUR_YEAR, episode: "8" }
+          ]
+        };
+      }
+      if (url.includes("subject_abstract?subject_id=99420")) {
+        return { status: 200, data: { subject: { title: "多季剧A 第二季", rate: "9.0", episodes_count: "8" } } };
+      }
+      if (url.includes("rexxar/api/v2/tv/99420")) {
+        return { status: 200, data: { id: "99420", title: "多季剧A 第二季", rating: { value: 9.0, count: 1400 }, episodes_info: "全8集" } };
+      }
+      return emptyDoubanGet(url);
+    }
+  });
+  const ch3Cat1 = await ch3CatBox.ctx.overseasDramaLatest({});
+  assert.equal(ch3Cat1[0].rating, 7.3, "attempt 1 with 403 must still return IMDb series score 7.3");
+  const catTtlStored = ch3CatBox.evalInSandbox('CATEGORY_CACHE.get("cat:overseasDrama:tv:rall:v5:hot_recent:p1").ttl');
+  assert.equal(catTtlStored, 5 * 60 * 1000, "category holding short-TTL S2 upgrade item must cache for 5m instead of 10m");
+  // Fast-forward 6 minutes (<10m, >5m) across category cache & item cache & backoff
+  ch3CatBox.evalInSandbox('for (const v of CATEGORY_CACHE.values()) v.ts -= 360000; for (const v of DOUBAN_ITEM_CACHE.values()) v.ts -= 360000; DOUBAN_GET_BACKOFF_UNTIL = 0; DOUBAN_GET_LIMIT_STREAK = 0;');
+  ch3Mode = "ch3ok";
+  const suggestBeforeCh3 = ch3SuggestCount;
+  const ch3Cat2 = await ch3CatBox.ctx.overseasDramaLatest({});
+  assert.ok(ch3SuggestCount > suggestBeforeCh3, "category retry after 6m must bypass 10m cache and reach Channel 3 suggest");
+  assert.equal(ch3Cat2[0].rating, 9.0, "Channel 3 must sort S2 candidate ahead of 3 unseasoned strength-3 hits and upgrade to 9.0");
+
+  // 9E. Medium #2: Dual independent VMs sharing storage lose zero writes + remaining-TTL caps memory cache
+  const dualVmStore = makeBackingStorage(true);
+  const vmA = createCatalogSandbox(IOS_JS, { storage: dualVmStore.api });
+  const vmB = createCatalogSandbox(IOS_JS, { storage: dualVmStore.api });
+  vmA.ctx.savePersistedScore("m:tmdb:99501", 8.1, CUR_YEAR);
+  vmB.ctx.savePersistedScore("m:tmdb:99502", 8.5, CUR_YEAR);
+  await Promise.all([vmA.ctx.flushPersistedScores(1000), vmB.ctx.flushPersistedScores(1000)]);
+  const vmC = createCatalogSandbox(IOS_JS, { storage: dualVmStore.api });
+  assert.equal((await vmC.ctx.readPersistedScore("m:tmdb:99501")).s, 8.1, "VM C must observe VM A per-item write");
+  assert.equal((await vmC.ctx.readPersistedScore("m:tmdb:99502")).s, 8.5, "VM C must observe VM B per-item write without overwrite loss");
+
+  dualVmStore.rawMap.set("jcc_cinema_db_v2:m:tmdb:99503", JSON.stringify({ s: 7.9, y: CUR_YEAR, t: Date.now() - (24 * 3600 * 1000 - 1000) }));
+  const nearExpiryHit = await vmC.ctx.fetchDoubanPrecision({
+    title: "临期测试片", origTitle: "", tmdbId: 99503, imdbId: "", firstYear: CUR_YEAR, latestYear: CUR_YEAR, mediaType: "movie", seasonNum: null
+  });
+  assert.equal(nearExpiryHit && nearExpiryHit.score, 7.9);
+  const nearExpiryMemTtl = vmC.evalInSandbox(`DOUBAN_ITEM_CACHE.get("movie:id99503:s1:${CUR_YEAR}").ttl`);
+  assert.ok(nearExpiryMemTtl > 0 && nearExpiryMemTtl <= 1000, `near-expiry persistent item must cap DOUBAN_ITEM_CACHE ttl <= 1000ms, got ${nearExpiryMemTtl}`);
+
+  // 9F. Medium #3: Protected fresh shows sitting at pre-sort slots 16-19 MUST receive Douban precision within 16 cap
+  const prot20Legacy = legacyPool24.slice(0, 20).map((s) => Object.assign({}, s, { id: s.id + 1500 }));
+  const prot4Fresh = freshPool4.map((s) => Object.assign({}, s, { id: s.id + 1500 }));
+  const protAll = prot20Legacy.concat(prot4Fresh);
+  const protById = new Map(protAll.map((s) => [s.id, s]));
+  let protPrecisionCount = 0;
+  const protBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onHttpGet: emptyDoubanGet,
+    onHttpPost: async (url) => {
+      protPrecisionCount++;
+      if (/tt(970[1-4])/.test(url)) {
+        return { status: 200, data: { id: "https://api.douban.com/v2/movie/99650", title: "当季新剧", rating: { average: "8.8", numRaters: 1500 } } };
+      }
+      return emptyImdbPost();
+    },
+    onTmdbGet: async (apiPath) => {
+      if (apiPath === "discover/tv") return { results: protAll };
+      if (/^tv\/\d+$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const s = protById.get(id);
+        return {
+          id, name: s.name, original_name: s.original_name, first_air_date: s.first_air_date, vote_average: s.vote_average, vote_count: s.vote_count,
+          status: "Returning Series", last_episode_to_air: { season_number: 1, episode_number: 3, air_date: DAYS_10_AGO },
+          seasons: [{ season_number: 1, episode_count: 10 }], external_ids: { imdb_id: `tt${id}` },
+          images: { backdrops: [], posters: [{ file_path: s.poster_path, iso_639_1: null, width: 1000 }] }
+        };
+      }
+      if (/^tv\/\d+\/season\/1$/.test(apiPath)) return { episodes: [{ episode_number: 3, air_date: DAYS_10_AGO }] };
+      return { results: [] };
+    }
+  });
+  const protRes = await protBox.ctx.overseasDramaLatest({ sort_mode: "hot_recent" });
+  assert.ok(protPrecisionCount <= 16, `precision lookups must stay capped at 16, got ${protPrecisionCount}`);
+  for (const fid of [9701, 9702, 9703, 9704]) {
+    const foundFresh = protRes.find((it) => it.id === fid);
+    assert.ok(foundFresh && foundFresh.rating === 8.8, `protected fresh show ${fid} must receive Douban precision score 8.8, got ${foundFresh && foundFresh.rating}`);
+  }
+
+  // 9G. Medium #4 & #5: latest_update TV picks today-updated old show past pre-slice 20; hot_recent TV downgrades stale det.airDate to tier 1; doc_type="all" triggers wider+tiering
+  const latest20New = Array.from({ length: 20 }, (_, i) => ({
+    id: 99750 + i, name: `五日前剧${i}`, original_name: `5d Show ${i}`, origin_country: ["US"],
+    first_air_date: bjDateShift(-5), popularity: 300 - i, vote_count: 50, vote_average: 7.5, genre_ids: [18], poster_path: `/p${99750 + i}.jpg`
+  }));
+  const todayOldHot = {
+    id: 99701, name: "今日更新老剧", original_name: "Today Old Show", origin_country: ["US"],
+    first_air_date: `${PREV_2_YEAR}-01-01`, popularity: 200, vote_count: 400, vote_average: 8.2, genre_ids: [18], poster_path: "/p99701.jpg"
+  };
+  const tierDowngradeOld = {
+    id: 99710, name: "主轨超窗剧", original_name: "Stale Det Show", origin_country: ["US"],
+    first_air_date: `${PREV_1_YEAR}-01-01`, popularity: 950, vote_count: 500, vote_average: 8.4, genre_ids: [18], poster_path: "/p99710.jpg"
+  };
+  const tierStayFresh = {
+    id: 99711, name: "主轨当期剧", original_name: "Fresh Tier0 Show", origin_country: ["US"],
+    first_air_date: DAYS_20_AGO, popularity: 15, vote_count: 15, vote_average: 7.4, genre_ids: [18], poster_path: "/p99711.jpg"
+  };
+  const m9gTvMap = new Map(latest20New.concat([todayOldHot, tierDowngradeOld, tierStayFresh]).map((s) => [s.id, s]));
+  const docMixedWiderDates = [];
+  const mixedDocPrimary = [
+    { mt: "tv", id: 99720, name: "近窗纪录A", original_name: "Doc Fresh A", first_air_date: DAYS_10_AGO, popularity: 20, vote_count: 10, vote_average: 7.3, genre_ids: [99], poster_path: "/pd99720.jpg" },
+    { mt: "movie", id: 99721, title: "近窗纪录B", original_title: "Doc Fresh B", release_date: DAYS_20_AGO, popularity: 18, vote_count: 10, vote_average: 7.2, genre_ids: [99], poster_path: "/pd99721.jpg" }
+  ];
+  const mixedDocWider = { mt: "movie", id: 99722, title: "超365天高分纪录", original_title: "Old High Doc", release_date: bjDateShift(-400), popularity: 800, vote_count: 2000, vote_average: 9.4, genre_ids: [99], poster_path: "/pd99722.jpg" };
+  let m9gMode = "latest";
+  const m9gBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onHttpGet: emptyDoubanGet,
+    onHttpPost: emptyImdbPost,
+    onTmdbGet: async (apiPath, params) => {
+      if (apiPath === "discover/tv") {
+        if (params.with_genres === "99") {
+          if (params["air_date.gte"]) docMixedWiderDates.push(params["air_date.gte"]);
+          if (params["air_date.gte"] && params["air_date.gte"] < bjDateShift(-365)) return { results: [] };
+          if (params.sort_by === "vote_average.desc") return { results: [] };
+          return { results: [mixedDocPrimary[0]] };
+        }
+        if (m9gMode === "latest") {
+          if (params.sort_by === "popularity.desc") return { results: [todayOldHot].concat(latest20New) };
+          return { results: latest20New };
+        }
+        return { results: [tierDowngradeOld, tierStayFresh] };
+      }
+      if (apiPath === "discover/movie") {
+        if (params.with_genres === "99") {
+          if (params["primary_release_date.gte"]) docMixedWiderDates.push(params["primary_release_date.gte"]);
+          if (params.sort_by === "vote_average.desc") return { results: [mixedDocWider] };
+          if (params["primary_release_date.gte"] && params["primary_release_date.gte"] < bjDateShift(-365)) return { results: [mixedDocWider] };
+          return { results: [mixedDocPrimary[1]] };
+        }
+        return { results: [] };
+      }
+      if (/^tv\/\d+$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        if (id === 99720) {
+          return { id, name: "近窗纪录A", first_air_date: DAYS_10_AGO, status: "Ended", last_episode_to_air: { season_number: 1, episode_number: 2, air_date: DAYS_10_AGO }, seasons: [{ season_number: 1, episode_count: 2 }], external_ids: {}, images: { backdrops: [], posters: [{ file_path: "/pd99720.jpg", iso_639_1: null, width: 1000 }] } };
+        }
+        const s = m9gTvMap.get(id);
+        const air = id === 99701 ? TODAY : (id === 99710 ? bjDateShift(-150) : (id === 99711 ? TODAY : bjDateShift(-5)));
+        return {
+          id, name: s.name, original_name: s.original_name, first_air_date: s.first_air_date, status: "Returning Series",
+          last_episode_to_air: { season_number: 1, episode_number: 10, air_date: air },
+          seasons: [{ season_number: 1, episode_count: 10 }], external_ids: {},
+          images: { backdrops: [], posters: [{ file_path: s.poster_path, iso_639_1: null, width: 1000 }] }
+        };
+      }
+      if (/^tv\/\d+\/season\/1$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const air = id === 99701 || id === 99711 ? TODAY : (id === 99710 ? bjDateShift(-150) : (id === 99720 ? DAYS_10_AGO : bjDateShift(-5)));
+        return { episodes: [{ episode_number: 10, air_date: air }] };
+      }
+      if (/^movie\/9972[12]$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const m = id === 99722 ? mixedDocWider : mixedDocPrimary[1];
+        return { id, title: m.title, release_date: m.release_date, origin_country: ["US"], vote_average: m.vote_average, vote_count: m.vote_count, imdb_id: "", images: { backdrops: [], posters: [{ file_path: m.poster_path, iso_639_1: null, width: 1000 }] } };
+      }
+      return { results: [] };
+    }
+  });
+  const latestTvOut = await m9gBox.ctx.overseasDramaLatest({ sort_mode: "latest_update" });
+  assert.equal(latestTvOut[0].id, 99701, "TV latest_update must pull hot-track today-updated old show into pre-detail extension and rank #1");
+  m9gMode = "tierDowngrade";
+  const tierDownOut = await m9gBox.ctx.overseasDramaLatest({ sort_mode: "hot_recent" });
+  assert.deepEqual(Array.from(tierDownOut, (x) => x.id), [99711, 99710], "hot_recent primary TV whose det.airDate falls outside hotWindow must downgrade to tier 1");
+
+  const docMixHot = await m9gBox.ctx.documentaryLatest({ doc_type: "all", sort_mode: "hot_recent" });
+  assert.ok(docMixedWiderDates.some((d) => d === bjDateShift(-(365 + 90))), `mixed documentary must trigger 455d wider track, got: ${docMixedWiderDates}`);
+  assert.equal(docMixHot[docMixHot.length - 1].id, "movie.99722", "mixed documentary hot_recent must place wider old doc after primary-window docs");
+  const docMixTop = await m9gBox.ctx.documentaryLatest({ doc_type: "all", sort_mode: "top_rated" });
+  assert.equal(docMixTop[0].id, "movie.99722", "mixed documentary top_rated must keep highest-rated 9.4 item #1 regardless of windowTier");
+
+  // 9H. Low #2: Future displayDate, invalid calendar date ("2026-02-30"), and 15y exact boundary
+  const baseNoDisplay = scoreBox.ctx.computeHotRecentScore({ popularity: 50, vote_count: 50, vote_average: 7.5 }, "movie", null, "", TODAY, {});
+  const futureDisplay = scoreBox.ctx.computeHotRecentScore({ popularity: 50, vote_count: 50, vote_average: 7.5 }, "movie", null, TOMORROW, TODAY, {});
+  const badCalDisplay = scoreBox.ctx.computeHotRecentScore({ popularity: 50, vote_count: 50, vote_average: 7.5 }, "movie", null, "2026-02-30", TODAY, {});
+  assert.equal(futureDisplay, baseNoDisplay, "future displayDate must receive recency=0 (not +20)");
+  assert.equal(badCalDisplay, baseNoDisplay, "invalid calendar date '2026-02-30' must receive recency=0");
+  const yr15Exact = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 60, vote_count: 100, vote_average: 7.5, first_air_date: bjDateShift(-(365 * 15)) },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "overseasDrama", det: null }
+  );
+  const yr15Plus1 = scoreBox.ctx.computeHotRecentScore(
+    { popularity: 60, vote_count: 100, vote_average: 7.5, first_air_date: bjDateShift(-(365 * 15 + 1)) },
+    "tv", null, DAYS_10_AGO, TODAY, { catKey: "overseasDrama", det: null }
+  );
+  assert.equal(Number((yr15Exact - yr15Plus1).toFixed(4)), 4, "15-year exact boundary (365*15 vs 365*15+1) must shift ageAdj from -6 to -10");
+
+  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.3.1 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);

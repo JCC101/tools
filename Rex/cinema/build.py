@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+import hashlib
 import json
 import math
 import os
@@ -13,10 +14,16 @@ import subprocess
 import tempfile
 import zipfile
 import zlib
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "1.3.0"
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+
+VERSION = "1.3.1"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -27,14 +34,63 @@ CUSTOM_ICON_PATH = SRC_DIR / "icon.png"
 
 
 def _normalize_base_url(raw_url: str) -> str:
-    """Validate and normalize an HTTPS base URL without whitespace, query, fragment, or trailing slash."""
-    if not isinstance(raw_url, str) or not raw_url or re.search(r"\s", raw_url):
-        raise ValueError(f"invalid --base-url (must be non-empty HTTPS URL without whitespace): {raw_url!r}")
+    """Validate and normalize an HTTPS base URL without whitespace, control chars, userinfo, query, fragment, or invalid port."""
+    if not isinstance(raw_url, str) or not raw_url:
+        raise ValueError(f"invalid --base-url (must be non-empty HTTPS URL): {raw_url!r}")
+    if re.search(r"[\s\x00-\x1f\x7f?#\\]", raw_url):
+        raise ValueError(f"invalid --base-url (forbidden whitespace/control/?/#/backslash): {raw_url!r}")
     normalized = raw_url.rstrip("/")
     parts = urlsplit(normalized)
-    if parts.scheme != "https" or not parts.netloc or parts.query or parts.fragment:
-        raise ValueError(f"invalid --base-url (must be https:// without query or fragment): {raw_url!r}")
+    if parts.scheme != "https" or not parts.netloc or parts.username is not None or parts.password is not None:
+        raise ValueError(f"invalid --base-url (must be https:// without credentials): {raw_url!r}")
+    hostname = parts.hostname
+    if not hostname or re.search(r"[\s\x00-\x1f\x7f/?#@\\]", hostname):
+        raise ValueError(f"invalid --base-url hostname: {raw_url!r}")
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise ValueError(f"invalid --base-url port: {raw_url!r}") from exc
+    if port is not None and not (1 <= port <= 65535):
+        raise ValueError(f"invalid --base-url port out of range: {raw_url!r}")
+    if parts.query or parts.fragment:
+        raise ValueError(f"invalid --base-url (must not carry query or fragment): {raw_url!r}")
     return normalized
+
+
+def _validate_asset_url(url: object, expected_base: str, filename: str, label: str) -> None:
+    _require(isinstance(url, str) and bool(url), f"{label}: missing URL")
+    _require(
+        not re.search(r"[\s\x00-\x1f\x7f?#\\]", url),
+        f"{label}: URL contains forbidden whitespace/control/?/#/backslash: {url!r}",
+    )
+    parts = urlsplit(url)
+    _require(parts.scheme == "https", f"{label}: URL must use https: {url!r}")
+    _require(parts.username is None and parts.password is None, f"{label}: URL must not embed credentials: {url!r}")
+    _require(bool(parts.hostname), f"{label}: URL missing hostname: {url!r}")
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise ValueError(f"{label}: URL invalid port: {url!r}") from exc
+    _require(port is None or (1 <= port <= 65535), f"{label}: URL port out of range: {url!r}")
+    _require(not parts.query and not parts.fragment, f"{label}: URL must not carry query or fragment: {url!r}")
+    _require(parts.path.endswith(f"/{filename}"), f"{label}: URL path must end with /{filename}: {url!r}")
+    _require(url == f"{expected_base}/{filename}", f"{label}: URL mismatch (expected {expected_base}/{filename}): {url!r}")
+
+
+@contextmanager
+def _out_dir_lock(out_dir: Path):
+    """Serialize concurrent builds targeting the same output directory without writing lockfiles inside it."""
+    if fcntl is None:
+        yield
+        return
+    digest = hashlib.sha256(str(out_dir).encode("utf-8")).hexdigest()[:16]
+    lock_path = Path(tempfile.gettempdir()) / f"rex_cinema_build_{digest}.lock"
+    with open(lock_path, "a+", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
 def _png_chunk(tag: bytes, data: bytes) -> bytes:
@@ -493,10 +549,7 @@ def validate_rex_package(
             isinstance(meta_obj.get("requiredVersion"), str) and bool(meta_obj["requiredVersion"].strip()),
             f"{expected_script_name}: missing requiredVersion",
         )
-        _require(
-            meta_obj.get("icon") == f"{expected_base}/icon.png",
-            f"{expected_script_name}: icon mismatch: {meta_obj.get('icon')!r}",
-        )
+        _validate_asset_url(meta_obj.get("icon"), expected_base, "icon.png", f"{expected_script_name}: icon")
         _require(not meta_obj.get("globalParams"), f"{expected_script_name}: unexpected globalParams")
         modules = meta_obj.get("modules")
         _require(
@@ -570,9 +623,11 @@ def validate_rex_package(
                 referenced_fns.add(fn)
                 _require(item.get("widgetId") == meta_obj["id"], f"{rex_path.name}: widgetId mismatch on {fn}")
                 _require(item.get("widgetBundleId") == meta_obj["id"], f"{rex_path.name}: widgetBundleId mismatch on {fn}")
-                _require(
-                    item.get("widgetURL") == f"{expected_base}/{expected_script_name}",
-                    f"{rex_path.name}: widgetURL mismatch on {fn}: {item.get('widgetURL')!r}",
+                _validate_asset_url(
+                    item.get("widgetURL"),
+                    expected_base,
+                    expected_script_name,
+                    f"{rex_path.name}: widgetURL ({fn})",
                 )
 
                 mod_params = {p.get("name"): p for p in modules_by_fn[fn].get("params", [])}
@@ -617,17 +672,17 @@ def validate_fwd_index(
     _require(isinstance(fwd_obj, dict), "cinema.fwd must be a JSON object")
     _require(isinstance(fwd_obj.get("title"), str) and bool(fwd_obj["title"].strip()), "cinema.fwd missing title")
     _require(isinstance(fwd_obj.get("description"), str) and bool(fwd_obj["description"].strip()), "cinema.fwd missing description")
-    _require(fwd_obj.get("icon") == f"{expected_base}/icon.png", "cinema.fwd icon mismatch")
+    _validate_asset_url(fwd_obj.get("icon"), expected_base, "icon.png", "cinema.fwd: icon")
     widgets = fwd_obj.get("widgets")
     _require(isinstance(widgets, list) and len(widgets) == 2, f"cinema.fwd must contain 2 widgets, got {widgets}")
 
-    expected_urls = {
-        "jcc.private.cinema": f"{expected_base}/jcc.private.cinema.js",
-        "jcc.private.cinema.tv": f"{expected_base}/jcc.private.cinema.tv.js",
+    expected_scripts = {
+        "jcc.private.cinema": "jcc.private.cinema.js",
+        "jcc.private.cinema.tv": "jcc.private.cinema.tv.js",
     }
     if expected_metas is not None:
         _require(
-            set(expected_metas.keys()) == set(expected_urls.keys()),
+            set(expected_metas.keys()) == set(expected_scripts.keys()),
             f"cinema.fwd incomplete expected_metas: {sorted(expected_metas.keys())}",
         )
     seen_ids: set[str] = set()
@@ -635,12 +690,12 @@ def validate_fwd_index(
         for req_key in ("id", "title", "description", "requiredVersion", "version", "author", "url"):
             _require(isinstance(w.get(req_key), str) and bool(w[req_key]), f"cinema.fwd widget missing {req_key}")
         wid = w["id"]
-        _require(wid in expected_urls, f"cinema.fwd unexpected widget id: {wid!r}")
+        _require(wid in expected_scripts, f"cinema.fwd unexpected widget id: {wid!r}")
         _require(wid not in seen_ids, f"cinema.fwd duplicate widget id: {wid!r}")
         seen_ids.add(wid)
         _require(w["version"] == VERSION, f"cinema.fwd widget version mismatch: {w['version']!r}")
         _require(w["author"] == AUTHOR, f"cinema.fwd widget author mismatch: {w['author']!r}")
-        _require(w["url"] == expected_urls[wid], f"cinema.fwd unexpected url for {wid}: {w['url']!r}")
+        _validate_asset_url(w.get("url"), expected_base, expected_scripts[wid], f"cinema.fwd ({wid})")
         if expected_metas is not None:
             meta = expected_metas[wid]
             for cmp_key in ("title", "description", "requiredVersion", "version", "author"):
@@ -648,7 +703,7 @@ def validate_fwd_index(
                     w[cmp_key] == meta.get(cmp_key),
                     f"cinema.fwd {wid}.{cmp_key} mismatch vs WidgetMetadata",
                 )
-    _require(seen_ids == set(expected_urls.keys()), f"cinema.fwd incomplete widget set: {seen_ids}")
+    _require(seen_ids == set(expected_scripts.keys()), f"cinema.fwd incomplete widget set: {seen_ids}")
     return fwd_obj
 
 
@@ -704,6 +759,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=str(DIST_DIR),
         help=f"Output directory for generated artifacts (default: {DIST_DIR})",
     )
+    parser.add_argument(
+        "--clean-legacy",
+        action="store_true",
+        help="Remove legacy versioned jcc-private-cinema-v*-*.rex files in out-dir (off by default)",
+    )
     return parser.parse_args(argv)
 
 
@@ -743,7 +803,7 @@ def main(argv: list[str] | None = None) -> None:
         },
     ]
 
-    with tempfile.TemporaryDirectory(prefix=".rex_stage_", dir=out_dir) as tmp:
+    with _out_dir_lock(out_dir), tempfile.TemporaryDirectory(prefix=".rex_stage_", dir=out_dir) as tmp:
         stage_dir = Path(tmp)
         staged_outputs = []
         fwd_widgets = []
@@ -838,10 +898,11 @@ def main(argv: list[str] | None = None) -> None:
                 f"({rex_dst.stat().st_size} bytes, script {script_dst.stat().st_size} bytes)"
             )
         print(f"✅ Validation passed: cinema.fwd ({(out_dir / 'cinema.fwd').stat().st_size} bytes, icon.png {(out_dir / 'icon.png').stat().st_size} bytes)")
-        new_rex_names = {rex_dst.name for _, _, _, rex_dst in staged_outputs}
-        for old_rex in out_dir.glob("jcc-private-cinema-v*-*.rex"):
-            if old_rex.name not in new_rex_names:
-                old_rex.unlink()
+        if args.clean_legacy:
+            new_rex_names = {rex_dst.name for _, _, _, rex_dst in staged_outputs}
+            for old_rex in out_dir.glob("jcc-private-cinema-v*-*.rex"):
+                if old_rex.name not in new_rex_names:
+                    old_rex.unlink()
 
 
 if __name__ == "__main__":

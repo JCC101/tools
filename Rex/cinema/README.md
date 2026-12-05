@@ -76,12 +76,12 @@ python3 -BO Rex/cinema/build.py --base-url https://mirror.example.com/rex/dist -
 REX_DIST_DIR=/tmp/rex-mirror REX_BASE_URL=https://mirror.example.com/rex/dist node Rex/cinema/test-cinema.js
 ```
 
-`v1.3.0` 主要升级特性：
-- **选片与排序校准**：`hot_recent` 下对 >8 / >15 年长寿剧集施加温和年龄衰减与 300 票封顶，同时为半年度内首播新剧保留前 20 名额保底席位，并对近 14 天仍有常规集更新的高口碑老 IP 衰减减半（`kidsAnimation` / `documentary` 豁免衰减）；补宽召回旧片严格排入主窗口之后。
+`v1.3.1`（及 `v1.3.0`）主要升级特性：
+- **选片与排序校准**：`hot_recent` 下对 >8 / >15 年长寿剧集施加温和年龄衰减与 300 票封顶，同时为半年度内首播新剧保留前 20 名额保底与前 16 精查优先席位，并对近 14 天仍有常规集更新的高口碑老 IP 衰减减半（`kidsAnimation` / `documentary` 豁免衰减）；补宽召回（含混合纪录片 `doc_type=all`）旧片严格排入主窗口之后，`latest_update` 在 TV 详情拉齐后按实际最新集日期重排。
 - **地区筛选与缓存隔离**：支持 `overseasDramaLatest`（`all`/`jp`/`kr`）与 `overseasAnimeLatest`（`all`/`jp`），按地区完全隔离分类缓存与跨页去重。
-- **S2+ 豆瓣当季分升级与防污染**：严格区分「当季集数匹配」与「当季评分归属」，仅拿到系列兜底分时可经由搜索通道 2 自动升级为当季评分且不反写污染季缓存。
-- **持久化豆瓣评分缓存**：基于 `Widget.storage` 持久化最近 24 小时、最多 300 条已核实评分（不存集数与负缓存），显著降低冷启动豆瓣请求并避免跨重启过期集数污染。
-- **iOS 卡片模板兼容性增强**：移除 `::before` 伪元素改为显式 `'• '` 文本鲜度标记，顶部渐变遮罩首站加强至 `rgba(6,8,12,.42)`。
+- **S1/S2+ 豆瓣分季校验与升级**：严格区分首季、未知季、非正季（特别篇/OVA）与 S2+ 当季评分归属，仅拿到系列兜底分时可经通道 2/3 自动升级为当季评分且不反写污染季缓存。
+- **独立键持久化豆瓣评分缓存 (`v2`)**：基于 `Widget.storage` 按作品稳定 ID 与季号独立键持久化 24 小时、最多 300 条已核实评分（带 250ms 读超时防阻塞与剩余 TTL 封顶，支持双 VM 并发无覆盖写入）。
+- **构建与模板加固**：`build.py` 支持 `--base-url`、`--out-dir` 与 `--clean-legacy`（默认不删除历史 `.rex`），严格校验镜像 HTTPS URL 并使用目录级构建锁防并发写混；3 套 iOS HTML 卡片模板移除 `::before` 改为 `'• '` 文本标记，顶部遮罩加强至 `rgba(6,8,12,.42)`。
 
 > 说明：`test-cinema.js` 为纯离线 Node 沙盒回测；真实 Rex 界面渲染效果与远端模块刷新需在 iOS / tvOS 版 Rex 中导入 `dist/` 内的 `.rex` 包实机确认。
 >
@@ -89,12 +89,12 @@ REX_DIST_DIR=/tmp/rex-mirror REX_BASE_URL=https://mirror.example.com/rex/dist no
 
 ## 5. 版本回退指南（`v1.2.5` 独立备份）
 
-仓库已永久保留不可变标签 `v1.2.5` 与独立回退分支 `backup/v1.2.5`（该分支产物内嵌脚本、图标与 `widgetURL` 均已锁定至 `v1.2.5` 标签静态文件，不会因后续 `main` 更新而被覆盖）。
+仓库已永久保留不可变标签 `v1.2.5`（提交 `14b9db8`）与独立回退分支 `backup/v1.2.5`（该分支产物内嵌脚本、`widgetURL`、模块图标与 `.fwd` 均已全链路锁定到不可变历史提交，绝不含 `/main/` 引用，不会因后续 `main` 更新而被覆盖）。
 
 - **Rex App 直接导入回退包**：
   - **iOS 回退包 (`v1.2.5`)**：`https://raw.githubusercontent.com/JCC101/tools/backup/v1.2.5/Rex/cinema/dist/jcc-private-cinema-iOS.rex`
   - **tvOS 回退包 (`v1.2.5`)**：`https://raw.githubusercontent.com/JCC101/tools/backup/v1.2.5/Rex/cinema/dist/jcc-private-cinema-tvOS.rex`
-  - **注意**：`v1.2.5` 回退包与 `v1.3.0` 共用模块 ID（`jcc.private.cinema` / `jcc.private.cinema.tv`）；回退时请用上方对应链接重新导入覆盖原首页，刷新模块并在完全重启 Rex 后确认模块版本号显示为 `1.2.5`。
+  - **注意**：`v1.2.5` 回退包与 `v1.3.x` 共用模块 ID（`jcc.private.cinema` / `jcc.private.cinema.tv`）；回退前请先暂停或移除指向 `main` 的 `cinema.fwd` 模块订阅（防止同 ID 模块被自动刷回新版），再用上方对应链接重新导入覆盖原首页，刷新模块并在完全重启 Rex 后确认模块版本号显示为 `1.2.5`。
 - **Git 仓库一键回退**：
-  - 撤销 `main` 上的 `v1.3.0` 单次发布提交：`git revert <v1.3.0-commit-sha>`
+  - 撤销 `main` 上的单次发布提交：`git revert <commit-sha>`
   - 或直接检出 `v1.2.5` 标签源码：`git checkout v1.2.5`
