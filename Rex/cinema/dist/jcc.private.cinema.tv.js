@@ -7,7 +7,7 @@ WidgetMetadata = {
   "description": "作者：JCC101｜v1.3.2 Apple TV 原生巨幕版：9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定",
   "author": "JCC101",
   "site": "https://www.themoviedb.org",
-  "icon": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/icon.png",
+  "icon": "https://raw.githubusercontent.com/JCC101/tools/10416c2c3ec1e101de4b026eea0f39c5da04f257/Rex/cinema/dist/icon.png",
   "version": "1.3.2",
   "requiredVersion": "0.0.1",
   "modules": [
