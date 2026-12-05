@@ -23,7 +23,7 @@ try:
 except ImportError:
     fcntl = None
 
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -879,12 +879,17 @@ def validate_rex_package(
         banner_cat = banner_params.get("category", {})
         banner_opts = banner_cat.get("enumOptions", [])
         _require(isinstance(banner_opts, list) and len(banner_opts) == 16, f"{expected_script_name}: invalid homeBanner enumOptions")
+        banner_vals: list[str] = []
         for opt in banner_opts:
             oval = opt.get("value")
             _require(
                 isinstance(oval, str) and oval != "homeBanner" and oval in modules_by_fn,
                 f"{expected_script_name}: invalid homeBanner category option {oval!r}",
             )
+            banner_vals.append(oval)
+        _require(len(banner_vals) == len(set(banner_vals)), f"{expected_script_name}: duplicate homeBanner category options")
+        expected_banner_set = {fn for fn in modules_by_fn if fn != "homeBanner"}
+        _require(set(banner_vals) == expected_banner_set, f"{expected_script_name}: homeBanner category set mismatch")
 
         layout = json.loads(zf.read("rex-layout.json").decode("utf-8"))
         _require(isinstance(layout, list) and len(layout) == 18, f"expected 18 layout sections, got {len(layout)}")

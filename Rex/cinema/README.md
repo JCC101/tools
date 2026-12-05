@@ -82,6 +82,11 @@ python3 -BO Rex/cinema/build.py --base-url https://mirror.example.com/rex/dist -
 REX_DIST_DIR=/tmp/rex-mirror REX_BASE_URL=https://mirror.example.com/rex/dist node Rex/cinema/test-cinema.js
 ```
 
+### `v1.4.1` 核心加固与修复
+- **定档与追更语义严检**：`upcomingReleases` 对 TV 增加 `first_air_date.gte` + `air_date.gte` 双轨并与 `nextEpisodeNumber === 1` / 未播常规季日期联动，严防连载老剧普通续播集标为「明日开播」并清除超窗回退与综艺杂项；`weeklyOnAir` 禁用 185 天补宽、为近 3 天更新轨保留独立详情名额并按已播常规集严控 7 天窗口；定档缓存按北京时间换日自动过期、统一 tvOS 跨年日期格式、短卡（`height >= 110`）保留即将上线日期展示。
+- **高分口碑与高分经典精准性**：`recentTopRated` 关闭 455 天跨窗补宽并统一 TV 首播窗口与 `>= 7.0` / `>= 6.5` 门槛；`classicMasterpieces` 混排改为双媒体均衡保留名额、跨北京时间午夜冻结同会话轮换种子、规避稀疏第 1 页回落撞页并豁免老剧年龄衰减。
+- **18 区块冷启动分层调度与双端健壮性**：升级 `TMDB_GATE`（14 并发、35s 队列等待）与优先级分波详情调度（每批 4 并发 + 首/次批队列限额 20/16），消除满页并发冷启动排队超时；补宽 Discover 失败纳入短缓存防污染，TV 详情增加 `isCN` 合拍复核，豆瓣池增加 `origTitle` 冲突隔离并补充台湾/欧美综艺预热，Storage v2 增加写序号与迟到超时写入自动修复；`build.py` 强制校验轮播 16 项去重集合一致。
+
 ### `v1.4.0` 主要升级特性
 - **6 大需求 / 16 分类全景首页布局**：新增「本周追更 (`weeklyOnAir`)」「高分口碑 (`recentTopRated`)」「日韩剧 (`jpKrDramaLatest`)」「港台影视 (`hkTwLatest`)」「海外综艺 (`overseasVarietyLatest`)」「高分经典 (`classicMasterpieces`)」「即将上线 (`upcomingReleases`)」7 个导出模块，并为原「海外剧集 (`overseasDramaLatest`)」增加 `western`（欧美剧）与 `jpkr` 区域选项（首页第 4 排限定欧美剧、同时保留函数默认 `region="all"` 后向兼容）。
 - **首页轮播默认与缓存零重复**：`homeBanner` 支持切换全部分类 16 项并默认指向 `recentTopRated`，与首页第 2 排「高分口碑」共享 `CATEGORY_CACHE` 与 in-flight 去重，冷启动零多余请求。

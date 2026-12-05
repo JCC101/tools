@@ -74,7 +74,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate());
   }
   function parseCardMeta(item){
-    var out={ep:'',isDone:false,ratingText:'',isDouban:false,genres:[],dateText:'',isFresh:false};
+    var out={ep:'',isDone:false,ratingText:'',isDouban:false,genres:[],dateText:'',isFresh:false,isUpcoming:false};
     if(!item)return out;
     var ratingRank=0;
     var epRe=/^(?:(S\d+\s*)?(?:更至|全|共)\d+(?:集|期))$/;
@@ -145,6 +145,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     }else if(!out.dateText && rawDate){
       out.dateText=rawDate;
     }
+    if(out.dateText && !out.ep && !out.ratingText && /(?:上映|开播)$/.test(out.dateText)) out.isUpcoming=true;
     return out;
   }
   function estimatePillPx(text, sz){
@@ -184,7 +185,8 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     metaEl.textContent=parts.join(' · ').slice(0,90);
     metaEl.className=curInfo.isFresh?'meta is-fresh':'meta';
     hasMeta=parts.length>0;
-    metaEl.style.display=(hasMeta && curHeight>=160)?'block':'none';
+    var showMeta=hasMeta && (curHeight>=160 || (curInfo.isUpcoming && curHeight>=110));
+    metaEl.style.display=showMeta?'block':'none';
     ruleEl.style.display=(hasMeta && curHeight>=180)?'block':'none';
   }
   function applyBadges(){
