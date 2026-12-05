@@ -23,7 +23,7 @@ try:
 except ImportError:
     fcntl = None
 
-VERSION = "1.3.2"
+VERSION = "1.4.0"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -312,19 +312,26 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
     description = (
         f"作者：{AUTHOR}｜v{VERSION} "
         + ("Apple TV 原生巨幕版" if is_tvos else "iOS 暗夜极简版")
-        + "：9大精品分类（含纪录片）+ 全局防403豆瓣高命中引擎 + 双源全集判定"
+        + "：16大精品分类 + 全局防403豆瓣高命中引擎 + 双源全集判定"
     )
 
     banner_options = [
-        {"title": "海外电影 · 近期热门（默认推荐）", "value": "overseasMovieLatest"},
-        {"title": "海外剧集 · 近期热门", "value": "overseasDramaLatest"},
+        {"title": "高分口碑 · 近期必看（默认推荐）", "value": "recentTopRated"},
+        {"title": "本周追更 · 正在热播", "value": "weeklyOnAir"},
+        {"title": "海外电影 · 近期热门", "value": "overseasMovieLatest"},
+        {"title": "海外/欧美剧 · 近期热门", "value": "overseasDramaLatest"},
+        {"title": "日韩剧 · 近期热门", "value": "jpKrDramaLatest"},
         {"title": "国产剧 · 近期热门", "value": "cnDramaLatest"},
         {"title": "国产电影 · 近期热门", "value": "cnMovieLatest"},
+        {"title": "港台影视 · 近期热门", "value": "hkTwLatest"},
         {"title": "海外动漫 · 近期热门", "value": "overseasAnimeLatest"},
         {"title": "国产动漫 · 近期热门", "value": "cnAnimeLatest"},
         {"title": "纪录片 · 高分精选", "value": "documentaryLatest"},
         {"title": "国产综艺 · 近期热门", "value": "cnVarietyLatest"},
+        {"title": "海外综艺 · 近期热门", "value": "overseasVarietyLatest"},
         {"title": "儿童动画 · 近期热门", "value": "kidsAnimationLatest"},
+        {"title": "高分经典 · 片荒必看", "value": "classicMasterpieces"},
+        {"title": "即将上线 · 近期定档", "value": "upcomingReleases"},
     ]
 
     def std_sort_param(is_movie: bool) -> dict:
@@ -353,7 +360,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
             {
                 "id": "homeBanner",
                 "title": "首页轮播 · 自选分类",
-                "description": "自由选择 9 大片单栏目中的任意一个作为首页顶部轮播图",
+                "description": "自由选择 16 大片单栏目中的任意一个作为首页顶部轮播图",
                 "requiresWebView": False,
                 "functionName": "homeBanner",
                 "params": [
@@ -361,10 +368,54 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                         "name": "category",
                         "title": "轮播分类",
                         "type": "enumeration",
-                        "value": "overseasMovieLatest",
+                        "value": "recentTopRated",
                         "enumOptions": banner_options,
                     },
                     {"name": "page", "title": "页码", "type": "page"},
+                ],
+            },
+            {
+                "id": "weeklyOnAir",
+                "title": "本周追更 · 正在热播",
+                "description": "过去7天更新与今日/昨日正在热播的新季剧集及番剧（按更新日与开播新鲜度排序）",
+                "requiresWebView": False,
+                "functionName": "weeklyOnAir",
+                "params": [
+                    {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "scope",
+                        "title": "追更范围",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": [
+                            {"title": "剧集 + 动漫（默认）", "value": "all"},
+                            {"title": "仅剧集", "value": "drama"},
+                            {"title": "仅动漫番剧", "value": "anime"},
+                        ],
+                    },
+                    {"name": "min_votes", "title": "最低评分数", "type": "input", "value": "3"},
+                ],
+            },
+            {
+                "id": "recentTopRated",
+                "title": "高分口碑 · 近期必看",
+                "description": "近1年高分必看佳作（严格限定近365天窗口+豆瓣/TMDB高分精选，与轮播共享缓存）",
+                "requiresWebView": False,
+                "functionName": "recentTopRated",
+                "params": [
+                    {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "media_type",
+                        "title": "内容类型",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": [
+                            {"title": "电影 + 剧集（默认）", "value": "all"},
+                            {"title": "仅高分电影", "value": "movie"},
+                            {"title": "仅高分剧集", "value": "tv"},
+                        ],
+                    },
+                    {"name": "min_votes", "title": "最低评分数", "type": "input", "value": "50"},
                 ],
             },
             {
@@ -382,7 +433,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
             {
                 "id": "overseasDramaLatest",
                 "title": "海外剧集 · 近期热门",
-                "description": "美剧/英剧/日韩剧精选（已过滤每日肥皂剧与新闻，IMDb直查+多季豆瓣评分）",
+                "description": "海外剧集精选（默认全部海外，首页布局限定欧美剧；支持欧美/日韩/日/韩切换，IMDb直查+多季豆瓣评分）",
                 "requiresWebView": False,
                 "functionName": "overseasDramaLatest",
                 "params": [
@@ -394,11 +445,36 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                         "value": "all",
                         "enumOptions": [
                             {"title": "全部海外（默认）", "value": "all"},
+                            {"title": "欧美剧（美/英/加/澳/欧）", "value": "western"},
+                            {"title": "日韩剧", "value": "jpkr"},
                             {"title": "日剧", "value": "jp"},
                             {"title": "韩剧", "value": "kr"},
                         ],
                     },
                     {"name": "min_votes", "title": "最低评分数", "type": "input", "value": "5"},
+                    std_sort_param(False),
+                ],
+            },
+            {
+                "id": "jpKrDramaLatest",
+                "title": "日韩剧 · 近期热门",
+                "description": "日本与韩国电视剧精选（近3月热门 + 最新双轨，IMDb直查 + 豆瓣当季高覆盖）",
+                "requiresWebView": False,
+                "functionName": "jpKrDramaLatest",
+                "params": [
+                    {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "region",
+                        "title": "地区筛选",
+                        "type": "enumeration",
+                        "value": "jpkr",
+                        "enumOptions": [
+                            {"title": "日韩剧综合（默认）", "value": "jpkr"},
+                            {"title": "仅韩剧", "value": "kr"},
+                            {"title": "仅日剧", "value": "jp"},
+                        ],
+                    },
+                    {"name": "min_votes", "title": "最低评分数", "type": "input", "value": "3"},
                     std_sort_param(False),
                 ],
             },
@@ -424,6 +500,29 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                     {"name": "page", "title": "页码", "type": "page"},
                     {"name": "min_votes", "title": "最低评分数", "type": "input", "value": "3"},
                     std_sort_param(True),
+                ],
+            },
+            {
+                "id": "hkTwLatest",
+                "title": "港台影视 · 近期热门",
+                "description": "香港与台湾高热度电影及剧集精选（近6月热门 + 最新双轨，豆瓣高覆盖）",
+                "requiresWebView": False,
+                "functionName": "hkTwLatest",
+                "params": [
+                    {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "media_type",
+                        "title": "内容类型",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": [
+                            {"title": "电影 + 剧集（默认）", "value": "all"},
+                            {"title": "仅港台电影", "value": "movie"},
+                            {"title": "仅港台剧集", "value": "tv"},
+                        ],
+                    },
+                    {"name": "min_votes", "title": "最低评分数", "type": "input", "value": "2"},
+                    std_sort_param(False),
                 ],
             },
             {
@@ -506,6 +605,30 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 ],
             },
             {
+                "id": "overseasVarietyLatest",
+                "title": "海外综艺 · 近期热门",
+                "description": "韩国/欧美/日本高口碑真人秀与访谈节目（近4月热门 + 最新双轨，完整期数标识）",
+                "requiresWebView": False,
+                "functionName": "overseasVarietyLatest",
+                "params": [
+                    {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "region",
+                        "title": "地区筛选",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": [
+                            {"title": "全部海外（默认）", "value": "all"},
+                            {"title": "韩综（推荐）", "value": "kr"},
+                            {"title": "欧美综艺", "value": "western"},
+                            {"title": "日综", "value": "jp"},
+                        ],
+                    },
+                    {"name": "min_votes", "title": "最低评分数", "type": "input", "value": "2"},
+                    std_sort_param(False),
+                ],
+            },
+            {
                 "id": "kidsAnimationLatest",
                 "title": "儿童动画 · 近期热门",
                 "description": "全球儿童动画（近3月热门 + 最新双轨并行，多季豆瓣评分与完整集数）",
@@ -515,6 +638,83 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                     {"name": "page", "title": "页码", "type": "page"},
                     {"name": "min_votes", "title": "最低评分数", "type": "input", "value": "3"},
                     std_sort_param(False),
+                ],
+            },
+            {
+                "id": "classicMasterpieces",
+                "title": "高分经典 · 片荒必看",
+                "description": "豆瓣/IMDb/TMDB 高赞历年高分神作（支持按题材筛选与按日轮换片单）",
+                "requiresWebView": False,
+                "functionName": "classicMasterpieces",
+                "params": [
+                    {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "media_type",
+                        "title": "内容类型",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": [
+                            {"title": "经典影视混合（默认）", "value": "all"},
+                            {"title": "仅高分经典电影", "value": "movie"},
+                            {"title": "仅高分经典剧集", "value": "tv"},
+                        ],
+                    },
+                    {
+                        "name": "genre",
+                        "title": "题材筛选",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": [
+                            {"title": "全部题材（默认）", "value": "all"},
+                            {"title": "悬疑 / 犯罪 / 惊悚", "value": "crime_mystery"},
+                            {"title": "科幻 / 奇幻", "value": "scifi_fantasy"},
+                            {"title": "剧情佳作", "value": "drama"},
+                            {"title": "经典喜剧", "value": "comedy"},
+                            {"title": "高分动画", "value": "animation"},
+                        ],
+                    },
+                    {
+                        "name": "daily_rotate",
+                        "title": "每日轮换",
+                        "type": "enumeration",
+                        "value": "on",
+                        "enumOptions": [
+                            {"title": "每日轮换随机页（推荐）", "value": "on"},
+                            {"title": "固定高分榜顺序", "value": "off"},
+                        ],
+                    },
+                ],
+            },
+            {
+                "id": "upcomingReleases",
+                "title": "即将上线 · 近期定档",
+                "description": "未来 30~90 天即将上映的电影与定档开播/回归剧集（按热度与临近定档时间综合排序）",
+                "requiresWebView": False,
+                "functionName": "upcomingReleases",
+                "params": [
+                    {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "media_type",
+                        "title": "内容类型",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": [
+                            {"title": "电影 + 剧集（默认）", "value": "all"},
+                            {"title": "即将上映电影", "value": "movie"},
+                            {"title": "即将开播/回归剧集", "value": "tv"},
+                        ],
+                    },
+                    {
+                        "name": "days_ahead",
+                        "title": "定档窗口",
+                        "type": "enumeration",
+                        "value": "45",
+                        "enumOptions": [
+                            {"title": "未来 30 天", "value": "30"},
+                            {"title": "未来 45 天（推荐）", "value": "45"},
+                            {"title": "未来 90 天", "value": "90"},
+                        ],
+                    },
                 ],
             },
         ],
@@ -653,8 +853,8 @@ def validate_rex_package(
         _require(not meta_obj.get("globalParams"), f"{expected_script_name}: unexpected globalParams")
         modules = meta_obj.get("modules")
         _require(
-            isinstance(modules, list) and len(modules) == 10,
-            f"{expected_script_name}: expected 10 modules, got {len(modules) if isinstance(modules, list) else type(modules).__name__}",
+            isinstance(modules, list) and len(modules) == 17,
+            f"{expected_script_name}: expected 17 modules, got {len(modules) if isinstance(modules, list) else type(modules).__name__}",
         )
 
         modules_by_fn = {}
@@ -678,7 +878,7 @@ def validate_rex_package(
         banner_params = {p.get("name"): p for p in modules_by_fn.get("homeBanner", {}).get("params", [])}
         banner_cat = banner_params.get("category", {})
         banner_opts = banner_cat.get("enumOptions", [])
-        _require(isinstance(banner_opts, list) and len(banner_opts) == 9, f"{expected_script_name}: invalid homeBanner enumOptions")
+        _require(isinstance(banner_opts, list) and len(banner_opts) == 16, f"{expected_script_name}: invalid homeBanner enumOptions")
         for opt in banner_opts:
             oval = opt.get("value")
             _require(
@@ -687,7 +887,7 @@ def validate_rex_package(
             )
 
         layout = json.loads(zf.read("rex-layout.json").decode("utf-8"))
-        _require(isinstance(layout, list) and len(layout) == 11, f"expected 11 layout sections, got {len(layout)}")
+        _require(isinstance(layout, list) and len(layout) == 18, f"expected 18 layout sections, got {len(layout)}")
 
         seen_section_ids: set[str] = set()
         seen_item_ids: set[str] = set()
@@ -751,7 +951,7 @@ def validate_rex_package(
         _require(native_continue_count == 1, f"{rex_path.name}: expected 1 native home-continue item, got {native_continue_count}")
         _require(
             referenced_fns == set(modules_by_fn.keys()),
-            f"{rex_path.name}: layout must cover all 10 modules, missing={set(modules_by_fn.keys()) - referenced_fns}",
+            f"{rex_path.name}: layout must cover all 17 modules, missing={set(modules_by_fn.keys()) - referenced_fns}",
         )
         html_members = sorted(n for n in names if n.startswith("rex-html/"))
         if expect_html is True:
@@ -902,7 +1102,7 @@ def main(argv: list[str] | None = None) -> None:
             "rex_name": "jcc-private-cinema-iOS.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
             "home_title": "私人影院 (iOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜极简版：9大精品分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜极简版：16大精品分类 + 防403豆瓣高命中 + 双源全集判定",
             "include_html": True,
         },
         {
@@ -912,7 +1112,7 @@ def main(argv: list[str] | None = None) -> None:
             "rex_name": "jcc-private-cinema-tvOS.rex",
             "layout_file": SRC_DIR / "layout-tvos.json",
             "home_title": "私人影院 (tvOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：9大精品分类(含纪录片) + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：16大精品分类 + 防403豆瓣高命中 + 双源全集判定",
             "include_html": False,
         },
     ]
@@ -991,7 +1191,7 @@ def main(argv: list[str] | None = None) -> None:
         fwd_stage = stage_dir / "cinema.fwd"
         fwd_payload = {
             "title": "私人影院 · JCC101",
-            "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：9大精品分类（TMDB + 豆瓣双源引擎）",
+            "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：16大精品分类（TMDB + 豆瓣双源引擎）",
             "icon": f"{base_url}/icon.png",
             "widgets": fwd_widgets,
         }

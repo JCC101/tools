@@ -17,7 +17,7 @@
         "params": [
           {
             "key": "category",
-            "value": "overseasMovieLatest"
+            "value": "recentTopRated"
           }
         ],
         "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",
@@ -60,7 +60,77 @@
     "isActive": true
   },
   {
-    "id": "row-2-overseas-movie",
+    "id": "row-1-weekly-on-air",
+    "title": "本周追更 · 正在热播",
+    "items": [
+      {
+        "name": "私人影院 (iOS)",
+        "functionId": "weeklyOnAir",
+        "widgetId": "jcc.private.cinema",
+        "title": "本周追更 · 正在热播",
+        "id": "row-1-weekly-on-air-card",
+        "subtitle": "",
+        "htmlTemplate": "template-1.html",
+        "gridSize": [
+          -1,
+          2.3
+        ],
+        "params": [
+          {
+            "key": "scope",
+            "value": "all"
+          },
+          {
+            "key": "min_votes",
+            "value": "3"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",
+        "iconUrl": "",
+        "style": "fullWidthPoster",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema"
+      }
+    ],
+    "isActive": true
+  },
+  {
+    "id": "row-2-recent-top-rated",
+    "title": "高分口碑 · 近期必看",
+    "items": [
+      {
+        "name": "私人影院 (iOS)",
+        "functionId": "recentTopRated",
+        "widgetId": "jcc.private.cinema",
+        "title": "高分口碑 · 近期必看",
+        "id": "row-2-recent-top-rated-card",
+        "subtitle": "",
+        "htmlTemplate": "template-3.html",
+        "gridSize": [
+          -1,
+          2.3
+        ],
+        "params": [
+          {
+            "key": "media_type",
+            "value": "all"
+          },
+          {
+            "key": "min_votes",
+            "value": "50"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",
+        "iconUrl": "",
+        "style": "fullWidthPoster",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema"
+      }
+    ],
+    "isActive": true
+  },
+  {
+    "id": "row-3-overseas-movie",
     "title": "海外电影 · 近期热门",
     "items": [
       {
@@ -68,7 +138,7 @@
         "functionId": "overseasMovieLatest",
         "widgetId": "jcc.private.cinema",
         "title": "海外电影 · 近期热门",
-        "id": "row-2-overseas-movie-card",
+        "id": "row-3-overseas-movie-card",
         "subtitle": "",
         "htmlTemplate": "template-3.html",
         "gridSize": [
@@ -95,15 +165,15 @@
     "isActive": true
   },
   {
-    "id": "row-3-overseas-drama",
-    "title": "海外剧集 · 近期热门",
+    "id": "row-4-western-drama",
+    "title": "欧美剧 · 近期热门",
     "items": [
       {
         "name": "私人影院 (iOS)",
         "functionId": "overseasDramaLatest",
         "widgetId": "jcc.private.cinema",
-        "title": "海外剧集 · 近期热门",
-        "id": "row-3-overseas-drama-card",
+        "title": "欧美剧 · 近期热门",
+        "id": "row-4-western-drama-card",
         "subtitle": "",
         "htmlTemplate": "template-1.html",
         "gridSize": [
@@ -111,6 +181,10 @@
           2.3
         ],
         "params": [
+          {
+            "key": "region",
+            "value": "western"
+          },
           {
             "key": "min_votes",
             "value": "5"
@@ -130,7 +204,46 @@
     "isActive": true
   },
   {
-    "id": "row-4-cn-drama",
+    "id": "row-5-jpkr-drama",
+    "title": "日韩剧 · 近期热门",
+    "items": [
+      {
+        "name": "私人影院 (iOS)",
+        "functionId": "jpKrDramaLatest",
+        "widgetId": "jcc.private.cinema",
+        "title": "日韩剧 · 近期热门",
+        "id": "row-5-jpkr-drama-card",
+        "subtitle": "",
+        "htmlTemplate": "template-1.html",
+        "gridSize": [
+          -1,
+          2.3
+        ],
+        "params": [
+          {
+            "key": "region",
+            "value": "jpkr"
+          },
+          {
+            "key": "min_votes",
+            "value": "3"
+          },
+          {
+            "key": "sort_mode",
+            "value": "hot_recent"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",
+        "iconUrl": "",
+        "style": "fullWidthPoster",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema"
+      }
+    ],
+    "isActive": true
+  },
+  {
+    "id": "row-6-cn-drama",
     "title": "国产剧 · 近期热门",
     "items": [
       {
@@ -138,7 +251,7 @@
         "functionId": "cnDramaLatest",
         "widgetId": "jcc.private.cinema",
         "title": "国产剧 · 近期热门",
-        "id": "row-4-cn-drama-card",
+        "id": "row-6-cn-drama-card",
         "subtitle": "",
         "htmlTemplate": "template-1.html",
         "gridSize": [
@@ -165,7 +278,7 @@
     "isActive": true
   },
   {
-    "id": "row-5-cn-movie",
+    "id": "row-7-cn-movie",
     "title": "国产电影 · 近期热门",
     "items": [
       {
@@ -173,7 +286,7 @@
         "functionId": "cnMovieLatest",
         "widgetId": "jcc.private.cinema",
         "title": "国产电影 · 近期热门",
-        "id": "row-5-cn-movie-card",
+        "id": "row-7-cn-movie-card",
         "subtitle": "",
         "htmlTemplate": "template-3.html",
         "gridSize": [
@@ -200,7 +313,46 @@
     "isActive": true
   },
   {
-    "id": "row-6-overseas-anime",
+    "id": "row-8-hktw",
+    "title": "港台影视 · 近期热门",
+    "items": [
+      {
+        "name": "私人影院 (iOS)",
+        "functionId": "hkTwLatest",
+        "widgetId": "jcc.private.cinema",
+        "title": "港台影视 · 近期热门",
+        "id": "row-8-hktw-card",
+        "subtitle": "",
+        "htmlTemplate": "template-3.html",
+        "gridSize": [
+          -1,
+          2.3
+        ],
+        "params": [
+          {
+            "key": "media_type",
+            "value": "all"
+          },
+          {
+            "key": "min_votes",
+            "value": "2"
+          },
+          {
+            "key": "sort_mode",
+            "value": "hot_recent"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",
+        "iconUrl": "",
+        "style": "fullWidthPoster",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema"
+      }
+    ],
+    "isActive": true
+  },
+  {
+    "id": "row-9-overseas-anime",
     "title": "海外动漫 · 近期热门",
     "items": [
       {
@@ -208,7 +360,7 @@
         "functionId": "overseasAnimeLatest",
         "widgetId": "jcc.private.cinema",
         "title": "海外动漫 · 近期热门",
-        "id": "row-6-overseas-anime-card",
+        "id": "row-9-overseas-anime-card",
         "subtitle": "",
         "htmlTemplate": "template-1.html",
         "gridSize": [
@@ -235,7 +387,7 @@
     "isActive": true
   },
   {
-    "id": "row-7-cn-anime",
+    "id": "row-10-cn-anime",
     "title": "国产动漫 · 近期热门",
     "items": [
       {
@@ -243,7 +395,7 @@
         "functionId": "cnAnimeLatest",
         "widgetId": "jcc.private.cinema",
         "title": "国产动漫 · 近期热门",
-        "id": "row-7-cn-anime-card",
+        "id": "row-10-cn-anime-card",
         "subtitle": "",
         "htmlTemplate": "template-1.html",
         "gridSize": [
@@ -270,7 +422,7 @@
     "isActive": true
   },
   {
-    "id": "row-8-documentary",
+    "id": "row-11-documentary",
     "title": "纪录片 · 高分精选",
     "items": [
       {
@@ -278,7 +430,7 @@
         "functionId": "documentaryLatest",
         "widgetId": "jcc.private.cinema",
         "title": "纪录片 · 高分精选",
-        "id": "row-8-documentary-card",
+        "id": "row-11-documentary-card",
         "subtitle": "",
         "htmlTemplate": "template-2.html",
         "gridSize": [
@@ -309,7 +461,7 @@
     "isActive": true
   },
   {
-    "id": "row-9-cn-variety",
+    "id": "row-12-cn-variety",
     "title": "国产综艺 · 近期热门",
     "items": [
       {
@@ -317,7 +469,7 @@
         "functionId": "cnVarietyLatest",
         "widgetId": "jcc.private.cinema",
         "title": "国产综艺 · 近期热门",
-        "id": "row-9-cn-variety-card",
+        "id": "row-12-cn-variety-card",
         "subtitle": "",
         "htmlTemplate": "template-2.html",
         "gridSize": [
@@ -344,7 +496,46 @@
     "isActive": true
   },
   {
-    "id": "row-10-kids-animation",
+    "id": "row-13-overseas-variety",
+    "title": "海外综艺 · 近期热门",
+    "items": [
+      {
+        "name": "私人影院 (iOS)",
+        "functionId": "overseasVarietyLatest",
+        "widgetId": "jcc.private.cinema",
+        "title": "海外综艺 · 近期热门",
+        "id": "row-13-overseas-variety-card",
+        "subtitle": "",
+        "htmlTemplate": "template-2.html",
+        "gridSize": [
+          -1,
+          2.0
+        ],
+        "params": [
+          {
+            "key": "region",
+            "value": "all"
+          },
+          {
+            "key": "min_votes",
+            "value": "2"
+          },
+          {
+            "key": "sort_mode",
+            "value": "hot_recent"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",
+        "iconUrl": "",
+        "style": "fullWidthPoster",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema"
+      }
+    ],
+    "isActive": true
+  },
+  {
+    "id": "row-14-kids-animation",
     "title": "儿童动画 · 近期热门",
     "items": [
       {
@@ -352,7 +543,7 @@
         "functionId": "kidsAnimationLatest",
         "widgetId": "jcc.private.cinema",
         "title": "儿童动画 · 近期热门",
-        "id": "row-10-kids-animation-card",
+        "id": "row-14-kids-animation-card",
         "subtitle": "",
         "htmlTemplate": "template-1.html",
         "gridSize": [
@@ -367,6 +558,80 @@
           {
             "key": "sort_mode",
             "value": "hot_recent"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",
+        "iconUrl": "",
+        "style": "fullWidthPoster",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema"
+      }
+    ],
+    "isActive": true
+  },
+  {
+    "id": "row-15-classic",
+    "title": "高分经典 · 片荒必看",
+    "items": [
+      {
+        "name": "私人影院 (iOS)",
+        "functionId": "classicMasterpieces",
+        "widgetId": "jcc.private.cinema",
+        "title": "高分经典 · 片荒必看",
+        "id": "row-15-classic-card",
+        "subtitle": "",
+        "htmlTemplate": "template-3.html",
+        "gridSize": [
+          -1,
+          2.3
+        ],
+        "params": [
+          {
+            "key": "media_type",
+            "value": "all"
+          },
+          {
+            "key": "genre",
+            "value": "all"
+          },
+          {
+            "key": "daily_rotate",
+            "value": "on"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",
+        "iconUrl": "",
+        "style": "fullWidthPoster",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema"
+      }
+    ],
+    "isActive": true
+  },
+  {
+    "id": "row-16-upcoming",
+    "title": "即将上线 · 近期定档",
+    "items": [
+      {
+        "name": "私人影院 (iOS)",
+        "functionId": "upcomingReleases",
+        "widgetId": "jcc.private.cinema",
+        "title": "即将上线 · 近期定档",
+        "id": "row-16-upcoming-card",
+        "subtitle": "",
+        "htmlTemplate": "template-3.html",
+        "gridSize": [
+          -1,
+          2.3
+        ],
+        "params": [
+          {
+            "key": "media_type",
+            "value": "all"
+          },
+          {
+            "key": "days_ahead",
+            "value": "45"
           }
         ],
         "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",

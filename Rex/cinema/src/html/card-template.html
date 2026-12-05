@@ -78,7 +78,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     if(!item)return out;
     var ratingRank=0;
     var epRe=/^(?:(S\d+\s*)?(?:更至|全|共)\d+(?:集|期))$/;
-    var dateRe=/^(今日更新|昨日更新|今日上映|\d{2}\.\d{2}(?:更新|上映)|\d{4}\.\d{2}\.\d{2}(?:更新|上映))$/;
+    var dateRe=/^(今日更新|昨日更新|今日上映|明日上映|明日开播|\d{2}\.\d{2}(?:更新|上映|开播)|\d{4}\.\d{2}\.\d{2}(?:更新|上映|开播))$/;
     var dbRe=/^豆瓣\s*(\d+(?:\.\d+)?)$/;
     var tmRe=/^TMDB\s*(\d+(?:\.\d+)?)$/i;
     var rawG=item.genreTitle?String(item.genreTitle):'';
@@ -93,8 +93,8 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
         }
       }else if(dateRe.test(t)){
         if(!out.dateText){
-          out.dateText=t.replace(/(\d)(更新|上映)$/,'$1 $2');
-          if(t==='今日更新' || t==='昨日更新' || t==='今日上映')out.isFresh=true;
+          out.dateText=t.replace(/(\d)(更新|上映|开播)$/,'$1 $2');
+          if(t==='今日更新' || t==='昨日更新' || t==='今日上映' || t==='明日上映' || t==='明日开播')out.isFresh=true;
         }
       }else if(dbRe.test(t)){
         var mDb=t.match(dbRe);

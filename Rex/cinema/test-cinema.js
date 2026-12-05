@@ -348,12 +348,141 @@ function createCatalogSandbox(scriptPath, opts = {}) {
     }
   ];
 
+  const extraMovies = [
+    {
+      id: 1099,
+      title: "星际跃迁",
+      original_title: "Star Leap",
+      release_date: TOMORROW,
+      popularity: 240,
+      vote_average: 0,
+      vote_count: 0,
+      genre_ids: [878, 12],
+      poster_path: "/m1099_p.jpg",
+      backdrop_path: "/m1099_b.jpg",
+      overview: "明日上映科幻大片"
+    },
+    {
+      id: 1097,
+      title: "星际穿越：经典",
+      original_title: "Interstellar Classic",
+      release_date: "2014-11-07",
+      popularity: 310,
+      vote_average: 8.7,
+      vote_count: 35000,
+      genre_ids: [878, 18],
+      poster_path: "/m1097_p.jpg",
+      backdrop_path: "/m1097_b.jpg",
+      overview: "高分经典科幻电影"
+    },
+    {
+      id: 1096,
+      title: "港岛风云",
+      original_title: "HK Noir",
+      release_date: DAYS_10_AGO,
+      popularity: 160,
+      vote_average: 7.9,
+      vote_count: 35,
+      genre_ids: [80, 18],
+      poster_path: "/m1096_p.jpg",
+      backdrop_path: "/m1096_b.jpg",
+      overview: "港台警匪电影"
+    }
+  ];
+
+  const extraTvs = [
+    {
+      id: 2099,
+      name: "未来都市：第2季",
+      original_name: "Future City",
+      first_air_date: TOMORROW,
+      popularity: 260,
+      vote_average: 0,
+      vote_count: 0,
+      genre_ids: [18, 10765],
+      origin_country: ["US"],
+      poster_path: "/t2099_p.jpg",
+      backdrop_path: "/t2099_b.jpg",
+      overview: "明日开播科幻剧集"
+    },
+    {
+      id: 2097,
+      name: "毒师经典",
+      original_name: "Breaking Classic",
+      first_air_date: "2008-01-20",
+      popularity: 420,
+      vote_average: 9.2,
+      vote_count: 14000,
+      genre_ids: [80, 18],
+      origin_country: ["US"],
+      poster_path: "/t2097_p.jpg",
+      backdrop_path: "/t2097_b.jpg",
+      overview: "高分经典美剧"
+    },
+    {
+      id: 2096,
+      name: "维港档案",
+      original_name: "Victoria Files",
+      first_air_date: DAYS_10_AGO,
+      popularity: 140,
+      vote_average: 7.8,
+      vote_count: 25,
+      genre_ids: [80, 18],
+      origin_country: ["HK"],
+      poster_path: "/t2096_p.jpg",
+      backdrop_path: "/t2096_b.jpg",
+      overview: "港台悬疑剧集"
+    },
+    {
+      id: 2095,
+      name: "东京夜话",
+      original_name: "Tokyo Midnight",
+      first_air_date: YEST,
+      popularity: 145,
+      vote_average: 8.2,
+      vote_count: 35,
+      genre_ids: [18],
+      origin_country: ["JP"],
+      poster_path: "/t2095_p.jpg",
+      backdrop_path: "/t2095_b.jpg",
+      overview: "日本剧情剧集"
+    },
+    {
+      id: 2094,
+      name: "首尔迷雾",
+      original_name: "Seoul Mist",
+      first_air_date: TODAY,
+      popularity: 155,
+      vote_average: 8.4,
+      vote_count: 40,
+      genre_ids: [80, 18],
+      origin_country: ["KR"],
+      poster_path: "/t2094_p.jpg",
+      backdrop_path: "/t2094_b.jpg",
+      overview: "韩国悬疑剧集"
+    },
+    {
+      id: 2093,
+      name: "海岛奇旅",
+      original_name: "Island Trip",
+      first_air_date: TODAY,
+      popularity: 175,
+      vote_average: 8.1,
+      vote_count: 25,
+      genre_ids: [10764],
+      origin_country: ["KR"],
+      poster_path: "/t2093_p.jpg",
+      backdrop_path: "/t2093_b.jpg",
+      overview: "韩国热门真人秀综艺"
+    }
+  ];
+
   const allMoviesById = new Map();
-  for (const m of mockMoviesPage1.concat(mockMoviesPage2)) {
+  for (const m of mockMoviesPage1.concat(mockMoviesPage2, extraMovies)) {
     allMoviesById.set(m.id, m);
   }
   const allTvsById = new Map();
-  for (const t of mockTvsPage1.concat(mockTvsPage2)) {
+  for (const t of mockTvsPage1.concat(mockTvsPage2, extraTvs)) {
     allTvsById.set(t.id, t);
   }
 
@@ -372,9 +501,18 @@ function createCatalogSandbox(scriptPath, opts = {}) {
           if (apiPath === "discover/movie") {
             const p = reqOpts.params || {};
             const reqPage = Number(p.page || 1);
-            let list = (reqPage === 2 ? mockMoviesPage2 : (reqPage === 1 ? mockMoviesPage1 : [])).slice();
-            if (p.with_origin_country === "CN") {
-              list = list.filter((m) => cnMovieDiscoverIds.has(m.id));
+            let list = [];
+            if (p["primary_release_date.gte"] && p["primary_release_date.gte"] >= TODAY) {
+              list = reqPage === 1 ? [extraMovies[0]] : [];
+            } else if (!p["primary_release_date.gte"] && p["primary_release_date.lte"] && p["primary_release_date.lte"] < DAYS_120_AGO) {
+              list = reqPage === 1 ? [extraMovies[1]] : [];
+            } else if (p.with_origin_country === "HK|TW") {
+              list = reqPage === 1 ? [extraMovies[2]] : [];
+            } else {
+              list = (reqPage === 2 ? mockMoviesPage2 : (reqPage === 1 ? mockMoviesPage1 : [])).slice();
+              if (p.with_origin_country === "CN") {
+                list = list.filter((m) => cnMovieDiscoverIds.has(m.id));
+              }
             }
             const minVotes = Number(p["vote_count.gte"] || 0);
             if (minVotes > 0) {
@@ -383,6 +521,9 @@ function createCatalogSandbox(scriptPath, opts = {}) {
             list = list.filter((m) => matchesGenreFilter(m.genre_ids, p.with_genres, p.without_genres));
             if (p["primary_release_date.lte"]) {
               list = list.filter((m) => m.release_date <= p["primary_release_date.lte"]);
+            }
+            if (p["primary_release_date.gte"]) {
+              list = list.filter((m) => m.release_date >= p["primary_release_date.gte"]);
             }
             if (p.sort_by === "vote_average.desc") {
               list.sort((a, b) => b.vote_average - a.vote_average);
@@ -399,9 +540,29 @@ function createCatalogSandbox(scriptPath, opts = {}) {
           if (apiPath === "discover/tv") {
             const p = reqOpts.params || {};
             const reqPage = Number(p.page || 1);
-            let list = (reqPage === 2 ? mockTvsPage2 : (reqPage === 1 ? mockTvsPage1 : [])).slice();
-            if (p.with_origin_country === "CN") {
-              list = list.filter((t) => cnTvIds.has(t.id));
+            let list = [];
+            if (p["air_date.gte"] && p["air_date.gte"] >= TODAY) {
+              list = reqPage === 1 ? [extraTvs[0]] : [];
+            } else if (!p["first_air_date.gte"] && p["first_air_date.lte"] && p["first_air_date.lte"] < DAYS_120_AGO) {
+              list = reqPage === 1 ? [extraTvs[1]] : [];
+            } else if (p.with_origin_country === "HK|TW") {
+              list = reqPage === 1 ? [extraTvs[2]] : [];
+            } else {
+              list = (reqPage === 2 ? mockTvsPage2 : (reqPage === 1 ? mockTvsPage1 : [])).slice();
+              if (reqPage === 1) {
+                if (p.with_origin_country && p.with_origin_country !== "CN" && (p.with_origin_country.includes("JP") || p.with_origin_country.includes("KR"))) {
+                  list.push(extraTvs[3], extraTvs[4]);
+                }
+                if (p.with_genres && String(p.with_genres).includes("10764") && p.with_origin_country !== "CN") {
+                  list.push(extraTvs[5]);
+                }
+              }
+              if (p.with_origin_country === "CN") {
+                list = list.filter((t) => cnTvIds.has(t.id));
+              } else if (p.with_origin_country) {
+                const allow = new Set(String(p.with_origin_country).split("|"));
+                list = list.filter((t) => Array.isArray(t.origin_country) && t.origin_country.some((c) => allow.has(c)));
+              }
             }
             const minVotes = Number(p["vote_count.gte"] || 0);
             if (minVotes > 0) {
@@ -410,6 +571,9 @@ function createCatalogSandbox(scriptPath, opts = {}) {
             list = list.filter((t) => matchesGenreFilter(t.genre_ids, p.with_genres, p.without_genres));
             if (p["first_air_date.lte"]) {
               list = list.filter((t) => t.first_air_date <= p["first_air_date.lte"]);
+            }
+            if (p["first_air_date.gte"]) {
+              list = list.filter((t) => t.first_air_date >= p["first_air_date.gte"]);
             }
             if (p["air_date.lte"]) {
               list = list.filter((t) => t.first_air_date <= p["air_date.lte"]);
@@ -444,7 +608,7 @@ function createCatalogSandbox(scriptPath, opts = {}) {
                 original_title: m.original_title,
                 release_date: m.release_date,
                 overview: m.overview,
-                origin_country: cnMovieAllIds.has(id) ? ["CN"] : ["US"],
+                origin_country: cnMovieAllIds.has(id) ? ["CN"] : (id === 1096 ? ["HK"] : ["US"]),
                 genres: (m.genre_ids || []).map((gid) => ({ id: gid })),
                 vote_average: m.vote_average,
                 vote_count: m.vote_count,
@@ -594,18 +758,20 @@ function createCatalogSandbox(scriptPath, opts = {}) {
               };
             }
             const t = allTvsById.get(id);
+            const isUp2099 = id === 2099;
             return {
               id,
               name: t ? t.name : `剧集${id}`,
               original_name: t ? t.original_name : `Show ${id}`,
               overview: t ? t.overview : "测试剧集",
+              origin_country: (t && t.origin_country) || (cnTvIds.has(id) ? ["CN"] : ["US"]),
               genres: ((t && t.genre_ids) || [99]).map((gid) => ({ id: gid })),
               vote_average: t ? t.vote_average : 8.5,
               vote_count: t ? t.vote_count : 50,
-              status: "Ended",
-              first_air_date: DAYS_10_AGO,
-              last_episode_to_air: { season_number: 1, episode_number: 5, air_date: DAYS_10_AGO },
-              next_episode_to_air: null,
+              status: isUp2099 ? "Returning Series" : "Ended",
+              first_air_date: (t && t.first_air_date) || DAYS_10_AGO,
+              last_episode_to_air: isUp2099 ? null : { season_number: 1, episode_number: 5, air_date: (t && t.first_air_date) || DAYS_10_AGO },
+              next_episode_to_air: isUp2099 ? { season_number: 2, episode_number: 1, air_date: TOMORROW } : null,
               seasons: [{ season_number: 1, episode_count: 5 }],
               number_of_episodes: 5,
               external_ids: { imdb_id: `tt${id}` },
@@ -990,7 +1156,7 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   const metaIos = ios.ctx.WidgetMetadata;
   assert.equal(metaIos.id, "jcc.private.cinema");
   assert.ok(!metaIos.globalParams, "globalParams must be omitted");
-  assert.equal(metaIos.modules.length, 10);
+  assert.equal(metaIos.modules.length, 17);
   assert.equal(ios.ctx.recentUpdatesLatest, undefined, "recentUpdatesLatest must be removed");
   for (const mod of metaIos.modules) {
     assert.equal(typeof ios.ctx[mod.functionName], "function", `missing global fn ${mod.functionName}`);
@@ -998,26 +1164,40 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
 
   const [
     iosBanner,
+    iosWeekly,
+    iosTopRated,
     iosOverseasMovie,
     iosOverseasDrama,
+    iosJpKrDrama,
     iosCnDrama,
     iosCnMovie,
+    iosHkTw,
     iosOverseasAnime,
     iosCnAnime,
     iosDocAll,
     iosVariety,
-    iosKids
+    iosOverseasVariety,
+    iosKids,
+    iosClassic,
+    iosUpcoming
   ] = await Promise.all([
-    ios.ctx.homeBanner({ category: "overseasMovieLatest" }),
+    ios.ctx.homeBanner({}),
+    ios.ctx.weeklyOnAir({}),
+    ios.ctx.recentTopRated({}),
     ios.ctx.overseasMovieLatest({}),
     ios.ctx.overseasDramaLatest({}),
+    ios.ctx.jpKrDramaLatest({}),
     ios.ctx.cnDramaLatest({}),
     ios.ctx.cnMovieLatest({}),
+    ios.ctx.hkTwLatest({}),
     ios.ctx.overseasAnimeLatest({}),
     ios.ctx.cnAnimeLatest({}),
     ios.ctx.documentaryLatest({ doc_type: "all", sort_mode: "top_rated" }),
     ios.ctx.cnVarietyLatest({}),
-    ios.ctx.kidsAnimationLatest({})
+    ios.ctx.overseasVarietyLatest({}),
+    ios.ctx.kidsAnimationLatest({}),
+    ios.ctx.classicMasterpieces({}),
+    ios.ctx.upcomingReleases({})
   ]);
 
   const iosStats = ios.stats();
@@ -1025,9 +1205,10 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   assert.ok(iosStats.maxTmdbInFlight <= 14, `TMDB concurrency exceeded 14: ${iosStats.maxTmdbInFlight}`);
   assert.ok(!ios.tmdbCalls.some((c) => c.path.startsWith("/")), "TMDB path must not start with /");
 
-  assertValidVideoItems(iosBanner, { expectMixed: false, expectPlatform: "ios" });
-  assertValidVideoItems(iosDocAll, { expectMixed: true, expectPlatform: "ios" });
-  for (const list of [iosOverseasMovie, iosOverseasDrama, iosCnDrama, iosCnMovie, iosOverseasAnime, iosCnAnime, iosVariety, iosKids]) {
+  for (const mixedList of [iosBanner, iosTopRated, iosHkTw, iosDocAll, iosClassic, iosUpcoming]) {
+    assertValidVideoItems(mixedList, { expectMixed: true, expectPlatform: "ios" });
+  }
+  for (const list of [iosWeekly, iosOverseasMovie, iosOverseasDrama, iosJpKrDrama, iosCnDrama, iosCnMovie, iosOverseasAnime, iosCnAnime, iosVariety, iosOverseasVariety, iosKids]) {
     assertValidVideoItems(list, { expectMixed: false, expectPlatform: "ios" });
   }
   assert.ok(iosVariety[0].genreTitle.includes("更至4期"), `cnVariety must use 期 unit, got ${iosVariety[0].genreTitle}`);
@@ -1259,32 +1440,58 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   }
 
   // --------------------------------------------------------------------------
-  // 3. tvOS full 10-module sweep + concise subtitle + cross-aspect fallback
+  // 3. tvOS full 17-module sweep + concise subtitle + cross-aspect fallback
   // --------------------------------------------------------------------------
   const tvos = createCatalogSandbox(TVOS_JS);
   const metaTv = tvos.ctx.WidgetMetadata;
   assert.equal(metaTv.id, "jcc.private.cinema.tv");
   assert.ok(!metaTv.globalParams, "tvOS globalParams must be omitted");
-  assert.equal(metaTv.modules.length, 10);
+  assert.equal(metaTv.modules.length, 17);
 
-  const tvResults = await Promise.all([
-    tvos.ctx.homeBanner({ category: "overseasMovieLatest" }),
+  const [
+    tvBanner,
+    tvWeekly,
+    tvTopRated,
+    tvOverseasMovie,
+    tvOverseasDrama,
+    tvJpKrDrama,
+    tvCnDrama,
+    tvCnMovie,
+    tvHkTw,
+    tvOverseasAnime,
+    tvCnAnime,
+    tvDocAll,
+    tvVariety,
+    tvOverseasVariety,
+    tvKids,
+    tvClassic,
+    tvUpcoming
+  ] = await Promise.all([
+    tvos.ctx.homeBanner({}),
+    tvos.ctx.weeklyOnAir({}),
+    tvos.ctx.recentTopRated({}),
     tvos.ctx.overseasMovieLatest({}),
     tvos.ctx.overseasDramaLatest({}),
+    tvos.ctx.jpKrDramaLatest({}),
     tvos.ctx.cnDramaLatest({}),
     tvos.ctx.cnMovieLatest({}),
+    tvos.ctx.hkTwLatest({}),
     tvos.ctx.overseasAnimeLatest({}),
     tvos.ctx.cnAnimeLatest({}),
     tvos.ctx.documentaryLatest({ doc_type: "all" }),
     tvos.ctx.cnVarietyLatest({}),
-    tvos.ctx.kidsAnimationLatest({})
+    tvos.ctx.overseasVarietyLatest({}),
+    tvos.ctx.kidsAnimationLatest({}),
+    tvos.ctx.classicMasterpieces({}),
+    tvos.ctx.upcomingReleases({})
   ]);
-  assertValidVideoItems(tvResults[0], { expectMixed: false, expectPlatform: "tvos" });
-  assertValidVideoItems(tvResults[7], { expectMixed: true, expectPlatform: "tvos" });
-  for (const idx of [1, 2, 3, 4, 5, 6, 8, 9]) {
-    assertValidVideoItems(tvResults[idx], { expectMixed: false, expectPlatform: "tvos" });
+  for (const mixedList of [tvBanner, tvTopRated, tvHkTw, tvDocAll, tvClassic, tvUpcoming]) {
+    assertValidVideoItems(mixedList, { expectMixed: true, expectPlatform: "tvos" });
   }
-  const nightTrackerTv = tvResults[2].find((it) => it.id === 2001);
+  for (const singleList of [tvWeekly, tvOverseasMovie, tvOverseasDrama, tvJpKrDrama, tvCnDrama, tvCnMovie, tvOverseasAnime, tvCnAnime, tvVariety, tvOverseasVariety, tvKids]) {
+    assertValidVideoItems(singleList, { expectMixed: false, expectPlatform: "tvos" });
+  }
+  const nightTrackerTv = tvOverseasDrama.find((it) => it.id === 2001);
   assert.ok(nightTrackerTv.genreTitle.startsWith("豆瓣 8.9 · S2全12集 · 昨日更"), `unexpected tvOS genreTitle: ${nightTrackerTv.genreTitle}`);
 
   // --------------------------------------------------------------------------
@@ -1414,7 +1621,7 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   assert.ok(zeroCall && zeroCall.params["vote_count.gte"] === 0, "invalid/negative min_votes must NOT collide with min_votes=0 in CATEGORY_CACHE");
 
   const protoBanner = await ios.ctx.homeBanner({ category: "toString" });
-  assertValidVideoItems(protoBanner, { expectMixed: false, expectPlatform: "ios" });
+  assertValidVideoItems(protoBanner, { expectMixed: true, expectPlatform: "ios" });
   assert.equal(ios.ctx.formatGenres(["toString", "constructor", 28, 10759]), "动作", "formatGenres must skip prototype props and dedupe");
   assert.equal(ios.ctx.pickReliableRating(11, 0, 0, 2).score, undefined);
   assert.equal(ios.ctx.pickReliableRating(null, 0.01, 100, 2).score, undefined);
@@ -3284,7 +3491,423 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   const df2 = await discFailBox.ctx.overseasMovieLatest({});
   assert.ok(df2.some((x) => x.id === 80402), "retry after discover failure must recover latest track");
 
-  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.3.2 tests passed");
+  // --------------------------------------------------------------------------
+  // 11. v1.4.0 new sections (11A weeklyOnAir, 11B recentTopRated, 11C western/jpKrDrama,
+  //     11D classicMasterpieces, 11E hkTw/overseasVariety, 11F upcomingReleases, 11G .rex)
+  // --------------------------------------------------------------------------
+  // 11A. weeklyOnAir: scope (all/drama/anime), cache isolation, and today > yesterday > 3d ordering (including S2 returning today)
+  const weeklyShows = [
+    {
+      id: 9101,
+      name: "三日前剧集",
+      original_name: "Three Days Show",
+      first_air_date: bjDateShift(-3),
+      popularity: 350,
+      vote_count: 80,
+      vote_average: 8.6,
+      genre_ids: [18],
+      origin_country: ["US"],
+      poster_path: "/t9101.jpg",
+      backdrop_path: "/tb9101.jpg",
+      airDate: bjDateShift(-3)
+    },
+    {
+      id: 9102,
+      name: "昨日新剧",
+      original_name: "Yesterday Drama",
+      first_air_date: YEST,
+      popularity: 120,
+      vote_count: 30,
+      vote_average: 7.9,
+      genre_ids: [18],
+      origin_country: ["KR"],
+      poster_path: "/t9102.jpg",
+      backdrop_path: "/tb9102.jpg",
+      airDate: YEST
+    },
+    {
+      id: 9103,
+      name: "今日回归第二季",
+      original_name: "Returning Today S2",
+      first_air_date: PREV_2_YEAR + "-03-01",
+      popularity: 95,
+      vote_count: 25,
+      vote_average: 8.1,
+      genre_ids: [18],
+      origin_country: ["US"],
+      poster_path: "/t9103.jpg",
+      backdrop_path: "/tb9103.jpg",
+      airDate: TODAY,
+      season: 2
+    },
+    {
+      id: 9104,
+      name: "今日热播新番",
+      original_name: "Anime Airing Today",
+      first_air_date: TODAY,
+      popularity: 200,
+      vote_count: 60,
+      vote_average: 8.8,
+      genre_ids: [16],
+      origin_country: ["JP"],
+      poster_path: "/t9104.jpg",
+      backdrop_path: "/tb9104.jpg",
+      airDate: TODAY
+    }
+  ];
+  const weeklyMap = new Map(weeklyShows.map((s) => [s.id, s]));
+  const weeklyBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onHttpGet: emptyDoubanGet,
+    onHttpPost: emptyImdbPost,
+    onTmdbGet: async (apiPath, p) => {
+      if (apiPath === "discover/tv") {
+        let list = weeklyShows.filter((s) => matchesGenreFilter(s.genre_ids, p.with_genres, p.without_genres));
+        if (p.page && Number(p.page) > 1) list = [];
+        return { results: list };
+      }
+      if (/^tv\/910[1-4]$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const s = weeklyMap.get(id);
+        return {
+          id,
+          name: s.name,
+          original_name: s.original_name,
+          first_air_date: s.first_air_date,
+          origin_country: s.origin_country,
+          status: "Returning Series",
+          last_episode_to_air: { season_number: s.season || 1, episode_number: 5, air_date: s.airDate },
+          next_episode_to_air: null,
+          seasons: s.season ? [{ season_number: 1, episode_count: 10 }, { season_number: 2, episode_count: 10 }] : [{ season_number: 1, episode_count: 12 }],
+          external_ids: {},
+          images: { backdrops: [{ file_path: s.backdrop_path, iso_639_1: null, width: 1920 }], posters: [{ file_path: s.poster_path, iso_639_1: null, width: 1000 }] }
+        };
+      }
+      if (/^tv\/910[1-4]\/season\/\d+$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const s = weeklyMap.get(id);
+        return { episodes: [{ episode_number: 5, air_date: s.airDate }] };
+      }
+      return { results: [] };
+    }
+  });
+  const [wAll, wDrama, wAnime] = await Promise.all([
+    weeklyBox.ctx.weeklyOnAir({ scope: "all" }),
+    weeklyBox.ctx.weeklyOnAir({ scope: "drama" }),
+    weeklyBox.ctx.weeklyOnAir({ scope: "anime" })
+  ]);
+  assert.deepEqual(Array.from(wAll, (x) => x.id), [9104, 9103, 9102, 9101], "weeklyOnAir must rank today -> yesterday -> 3d ahead of higher-pop 3d show");
+  assert.ok(!wDrama.some((x) => x.id === 9104), "weeklyOnAir scope=drama must exclude anime 9104");
+  assert.ok(wDrama.some((x) => x.id === 9103), "weeklyOnAir scope=drama must keep returning S2 airing today");
+  assert.deepEqual(Array.from(wAnime, (x) => x.id), [9104], "weeklyOnAir scope=anime must include only anime 9104");
+
+  // 11B. recentTopRated: media_type all/movie/tv, 365-day window on vote_average.desc, soft >=7.0 floor, homeBanner default share
+  const topRatedBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onHttpGet: emptyDoubanGet,
+    onHttpPost: emptyImdbPost,
+    onTmdbGet: async (apiPath, p) => {
+      if (apiPath === "discover/movie") {
+        if (p.with_origin_country === "CN") return { results: [] };
+        const pool = [
+          { id: 9201, title: "口碑好电影A", original_title: "Top Film A", release_date: bjDateShift(-30), popularity: 120, vote_average: 8.6, vote_count: 200, genre_ids: [18], poster_path: "/m9201.jpg", backdrop_path: "/mb9201.jpg" },
+          { id: 9202, title: "低分口碑电影B", original_title: "Mid Film B", release_date: bjDateShift(-40), popularity: 110, vote_average: 6.4, vote_count: 150, genre_ids: [18], poster_path: "/m9202.jpg", backdrop_path: "/mb9202.jpg" }
+        ];
+        return { results: pool.filter((x) => !p["vote_average.gte"] || x.vote_average >= Number(p["vote_average.gte"])) };
+      }
+      if (apiPath === "discover/tv") {
+        const pool = [
+          { id: 9251, name: "口碑好剧A", original_name: "Top TV A", first_air_date: bjDateShift(-25), popularity: 140, vote_average: 8.9, vote_count: 180, origin_country: ["US"], genre_ids: [18], poster_path: "/t9251.jpg", backdrop_path: "/tb9251.jpg" }
+        ];
+        return { results: pool.filter((x) => !p["vote_average.gte"] || x.vote_average >= Number(p["vote_average.gte"])) };
+      }
+      if (apiPath === "movie/9201" || apiPath === "movie/9202") {
+        const id = Number(apiPath.split("/")[1]);
+        return { id, title: "M", origin_country: ["US"], vote_average: id === 9201 ? 8.6 : 6.4, vote_count: 200, imdb_id: "", images: { backdrops: [{ file_path: `/mb${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/m${id}.jpg`, iso_639_1: null, width: 1000 }] } };
+      }
+      if (apiPath === "tv/9251") {
+        return { id: 9251, name: "口碑好剧A", origin_country: ["US"], vote_average: 8.9, vote_count: 180, status: "Ended", first_air_date: bjDateShift(-25), last_episode_to_air: { season_number: 1, episode_number: 8, air_date: bjDateShift(-25) }, seasons: [{ season_number: 1, episode_count: 8 }], external_ids: {}, images: { backdrops: [{ file_path: "/tb9251.jpg", iso_639_1: null, width: 1920 }], posters: [{ file_path: "/t9251.jpg", iso_639_1: null, width: 1000 }] } };
+      }
+      return { results: [] };
+    }
+  });
+  const defBannerRes = await topRatedBox.ctx.homeBanner({});
+  assertValidVideoItems(defBannerRes, { expectMixed: true, expectPlatform: "ios" });
+  const tmdbCallsBeforeSharedTopRated = topRatedBox.tmdbCalls.length;
+  const topAllShared = await topRatedBox.ctx.recentTopRated({});
+  assert.equal(topRatedBox.tmdbCalls.length, tmdbCallsBeforeSharedTopRated, "recentTopRated({}) must share cache with default homeBanner({})");
+  assert.ok(topAllShared.some((x) => x.id === "movie.9201") && topAllShared.some((x) => x.id === "tv.9251"), "recentTopRated all must include both high-rated movie & tv");
+  assert.ok(topAllShared.every((x) => !x.rating || x.rating >= 7.0), "recentTopRated soft floor must retain >= 7.0 items when available");
+  const expectedTopWindow = bjDateShift(-365);
+  assert.ok(
+    topRatedBox.tmdbCalls.some((c) => c.path === "discover/movie" && c.params.sort_by === "vote_average.desc" && c.params["primary_release_date.gte"] === expectedTopWindow),
+    "recentTopRated movie vote_average.desc must constrain primary_release_date.gte to 365d window"
+  );
+  assert.ok(
+    topRatedBox.tmdbCalls.some((c) => c.path === "discover/tv" && c.params.sort_by === "vote_average.desc" && c.params["first_air_date.gte"] === expectedTopWindow),
+    "recentTopRated tv vote_average.desc must constrain first_air_date.gte to 365d window"
+  );
+  const [topMvOnly, topTvOnly] = await Promise.all([
+    topRatedBox.ctx.recentTopRated({ media_type: "movie" }),
+    topRatedBox.ctx.recentTopRated({ media_type: "tv" })
+  ]);
+  assert.ok(topMvOnly.every((x) => x.mediaType === "movie" && typeof x.id === "number"));
+  assert.ok(topTvOnly.every((x) => x.mediaType === "tv" && typeof x.id === "number"));
+
+  // 11C. overseasDramaLatest(region=western) & jpKrDramaLatest(jpkr/kr/jp) + CN exclusion + cache isolation
+  const regWarmUrls = [];
+  const jpKrBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onHttpPost: emptyImdbPost,
+    onHttpGet: async (url) => {
+      regWarmUrls.push(url);
+      return emptyDoubanGet(url);
+    },
+    onTmdbGet: async (apiPath, p) => {
+      if (apiPath === "discover/tv") {
+        const shows = [
+          { id: 9301, name: "美剧测试", original_name: "US Test", origin_country: ["US"], first_air_date: YEST, popularity: 120, vote_count: 30, vote_average: 8.1, genre_ids: [18], poster_path: "/t9301.jpg", backdrop_path: "/tb9301.jpg" },
+          { id: 9302, name: "日剧测试", original_name: "JP Test", origin_country: ["JP"], first_air_date: TODAY, popularity: 130, vote_count: 35, vote_average: 8.3, genre_ids: [18], poster_path: "/t9302.jpg", backdrop_path: "/tb9302.jpg" },
+          { id: 9303, name: "韩剧测试", original_name: "KR Test", origin_country: ["KR"], first_air_date: DAYS_10_AGO, popularity: 115, vote_count: 25, vote_average: 8.0, genre_ids: [18], poster_path: "/t9303.jpg", backdrop_path: "/tb9303.jpg" },
+          { id: 9304, name: "中日合拍剧", original_name: "JP-CN Collab", origin_country: ["JP", "CN"], first_air_date: TODAY, popularity: 200, vote_count: 50, vote_average: 7.5, genre_ids: [18], poster_path: "/t9304.jpg", backdrop_path: "/tb9304.jpg" }
+        ];
+        const allow = p.with_origin_country ? new Set(String(p.with_origin_country).split("|")) : null;
+        return { results: allow ? shows.filter((s) => s.origin_country.some((c) => allow.has(c))) : shows };
+      }
+      if (/^tv\/930[1-4]$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const cMap = { 9301: ["US"], 9302: ["JP"], 9303: ["KR"], 9304: ["JP", "CN"] };
+        return { id, name: `Show ${id}`, origin_country: cMap[id], vote_average: 8.1, vote_count: 30, status: "Returning Series", first_air_date: TODAY, last_episode_to_air: { season_number: 1, episode_number: 4, air_date: TODAY }, seasons: [{ season_number: 1, episode_count: 10 }], external_ids: {}, images: { backdrops: [{ file_path: `/tb${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/t${id}.jpg`, iso_639_1: null, width: 1000 }] } };
+      }
+      return { results: [] };
+    }
+  });
+  const westernRes = await jpKrBox.ctx.overseasDramaLatest({ region: "western" });
+  assert.deepEqual(Array.from(westernRes, (x) => x.id), [9301], "overseasDramaLatest(region=western) must return Western US/GB/CA/AU/EU shows");
+  assert.ok(
+    jpKrBox.tmdbCalls.some((c) => c.path === "discover/tv" && c.params.with_origin_country === "US|GB|CA|AU|DE|FR|ES|IT"),
+    "western region must query US|GB|CA|AU|DE|FR|ES|IT"
+  );
+  const westernWarm = regWarmUrls.filter((u) => u.includes("tv/recommend") || u.includes("subject_collection/"));
+  assert.equal(westernWarm.length, 2, `western region must warm strictly 2 Western Douban batches, got ${westernWarm.length}`);
+  assert.ok(!westernWarm.some((u) => u.includes("tv_korean") || u.includes("tv_japanese")), "western region must NOT warm JP/KR Douban batches");
+
+  const [jkAll, jkKr, jkJp] = await Promise.all([
+    jpKrBox.ctx.jpKrDramaLatest({}),
+    jpKrBox.ctx.jpKrDramaLatest({ region: "kr" }),
+    jpKrBox.ctx.jpKrDramaLatest({ region: "jp" })
+  ]);
+  assert.deepEqual(Array.from(jkAll, (x) => x.id).sort(), [9302, 9303], "jpKrDramaLatest({}) defaults to jpkr and excludes CN collab 9304");
+  assert.deepEqual(Array.from(jkKr, (x) => x.id), [9303], "jpKrDramaLatest(kr) must keep only KR show 9303");
+  assert.deepEqual(Array.from(jkJp, (x) => x.id), [9302], "jpKrDramaLatest(jp) must exclude JP+CN collab 9304 and keep 9302");
+
+  // 11D. classicMasterpieces: lte -365d cutoff, genre=crime_mystery, daily rotation vs fixed, and sparse rotated-page fallback
+  const makeClassicBox = (mockNowMs, sparsePageGt1 = false) => {
+    const dayCalls = [];
+    const box = createCatalogSandbox(IOS_JS, {
+      tmdbDelayMs: 1,
+      onHttpGet: emptyDoubanGet,
+      onHttpPost: emptyImdbPost,
+      onTmdbGet: async (apiPath, p) => {
+        if (apiPath === "discover/movie" || apiPath === "discover/tv") {
+          dayCalls.push({ path: apiPath, params: p });
+          if (sparsePageGt1 && Number(p.page || 1) > 1) return { results: [] };
+          if (apiPath === "discover/movie") {
+            return {
+              results: [{ id: 9401, title: "经典悬疑影", original_title: "Classic Crime Movie", release_date: "2006-10-06", popularity: 300, vote_average: 8.8, vote_count: 18000, genre_ids: [80, 9648], poster_path: "/m9401.jpg", backdrop_path: "/mb9401.jpg" }]
+            };
+          }
+          return {
+            results: [{ id: 9451, name: "经典犯罪剧", original_name: "Classic Crime TV", first_air_date: "2008-01-20", popularity: 280, vote_average: 9.2, vote_count: 12000, origin_country: ["US"], genre_ids: [80, 18], poster_path: "/t9451.jpg", backdrop_path: "/tb9451.jpg" }]
+          };
+        }
+        if (apiPath === "movie/9401") {
+          return { id: 9401, title: "经典悬疑影", origin_country: ["US"], vote_average: 8.8, vote_count: 18000, imdb_id: "", images: { backdrops: [{ file_path: "/mb9401.jpg", iso_639_1: null, width: 1920 }], posters: [{ file_path: "/m9401.jpg", iso_639_1: null, width: 1000 }] } };
+        }
+        if (apiPath === "tv/9451") {
+          return { id: 9451, name: "经典犯罪剧", origin_country: ["US"], vote_average: 9.2, vote_count: 12000, status: "Ended", first_air_date: "2008-01-20", last_episode_to_air: { season_number: 5, episode_number: 16, air_date: "2013-09-29" }, seasons: [{ season_number: 5, episode_count: 16 }], external_ids: {}, images: { backdrops: [{ file_path: "/tb9451.jpg", iso_639_1: null, width: 1920 }], posters: [{ file_path: "/t9451.jpg", iso_639_1: null, width: 1000 }] } };
+        }
+        return { results: [] };
+      }
+    });
+    box.evalInSandbox(`Date.now = () => ${mockNowMs};`);
+    return { box, dayCalls };
+  };
+  const origDateNow = Date.now;
+  try {
+    const d1 = makeClassicBox(Date.UTC(2026, 5, 1, 12, 0, 0), false);
+    const c1 = await d1.box.ctx.classicMasterpieces({ genre: "crime_mystery", daily_rotate: "on" });
+    const d2 = makeClassicBox(Date.UTC(2026, 5, 2, 12, 0, 0), false);
+    const dFixedBox = makeClassicBox(Date.UTC(2026, 5, 2, 12, 0, 0), false);
+    const [c2, cFixed] = await Promise.all([
+      d2.box.ctx.classicMasterpieces({ genre: "crime_mystery", daily_rotate: "on" }),
+      dFixedBox.box.ctx.classicMasterpieces({ genre: "crime_mystery", daily_rotate: "off" })
+    ]);
+    assertValidVideoItems(c1, { expectMixed: true, expectPlatform: "ios" });
+    assertValidVideoItems(c2, { expectMixed: true, expectPlatform: "ios" });
+    const pDay1 = d1.dayCalls.find((c) => c.path === "discover/movie").params.page;
+    const pDay2 = d2.dayCalls.find((c) => c.path === "discover/movie").params.page;
+    const pFixed = dFixedBox.dayCalls.find((c) => c.path === "discover/movie" && c.params.page === 1);
+    assert.notEqual(pDay1, pDay2, "daily_rotate=on across consecutive Beijing dates must rotate TMDB page");
+    assert.ok(pFixed, "daily_rotate=off must query fixed TMDB page 1");
+    assert.equal(d1.dayCalls.find((c) => c.path === "discover/movie").params["primary_release_date.lte"], "2025-06-01");
+    assert.equal(d1.dayCalls.find((c) => c.path === "discover/movie").params.with_genres, "80|9648|53");
+    assert.equal(cFixed[0].mediaType === "tv" ? cFixed[0].id : cFixed[1].id, "tv.9451");
+
+    // Pick a date whose (daySeed % 5) + 1 > 1 to guarantee fallback to TMDB page 1 executes
+    let gt1DateMs = Date.UTC(2026, 5, 1, 12, 0, 0);
+    while (((Math.floor((gt1DateMs + 8 * 3600 * 1000) / 86400000) % 5) + 1) <= 1) {
+      gt1DateMs += 86400000;
+    }
+    const sparseClassic = makeClassicBox(gt1DateMs, true);
+    const sparseRes = await sparseClassic.box.ctx.classicMasterpieces({ daily_rotate: "on" });
+    assert.ok(sparseRes.some((x) => x.id === "movie.9401") && sparseRes.some((x) => x.id === "tv.9451"), "sparse rotated classic page must fallback to TMDB page 1");
+  } finally {
+    Date.now = origDateNow;
+  }
+
+  // 11E. hkTwLatest & overseasVarietyLatest (region, CN exclusion, 期 unit)
+  const hkVarBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onHttpGet: emptyDoubanGet,
+    onHttpPost: emptyImdbPost,
+    onTmdbGet: async (apiPath, p) => {
+      if (apiPath === "discover/movie") {
+        if (p.with_origin_country === "CN") return { results: [] };
+        return {
+          results: [
+            { id: 9501, title: "九龙城寨", original_title: "Twilight", release_date: DAYS_10_AGO, popularity: 150, vote_count: 40, vote_average: 8.2, genre_ids: [28], poster_path: "/m9501.jpg", backdrop_path: "/mb9501.jpg" }
+          ]
+        };
+      }
+      if (apiPath === "discover/tv") {
+        const list = [
+          { id: 9511, name: "新闻女王", original_name: "Queen of News", origin_country: ["HK"], first_air_date: YEST, popularity: 140, vote_count: 30, vote_average: 8.0, genre_ids: [18], poster_path: "/t9511.jpg", backdrop_path: "/tb9511.jpg" },
+          { id: 9521, name: "尹食堂", original_name: "Youns Kitchen", origin_country: ["KR"], first_air_date: TODAY, popularity: 160, vote_count: 35, vote_average: 8.4, genre_ids: [10764], poster_path: "/t9521.jpg", backdrop_path: "/tb9521.jpg" },
+          { id: 9522, name: "全美达人", original_name: "Got Talent", origin_country: ["US"], first_air_date: YEST, popularity: 150, vote_count: 25, vote_average: 7.7, genre_ids: [10764], poster_path: "/t9522.jpg", backdrop_path: "/tb9522.jpg" },
+          { id: 9523, name: "合拍陆综", original_name: "CN Variety", origin_country: ["CN"], first_air_date: TODAY, popularity: 220, vote_count: 50, vote_average: 7.5, genre_ids: [10764], poster_path: "/t9523.jpg", backdrop_path: "/tb9523.jpg" }
+        ];
+        const allow = p.with_origin_country ? new Set(String(p.with_origin_country).split("|")) : null;
+        return {
+          results: list.filter((s) =>
+            matchesGenreFilter(s.genre_ids, p.with_genres, p.without_genres) &&
+            (!allow || s.origin_country.some((c) => allow.has(c)))
+          )
+        };
+      }
+      if (apiPath === "movie/9501") {
+        return { id: 9501, title: "九龙城寨", origin_country: ["HK"], vote_average: 8.2, vote_count: 40, imdb_id: "", images: { backdrops: [{ file_path: "/mb9501.jpg", iso_639_1: null, width: 1920 }], posters: [{ file_path: "/m9501.jpg", iso_639_1: null, width: 1000 }] } };
+      }
+      if (/^tv\/95[12]\d$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const cMap = { 9511: ["HK"], 9521: ["KR"], 9522: ["US"], 9523: ["CN"] };
+        return { id, name: `Show ${id}`, origin_country: cMap[id], genres: [{ id: id === 9511 ? 18 : 10764 }], vote_average: 8.1, vote_count: 30, status: "Returning Series", first_air_date: TODAY, last_episode_to_air: { season_number: 1, episode_number: 6, air_date: TODAY }, seasons: [{ season_number: 1, episode_count: 12 }], external_ids: {}, images: { backdrops: [{ file_path: `/tb${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/t${id}.jpg`, iso_639_1: null, width: 1000 }] } };
+      }
+      return { results: [] };
+    }
+  });
+  const [hkAll, hkMv, hkTv, ovKr, ovWest] = await Promise.all([
+    hkVarBox.ctx.hkTwLatest({}),
+    hkVarBox.ctx.hkTwLatest({ media_type: "movie" }),
+    hkVarBox.ctx.hkTwLatest({ media_type: "tv" }),
+    hkVarBox.ctx.overseasVarietyLatest({ region: "kr" }),
+    hkVarBox.ctx.overseasVarietyLatest({ region: "western" })
+  ]);
+  assert.ok(hkAll.some((x) => x.id === "movie.9501") && hkAll.some((x) => x.id === "tv.9511"), "hkTwLatest(all) must include HK movie & tv");
+  assert.deepEqual(Array.from(hkMv, (x) => x.id), [9501]);
+  assert.deepEqual(Array.from(hkTv, (x) => x.id), [9511]);
+  assert.deepEqual(Array.from(ovKr, (x) => x.id), [9521], "overseasVarietyLatest(kr) must keep only KR show 9521");
+  assert.ok(ovKr[0].genreTitle.includes("更至6期"), `overseasVariety must use 期 unit, got ${ovKr[0].genreTitle}`);
+  assert.deepEqual(Array.from(ovWest, (x) => x.id), [9522], "overseasVarietyLatest(western) must keep US show 9522 and exclude CN");
+
+  // 11F. upcomingReleases: 0 Douban HTTP calls, tomorrow..+45d bounds, countdown format & HTML template check
+  const day10Ahead = bjDateShift(10);
+  const upBox = createCatalogSandbox(IOS_JS, {
+    tmdbDelayMs: 1,
+    onTmdbGet: async (apiPath) => {
+      if (apiPath === "discover/movie") {
+        return {
+          results: [
+            { id: 9601, title: "明日首映影", original_title: "Tomorrow Movie", release_date: TOMORROW, popularity: 300, vote_average: 0, vote_count: 0, genre_ids: [878], poster_path: "/m9601.jpg", backdrop_path: "/mb9601.jpg" },
+            { id: 9602, title: "十日定档影", original_title: "Day10 Movie", release_date: day10Ahead, popularity: 200, vote_average: 0, vote_count: 0, genre_ids: [18], poster_path: "/m9602.jpg", backdrop_path: "/mb9602.jpg" }
+          ]
+        };
+      }
+      if (apiPath === "discover/tv") {
+        return {
+          results: [
+            { id: 9651, name: "明日开播剧", original_name: "Tomorrow Show", first_air_date: TOMORROW, popularity: 250, vote_average: 0, vote_count: 0, genre_ids: [18], poster_path: "/t9651.jpg", backdrop_path: "/tb9651.jpg" },
+            { id: 9652, name: "十日定档剧", original_name: "Day10 Show", first_air_date: day10Ahead, popularity: 180, vote_average: 0, vote_count: 0, genre_ids: [18], poster_path: "/t9652.jpg", backdrop_path: "/tb9652.jpg" }
+          ]
+        };
+      }
+      if (/^movie\/960[12]$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        return { id, title: "UpMv", origin_country: ["US"], vote_average: 0, vote_count: 0, release_date: id === 9601 ? TOMORROW : day10Ahead, imdb_id: "tt9601", images: { backdrops: [{ file_path: `/mb${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/m${id}.jpg`, iso_639_1: null, width: 1000 }] } };
+      }
+      if (/^tv\/965[12]$/.test(apiPath)) {
+        const id = Number(apiPath.split("/")[1]);
+        const air = id === 9651 ? TOMORROW : day10Ahead;
+        return { id, name: "UpTv", origin_country: ["US"], genres: [{ id: 18 }], vote_average: 0, vote_count: 0, status: "Returning Series", first_air_date: air, next_episode_to_air: { season_number: 2, episode_number: 1, air_date: air }, seasons: [{ season_number: 1, episode_count: 10 }, { season_number: 2, episode_count: 10 }], external_ids: {}, images: { backdrops: [{ file_path: `/tb${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/t${id}.jpg`, iso_639_1: null, width: 1000 }] } };
+      }
+      return { results: [] };
+    }
+  });
+  const upItems = await upBox.ctx.upcomingReleases({ media_type: "all", days_ahead: "45" });
+  assert.equal(upBox.httpCalls.length, 0, `upcomingReleases must make ZERO Douban HTTP calls, got ${upBox.httpCalls.length}`);
+  assertValidVideoItems(upItems, { expectMixed: true, expectPlatform: "ios" });
+  const upMvTomorrow = upItems.find((x) => x.id === "movie.9601");
+  const upMvLater = upItems.find((x) => x.id === "movie.9602");
+  const upTvTomorrow = upItems.find((x) => x.id === "tv.9651");
+  const upTvLater = upItems.find((x) => x.id === "tv.9652");
+  const expectedLaterDate = day10Ahead.slice(0, 4) === CUR_YEAR ? day10Ahead.slice(5, 10).replace("-", ".") : day10Ahead.replace(/-/g, ".");
+  assert.ok(upMvTomorrow && upMvTomorrow.genreTitle.includes("明日上映") && upMvTomorrow.rating === undefined);
+  assert.ok(upMvLater && upMvLater.genreTitle.includes(`${expectedLaterDate}上映`));
+  assert.ok(upTvTomorrow && upTvTomorrow.genreTitle.includes("明日开播") && !upTvTomorrow.genreTitle.includes("全") && !upTvTomorrow.genreTitle.includes("更至"));
+  assert.ok(upTvLater && upTvLater.genreTitle.includes(`${expectedLaterDate}开播`));
+  assert.ok(
+    upBox.tmdbCalls.some((c) => c.path === "discover/movie" && c.params["primary_release_date.gte"] === TOMORROW && c.params["primary_release_date.lte"] === bjDateShift(45)),
+    "upcomingReleases movie discover must use tomorrow..+45d bounds"
+  );
+
+  const tUpcoming = runHtmlTemplateCheck("template-3.html", upTvTomorrow);
+  assert.ok(tUpcoming.elements.meta.className.includes("is-fresh"), "明日开播 must highlight is-fresh on card template");
+  assert.ok(tUpcoming.elements.meta.textContent.startsWith("• 明日开播"), `expected • 明日开播 prefix, got ${tUpcoming.elements.meta.textContent}`);
+  assert.equal(tUpcoming.elements.epBadge.textContent, "", "upcoming card must have empty epBadge");
+  assert.equal(tUpcoming.elements.rateBadge.textContent, "", "upcoming card must have empty rateBadge");
+
+  // 11G. Verify packaged .rex archives match v1.4.0 18 sections + 17 modules + 16 banner options
+  const inspectRex = (rexFile, expectedScript) => JSON.parse(
+    execFileSync(
+      "python3",
+      [
+        "-BO",
+        "-c",
+        "import json,re,sys,zipfile; zf=zipfile.ZipFile(sys.argv[1]); lay=json.loads(zf.read('rex-layout.json').decode()); sc=zf.read(f'rex-scripts/{sys.argv[2]}').decode(); meta=json.loads(re.search(r'WidgetMetadata\\s*=\\s*(\\{[\\s\\S]*?\\n\\});', sc).group(1)); print(json.dumps({'layout':lay,'meta':meta}, ensure_ascii=False))",
+        rexFile,
+        expectedScript
+      ],
+      { encoding: "utf8" }
+    )
+  );
+  for (const [rexPathPkg, scriptNm] of [[iosRexPath, "jcc.private.cinema.js"], [tvosRexPath, "jcc.private.cinema.tv.js"]]) {
+    const pkg = inspectRex(rexPathPkg, scriptNm);
+    assert.equal(pkg.layout.length, 18, `${path.basename(rexPathPkg)} must contain 18 sections`);
+    assert.equal(pkg.meta.version, "1.4.0");
+    assert.equal(pkg.meta.modules.length, 17);
+    const hb = pkg.meta.modules.find((m) => m.functionName === "homeBanner");
+    assert.equal(hb.params.find((p) => p.name === "category").value, "recentTopRated");
+    assert.equal(hb.params.find((p) => p.name === "category").enumOptions.length, 16);
+    assert.equal(pkg.layout[0].items[0].params.find((p) => p.key === "category").value, "recentTopRated");
+    const row4 = pkg.layout.find((s) => s.id === "row-4-western-drama");
+    assert.ok(row4 && row4.items[0].params.some((p) => p.key === "region" && p.value === "western"), "row-4-western-drama must pass region=western");
+    const odMod = pkg.meta.modules.find((m) => m.functionName === "overseasDramaLatest");
+    assert.equal(odMod.params.find((p) => p.name === "region").value, "all", "overseasDramaLatest default region in WidgetMetadata must stay all");
+    const jkMod = pkg.meta.modules.find((m) => m.functionName === "jpKrDramaLatest");
+    assert.equal(jkMod.params.find((p) => p.name === "region").value, "jpkr", "jpKrDramaLatest default region in WidgetMetadata must be jpkr");
+  }
+
+  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.4.0 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);
