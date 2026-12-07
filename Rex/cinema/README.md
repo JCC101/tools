@@ -20,17 +20,20 @@ Rex/cinema/
 └── dist/
     ├── cinema.fwd                   # ForwardWidget 订阅合集索引（指向远端最新 JS 与图标）
     ├── icon.png                     # 模块 256×256 自托管图标
-    ├── jcc.private.cinema.js        # iOS 独立数据模块（17 个导出函数）
-    ├── jcc.private.cinema.tv.js     # tvOS 独立数据模块（17 个导出函数）
-    ├── jcc-private-cinema-iOS.rex   # 固定链接 iOS 首页包（内绑远端 widgetURL）
-    └── jcc-private-cinema-tvOS.rex  # 固定链接 tvOS 首页包（内绑远端 widgetURL）
+    ├── jcc.private.cinema.js          # iOS 独立数据模块（17 个导出函数）
+    ├── jcc.private.cinema.tv.js       # tvOS 独立数据模块（17 个导出函数）
+    ├── jcc-private-cinema-iOS.rex     # 固定链接 iOS 暗夜极简大卡版首页包（内置 HTML 卡片模板 + 远端 widgetURL）
+    ├── jcc-private-cinema-iOS-standard.rex # 固定链接 iOS 原生常规小卡版首页包（标准一排 3 张竖版海报 + 远端 widgetURL）
+    └── jcc-private-cinema-tvOS.rex    # 固定链接 tvOS 首页包（内绑远端 widgetURL）
 ```
 
 ## 2. 导入到 Rex 与在线更新
 
 1. **导入固定整合包（无需设置任何全局参数，开箱即用）**：
-   - **iPhone / iPad (iOS / iPadOS)**：导入 `dist/jcc-private-cinema-iOS.rex`：
+   - **iPhone / iPad (iOS / iPadOS · 暗夜极简大卡版，HTML 大海报/剧照卡)**：导入 `dist/jcc-private-cinema-iOS.rex`：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-iOS.rex`
+   - **iPhone / iPad (iOS / iPadOS · 原生常规小卡版，一排 3 张标准竖版海报)**：导入 `dist/jcc-private-cinema-iOS-standard.rex`（卡片尺寸更小巧，适合偏好常规海报墙排版的用户；与暗夜大卡版共用同一份 `jcc.private.cinema.js` 数据引擎，后续刷新 JS 模块可双版同步更新）：
+     `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-iOS-standard.rex`
    - **Apple TV (tvOS)**：导入 `dist/jcc-private-cinema-tvOS.rex`：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-tvOS.rex`
    - **`.fwd` 模块合集订阅**（可在模块订阅中添加，便于检查更新；合集同时列出 `jcc.private.cinema` (iOS) 与 `jcc.private.cinema.tv` (tvOS)，请仅启用/刷新匹配当前设备平台的模块）：

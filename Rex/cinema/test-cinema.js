@@ -1646,10 +1646,12 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   const fwdPath = path.join(distDir, "cinema.fwd");
   const iconPath = path.join(distDir, "icon.png");
   const iosRexPath = path.join(distDir, "jcc-private-cinema-iOS.rex");
+  const iosStandardRexPath = path.join(distDir, "jcc-private-cinema-iOS-standard.rex");
   const tvosRexPath = path.join(distDir, "jcc-private-cinema-tvOS.rex");
   assert.ok(fs.existsSync(fwdPath), "dist/cinema.fwd missing");
   assert.ok(fs.existsSync(iconPath), "dist/icon.png missing");
   assert.ok(fs.existsSync(iosRexPath), "dist/jcc-private-cinema-iOS.rex missing");
+  assert.ok(fs.existsSync(iosStandardRexPath), "dist/jcc-private-cinema-iOS-standard.rex missing");
   assert.ok(fs.existsSync(tvosRexPath), "dist/jcc-private-cinema-tvOS.rex missing");
   const oldVersionedRex = fs.readdirSync(distDir).filter((f) => /^jcc-private-cinema-v.*\.rex$/.test(f));
   assert.equal(oldVersionedRex.length, 0, `unexpected versioned .rex artifacts left in dist/: ${oldVersionedRex.join(", ")}`);
@@ -3889,14 +3891,14 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
       [
         "-BO",
         "-c",
-        "import json,re,sys,zipfile; zf=zipfile.ZipFile(sys.argv[1]); lay=json.loads(zf.read('rex-layout.json').decode()); sc=zf.read(f'rex-scripts/{sys.argv[2]}').decode(); meta=json.loads(re.search(r'WidgetMetadata\\s*=\\s*(\\{[\\s\\S]*?\\n\\});', sc).group(1)); print(json.dumps({'layout':lay,'meta':meta}, ensure_ascii=False))",
+        "import json,re,sys,zipfile; zf=zipfile.ZipFile(sys.argv[1]); man=json.loads(zf.read('rex-manifest.json').decode()); home=json.loads(zf.read('rex-home.json').decode()); lay=json.loads(zf.read('rex-layout.json').decode()); sc=zf.read(f'rex-scripts/{sys.argv[2]}').decode(); meta=json.loads(re.search(r'WidgetMetadata\\s*=\\s*(\\{[\\s\\S]*?\\n\\});', sc).group(1)); print(json.dumps({'manifest':man,'home':home,'names':zf.namelist(),'scriptText':sc,'layout':lay,'meta':meta}, ensure_ascii=False))",
         rexFile,
         expectedScript
       ],
       { encoding: "utf8" }
     )
   );
-  for (const [rexPathPkg, scriptNm] of [[iosRexPath, "jcc.private.cinema.js"], [tvosRexPath, "jcc.private.cinema.tv.js"]]) {
+  for (const [rexPathPkg, scriptNm] of [[iosRexPath, "jcc.private.cinema.js"], [iosStandardRexPath, "jcc.private.cinema.js"], [tvosRexPath, "jcc.private.cinema.tv.js"]]) {
     const pkg = inspectRex(rexPathPkg, scriptNm);
     assert.equal(pkg.layout.length, 18, `${path.basename(rexPathPkg)} must contain 18 sections`);
     assert.equal(pkg.meta.version, "1.4.2");
@@ -3911,6 +3913,24 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
     assert.equal(odMod.params.find((p) => p.name === "region").value, "all", "overseasDramaLatest default region in WidgetMetadata must stay all");
     const jkMod = pkg.meta.modules.find((m) => m.functionName === "jpKrDramaLatest");
     assert.equal(jkMod.params.find((p) => p.name === "region").value, "jpkr", "jpKrDramaLatest default region in WidgetMetadata must be jpkr");
+  }
+  const stdPkg = inspectRex(iosStandardRexPath, "jcc.private.cinema.js");
+  assert.equal(stdPkg.manifest.version, 1, "iOS standard .rex must use manifest v1");
+  assert.equal(stdPkg.home.title, "私人影院 (iOS 常规版)");
+  assert.equal(stdPkg.names.some((n) => n.startsWith("rex-html/")), false, "iOS standard .rex must not bundle HTML card templates");
+  assert.equal(stdPkg.scriptText, fs.readFileSync(IOS_JS, "utf8"), "iOS standard .rex must embed exact iOS JS script");
+  assert.equal(stdPkg.layout[0].items[0].style, "banner");
+  assert.deepEqual(stdPkg.layout[0].items[0].gridSize, [-1, 3]);
+  assert.equal(stdPkg.layout[1].items[0].style, "fullWidthWatchProgress");
+  assert.deepEqual(stdPkg.layout[1].items[0].gridSize, [-1, 2]);
+  for (const sec of stdPkg.layout.slice(2)) {
+    assert.equal(sec.items.length, 1);
+    const it = sec.items[0];
+    assert.equal(it.htmlTemplate, undefined, `iOS standard ${sec.id} must omit htmlTemplate`);
+    assert.equal(it.style, "fullWidthPoster", `iOS standard ${sec.id} must use fullWidthPoster`);
+    assert.deepEqual(it.gridSize, [-1, 2], `iOS standard ${sec.id} must use standard gridSize [-1, 2]`);
+    assert.equal(it.widgetId, "jcc.private.cinema");
+    assert.equal(it.widgetURL, `${EXPECTED_BASE_URL}/jcc.private.cinema.js`);
   }
 
   // --------------------------------------------------------------------------

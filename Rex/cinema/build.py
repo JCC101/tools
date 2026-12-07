@@ -949,7 +949,7 @@ def validate_rex_package(
                 if expect_html is True and fn != "homeBanner":
                     _require(isinstance(tpl, str) and bool(tpl), f"{rex_path.name}: missing htmlTemplate on {fn}")
                 elif expect_html is False:
-                    _require(not tpl, f"{rex_path.name}: unexpected htmlTemplate {tpl!r} in tvOS layout")
+                    _require(not tpl, f"{rex_path.name}: unexpected htmlTemplate {tpl!r} in native layout")
                 if tpl:
                     _require(f"rex-html/{tpl}" in names, f"{rex_path.name}: missing rex-html/{tpl}")
 
@@ -975,7 +975,7 @@ def validate_rex_package(
                         proc = subprocess.run(["node", "--check", tmp_tpl_js.name], capture_output=True, text=True)
                         _require(proc.returncode == 0, f"{rex_path.name}:{hm} JS syntax check failed: {proc.stderr.strip()}")
         elif expect_html is False:
-            _require(len(html_members) == 0, f"{rex_path.name}: unexpected rex-html templates in tvOS package: {html_members}")
+            _require(len(html_members) == 0, f"{rex_path.name}: unexpected rex-html templates in native package: {html_members}")
 
         return meta_obj
 
@@ -1065,6 +1065,25 @@ def _rewrite_layout_widget_urls(layout_obj: list, script_url: str) -> list:
     return layout_obj
 
 
+def _make_ios_standard_layout(layout_obj: list) -> list:
+    """Derive native standard-size vertical-poster iOS layout (no htmlTemplate, gridSize [-1, 2]) from layout-ios.json."""
+    for section in layout_obj:
+        sec_id = section.get("id")
+        for item in section.get("items", []):
+            if sec_id == "home-banner":
+                item.pop("htmlTemplate", None)
+                item["gridSize"] = [-1, 3]
+                continue
+            if sec_id == "home-continue" and item.get("style") == "fullWidthWatchProgress":
+                item.pop("htmlTemplate", None)
+                item["gridSize"] = [-1, 2]
+                continue
+            item.pop("htmlTemplate", None)
+            item["style"] = "fullWidthPoster"
+            item["gridSize"] = [-1, 2]
+    return layout_obj
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build dual-platform Rex Home Packages for 私人影院.")
     parser.add_argument(
@@ -1111,6 +1130,17 @@ def main(argv: list[str] | None = None) -> None:
             "include_html": True,
         },
         {
+            "platform": "ios",
+            "manifest_version": 1,
+            "script_name": "jcc.private.cinema.js",
+            "rex_name": "jcc-private-cinema-iOS-standard.rex",
+            "layout_file": SRC_DIR / "layout-ios.json",
+            "layout_transform": _make_ios_standard_layout,
+            "home_title": "私人影院 (iOS 常规版)",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 原生常规卡片版：16大精品分类 + 标准竖版海报 + 防403豆瓣高命中",
+            "include_html": False,
+        },
+        {
             "platform": "tvos",
             "manifest_version": 1,
             "script_name": "jcc.private.cinema.tv.js",
@@ -1124,7 +1154,10 @@ def main(argv: list[str] | None = None) -> None:
 
     with _out_dir_lock(out_dir), tempfile.TemporaryDirectory(prefix=".rex_stage_", dir=out_dir) as tmp:
         stage_dir = Path(tmp)
-        staged_outputs = []
+        generated_scripts: dict[str, tuple[str, dict, Path]] = {}
+        script_swaps: list[tuple[Path, Path]] = []
+        rex_swaps: list[tuple[Path, Path]] = []
+        rex_report: list[tuple[Path, Path]] = []
         fwd_widgets = []
         expected_metas = {}
 
@@ -1132,32 +1165,37 @@ def main(argv: list[str] | None = None) -> None:
         icon_stage.write_bytes(icon_bytes)
 
         for spec in specs:
-            script_code, meta = generate_script(spec["platform"], engine_core, base_url=base_url)
-            script_stage = stage_dir / spec["script_name"]
-            script_stage.write_text(script_code, encoding="utf-8")
-            script_url = f"{base_url}/{spec['script_name']}"
-
-            fwd_widgets.append(
-                {
-                    "id": meta["id"],
-                    "title": meta["title"],
-                    "description": meta["description"],
-                    "requiredVersion": meta["requiredVersion"],
-                    "version": meta["version"],
-                    "author": meta["author"],
-                    "url": script_url,
-                }
-            )
+            script_name = spec["script_name"]
+            script_url = f"{base_url}/{script_name}"
+            if script_name not in generated_scripts:
+                script_code, meta = generate_script(spec["platform"], engine_core, base_url=base_url)
+                script_stage = stage_dir / script_name
+                script_stage.write_text(script_code, encoding="utf-8")
+                generated_scripts[script_name] = (script_code, meta, script_stage)
+                script_swaps.append((script_stage, out_dir / script_name))
+                fwd_widgets.append(
+                    {
+                        "id": meta["id"],
+                        "title": meta["title"],
+                        "description": meta["description"],
+                        "requiredVersion": meta["requiredVersion"],
+                        "version": meta["version"],
+                        "author": meta["author"],
+                        "url": script_url,
+                    }
+                )
+            else:
+                script_code, meta, script_stage = generated_scripts[script_name]
 
             manifest_bytes = json.dumps(
                 {"format": "video.fika.rex.home-package", "version": spec["manifest_version"]},
                 ensure_ascii=False,
                 separators=(",", ":"),
             ).encode("utf-8")
-            layout_obj = _rewrite_layout_widget_urls(
-                json.loads(spec["layout_file"].read_text(encoding="utf-8")),
-                script_url,
-            )
+            layout_obj = json.loads(spec["layout_file"].read_text(encoding="utf-8"))
+            if "layout_transform" in spec:
+                layout_obj = spec["layout_transform"](layout_obj)
+            layout_obj = _rewrite_layout_widget_urls(layout_obj, script_url)
             layout_bytes = json.dumps(layout_obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             home_bytes = json.dumps(
                 {
@@ -1176,7 +1214,7 @@ def main(argv: list[str] | None = None) -> None:
                 _zip_write_deterministic(zf, "rex-manifest.json", manifest_bytes)
                 _zip_write_deterministic(zf, "rex-layout.json", layout_bytes)
                 _zip_write_deterministic(zf, "rex-home.json", home_bytes)
-                _zip_write_deterministic(zf, f"rex-scripts/{spec['script_name']}", script_code.encode("utf-8"))
+                _zip_write_deterministic(zf, f"rex-scripts/{script_name}", script_code.encode("utf-8"))
                 if spec["include_html"]:
                     for tpl_name in ("template-1.html", "template-2.html", "template-3.html"):
                         tpl_bytes = render_html_template(tpl_name, base_card_html)
@@ -1185,13 +1223,14 @@ def main(argv: list[str] | None = None) -> None:
             meta_obj = validate_rex_package(
                 rex_stage,
                 spec["manifest_version"],
-                spec["script_name"],
+                script_name,
                 expected_icon_bytes=icon_bytes,
                 expect_html=spec["include_html"],
                 expected_base_url=base_url,
             )
             expected_metas[meta_obj["id"]] = meta_obj
-            staged_outputs.append((script_stage, out_dir / spec["script_name"], rex_stage, out_dir / spec["rex_name"]))
+            rex_swaps.append((rex_stage, out_dir / spec["rex_name"]))
+            rex_report.append((out_dir / script_name, out_dir / spec["rex_name"]))
 
         fwd_stage = stage_dir / "cinema.fwd"
         fwd_payload = {
@@ -1204,21 +1243,17 @@ def main(argv: list[str] | None = None) -> None:
         validate_fwd_index(fwd_stage, expected_metas=expected_metas, expected_base_url=base_url)
 
         # Artifacts-first, index-last swap in same filesystem with rollback on OSError
-        swap_pairs = [(icon_stage, out_dir / "icon.png")]
-        for script_src, script_dst, rex_src, rex_dst in staged_outputs:
-            swap_pairs.append((script_src, script_dst))
-            swap_pairs.append((rex_src, rex_dst))
-        swap_pairs.append((fwd_stage, out_dir / "cinema.fwd"))
+        swap_pairs = [(icon_stage, out_dir / "icon.png")] + script_swaps + rex_swaps + [(fwd_stage, out_dir / "cinema.fwd")]
         _atomic_swap_files(swap_pairs, stage_dir / "_backup")
 
-        for _, script_dst, _, rex_dst in staged_outputs:
+        for script_dst, rex_dst in rex_report:
             print(
                 f"✅ Validation passed: {rex_dst.name} "
                 f"({rex_dst.stat().st_size} bytes, script {script_dst.stat().st_size} bytes)"
             )
         print(f"✅ Validation passed: cinema.fwd ({(out_dir / 'cinema.fwd').stat().st_size} bytes, icon.png {(out_dir / 'icon.png').stat().st_size} bytes)")
         if args.clean_legacy:
-            new_rex_names = {rex_dst.name for _, _, _, rex_dst in staged_outputs}
+            new_rex_names = {rex_dst.name for _, rex_dst in rex_swaps}
             for old_rex in out_dir.glob("jcc-private-cinema-v*-*.rex"):
                 if old_rex.name not in new_rex_names:
                     old_rex.unlink()
