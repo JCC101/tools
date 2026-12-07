@@ -1205,7 +1205,7 @@ function runStandardPosterCheck(item, opts = {}) {
   const metaIos = ios.ctx.WidgetMetadata;
   assert.equal(metaIos.id, "jcc.private.cinema");
   assert.ok(!metaIos.globalParams, "globalParams must be omitted");
-  assert.equal(metaIos.modules.length, 17);
+  assert.equal(metaIos.modules.length, 18);
   assert.equal(ios.ctx.recentUpdatesLatest, undefined, "recentUpdatesLatest must be removed");
   for (const mod of metaIos.modules) {
     assert.equal(typeof ios.ctx[mod.functionName], "function", `missing global fn ${mod.functionName}`);
@@ -1489,13 +1489,16 @@ function runStandardPosterCheck(item, opts = {}) {
   }
 
   // --------------------------------------------------------------------------
-  // 3. tvOS full 17-module sweep + concise subtitle + cross-aspect fallback
+  // 3. tvOS full 18-module metadata + 17-core sweep + concise subtitle + cross-aspect fallback
   // --------------------------------------------------------------------------
   const tvos = createCatalogSandbox(TVOS_JS);
   const metaTv = tvos.ctx.WidgetMetadata;
   assert.equal(metaTv.id, "jcc.private.cinema.tv");
   assert.ok(!metaTv.globalParams, "tvOS globalParams must be omitted");
-  assert.equal(metaTv.modules.length, 17);
+  assert.equal(metaTv.modules.length, 18);
+  for (const mod of metaTv.modules) {
+    assert.equal(typeof tvos.ctx[mod.functionName], "function", `missing tvOS global fn ${mod.functionName}`);
+  }
 
   const [
     tvBanner,
@@ -3933,7 +3936,7 @@ function runStandardPosterCheck(item, opts = {}) {
   assert.equal(tUpcoming.elements.epBadge.textContent, "", "upcoming card must have empty epBadge");
   assert.equal(tUpcoming.elements.rateBadge.textContent, "", "upcoming card must have empty rateBadge");
 
-  // 11G. Verify packaged .rex archives match v1.4.2 18 sections + 17 modules + 16 banner options
+  // 11G. Verify packaged .rex archives match v1.4.3 (iOS/tvOS 18 sections, iOS-standard 23 sections, 18 modules, 17 banner options)
   const inspectRex = (rexFile, expectedScript) => JSON.parse(
     execFileSync(
       "python3",
@@ -3947,14 +3950,34 @@ function runStandardPosterCheck(item, opts = {}) {
       { encoding: "utf8" }
     )
   );
-  for (const [rexPathPkg, scriptNm] of [[iosRexPath, "jcc.private.cinema.js"], [iosStandardRexPath, "jcc.private.cinema.js"], [tvosRexPath, "jcc.private.cinema.tv.js"]]) {
+  for (const [rexPathPkg, scriptNm, expSections] of [
+    [iosRexPath, "jcc.private.cinema.js", 18],
+    [iosStandardRexPath, "jcc.private.cinema.js", 23],
+    [tvosRexPath, "jcc.private.cinema.tv.js", 18]
+  ]) {
     const pkg = inspectRex(rexPathPkg, scriptNm);
-    assert.equal(pkg.layout.length, 18, `${path.basename(rexPathPkg)} must contain 18 sections`);
-    assert.equal(pkg.meta.version, "1.4.2");
-    assert.equal(pkg.meta.modules.length, 17);
+    assert.equal(pkg.layout.length, expSections, `${path.basename(rexPathPkg)} must contain ${expSections} sections`);
+    assert.equal(pkg.meta.version, "1.4.3");
+    assert.equal(pkg.meta.modules.length, 18);
     const hb = pkg.meta.modules.find((m) => m.functionName === "homeBanner");
     assert.equal(hb.params.find((p) => p.name === "category").value, "recentTopRated");
-    assert.equal(hb.params.find((p) => p.name === "category").enumOptions.length, 16);
+    const hbOpts = hb.params.find((p) => p.name === "category").enumOptions;
+    assert.equal(hbOpts.length, 17);
+    assert.ok(hbOpts.some((o) => o.value === "cnPlatformCharts"), "homeBanner must include cnPlatformCharts option");
+    const cnMod = pkg.meta.modules.find((m) => m.functionName === "cnPlatformCharts");
+    assert.ok(cnMod && cnMod.requiresWebView === false, "cnPlatformCharts module metadata must exist");
+    const cnPlatParam = cnMod.params.find((p) => p.name === "platform");
+    assert.equal(cnPlatParam.value, "tencent");
+    assert.deepEqual(
+      cnPlatParam.enumOptions.map((o) => o.value),
+      ["tencent", "iqiyi", "youku", "mgtv", "bilibili"]
+    );
+    const cnTypeParam = cnMod.params.find((p) => p.name === "media_type");
+    assert.equal(cnTypeParam.value, "all");
+    assert.deepEqual(
+      cnTypeParam.enumOptions.map((o) => o.value),
+      ["all", "tv", "movie", "anime", "variety"]
+    );
     assert.equal(pkg.layout[0].items[0].params.find((p) => p.key === "category").value, "recentTopRated");
     const row4 = pkg.layout.find((s) => s.id === "row-4-western-drama");
     assert.ok(row4 && row4.items[0].params.some((p) => p.key === "region" && p.value === "western"), "row-4-western-drama must pass region=western");
@@ -3966,6 +3989,10 @@ function runStandardPosterCheck(item, opts = {}) {
   const iosPkg = inspectRex(iosRexPath, "jcc.private.cinema.js");
   assert.equal(iosPkg.manifest.version, 2, "iOS .rex must use manifest v2");
   assert.equal(iosPkg.home.isIndependent, false);
+  assert.ok(
+    !iosPkg.layout.some((s) => s.items.some((it) => it.functionId === "cnPlatformCharts")),
+    "iOS dark .rex must stay at 18 sections without appended cnPlatformCharts rows"
+  );
   assert.deepEqual(
     iosPkg.names.filter((n) => n.startsWith("rex-html/")).sort(),
     ["rex-html/template-1.html", "rex-html/template-2.html", "rex-html/template-3.html"],
@@ -3975,12 +4002,20 @@ function runStandardPosterCheck(item, opts = {}) {
     assertHtmlSafetyAndGildedStyle(tpl, readPackagedTemplate(tpl, iosRexPath), { requireArtworkMeta: true });
   }
 
+  const tvosPkg = inspectRex(tvosRexPath, "jcc.private.cinema.tv.js");
+  assert.equal(tvosPkg.layout.length, 18, "tvOS .rex must stay at 18 sections");
+  assert.ok(
+    !tvosPkg.layout.some((s) => s.items.some((it) => it.functionId === "cnPlatformCharts")),
+    "tvOS .rex must stay at 18 sections without appended cnPlatformCharts rows"
+  );
+
   const stdPkg = inspectRex(iosStandardRexPath, "jcc.private.cinema.js");
   assert.equal(stdPkg.manifest.version, 2, "iOS standard .rex must use manifest v2");
   assert.equal(stdPkg.home.title, "私人影院 (iOS 常规版)");
   assert.equal(stdPkg.home.isIndependent, false, "iOS standard .rex must set isIndependent: false");
   assert.equal(stdPkg.home.avatar, "avatar-22");
   assert.ok(typeof stdPkg.home.description === "string" && stdPkg.home.description.includes("鎏金标准卡版"));
+  assert.ok(stdPkg.home.description.includes("国内五大流媒体平台热榜"), "iOS standard home description must mention CN streaming charts");
   assert.deepEqual(
     stdPkg.names.filter((n) => n.startsWith("rex-html/")).sort(),
     ["rex-html/standard-poster.html"],
@@ -3991,21 +4026,62 @@ function runStandardPosterCheck(item, opts = {}) {
   assert.equal("htmlTemplate" in stdPkg.layout[0].items[0], false, "iOS standard home-banner must omit htmlTemplate");
   assert.equal(stdPkg.layout[0].items[0].style, "banner");
   assert.deepEqual(stdPkg.layout[0].items[0].gridSize, [-1, 3]);
+  assert.equal(stdPkg.layout[0].items[0].widgetURL, `${EXPECTED_BASE_URL}/jcc.private.cinema.js`);
   assert.equal(stdPkg.layout[1].id, "home-continue");
   assert.equal("htmlTemplate" in stdPkg.layout[1].items[0], false, "iOS standard home-continue must omit htmlTemplate");
   assert.equal(stdPkg.layout[1].items[0].style, "fullWidthWatchProgress");
   assert.deepEqual(stdPkg.layout[1].items[0].gridSize, [-1, 2]);
   assert.deepEqual(stdPkg.layout[1].items[0].params, [{ key: "type", value: "history" }], "iOS standard home-continue must preserve history param");
-  assert.equal(stdPkg.layout.slice(2).length, 16, "iOS standard .rex must contain 16 content rows");
+  assert.deepEqual(
+    stdPkg.layout.slice(0, 18).map((s) => s.id),
+    iosPkg.layout.map((s) => s.id),
+    "iOS standard .rex first 18 sections must preserve exact iOS layout section IDs"
+  );
+  assert.equal(stdPkg.layout.slice(2).length, 21, "iOS standard .rex must contain 21 content rows (16 core + 5 CN platform rows)");
   for (const sec of stdPkg.layout.slice(2)) {
+    assert.equal(sec.isActive, true, `iOS standard ${sec.id} must be active`);
     assert.equal(sec.items.length, 1);
     const it = sec.items[0];
     assert.equal(it.htmlTemplate, "standard-poster.html", `iOS standard ${sec.id} must wire standard-poster.html`);
     assert.equal(it.style, "fullWidthPoster", `iOS standard ${sec.id} must use fullWidthPoster`);
     assert.deepEqual(it.gridSize, [-1, 2.3], `iOS standard ${sec.id} must use gridSize [-1, 2.3]`);
     assert.equal(it.widgetId, "jcc.private.cinema");
+    assert.equal(it.widgetBundleId, "jcc.private.cinema");
     assert.equal(it.widgetURL, `${EXPECTED_BASE_URL}/jcc.private.cinema.js`);
   }
+  const expectedStdCnRows = [
+    { id: "row-17-cn-tencent", title: "腾讯视频 · 热门精选", itemId: "row-17-cn-tencent-card", platform: "tencent", media_type: "all" },
+    { id: "row-18-cn-iqiyi", title: "爱奇艺 · 热门精选", itemId: "row-18-cn-iqiyi-card", platform: "iqiyi", media_type: "all" },
+    { id: "row-19-cn-youku", title: "优酷 · 热门精选", itemId: "row-19-cn-youku-card", platform: "youku", media_type: "all" },
+    { id: "row-20-cn-mgtv", title: "芒果 TV · 热门精选", itemId: "row-20-cn-mgtv-card", platform: "mgtv", media_type: "all" },
+    { id: "row-21-cn-bilibili", title: "哔哩哔哩 · 番剧与国创", itemId: "row-21-cn-bilibili-card", platform: "bilibili", media_type: "anime" }
+  ];
+  const actualStdCnRows = stdPkg.layout.slice(18);
+  assert.equal(actualStdCnRows.length, 5, "iOS standard must append exactly 5 CN platform rows at end");
+  for (let i = 0; i < expectedStdCnRows.length; i++) {
+    const exp = expectedStdCnRows[i];
+    const sec = actualStdCnRows[i];
+    const it = sec.items[0];
+    assert.equal(sec.id, exp.id);
+    assert.equal(sec.title, exp.title);
+    assert.equal(it.id, exp.itemId);
+    assert.equal(it.title, exp.title);
+    assert.equal(it.name, "私人影院 (iOS)");
+    assert.equal(it.count, 0);
+    assert.equal(it.iconUrl, "");
+    assert.equal(it.subtitle, "");
+    assert.equal(it.functionId, "cnPlatformCharts");
+    assert.equal(it.widgetURL, `${EXPECTED_BASE_URL}/jcc.private.cinema.js`, `${exp.id} must rewrite widgetURL to EXPECTED_BASE_URL`);
+    assert.deepEqual(it.params, [
+      { key: "platform", value: exp.platform },
+      { key: "media_type", value: exp.media_type }
+    ]);
+  }
+  assert.equal(
+    new Set(actualStdCnRows.map((s) => s.items[0].params.find((p) => p.key === "platform").value)).size,
+    5,
+    "rows 17-21 must cover all 5 distinct CN platforms"
+  );
 
   // 11H. VM sandbox tests for rex-html/standard-poster.html extracted from jcc-private-cinema-iOS-standard.rex
   {
@@ -4759,19 +4835,21 @@ function runStandardPosterCheck(item, opts = {}) {
   const repaired = await freshVmBox.ctx.readPersistedScore("m:tmdb:999888");
   assert.equal(repaired && repaired.s, 9.2, "late timed-out write repair must restore newer persisted score 9.2");
 
-  // 12I. build.py validate_rex_package rejects tampered .rex with duplicate homeBanner enumOptions (16 entries, 15 unique)
+  // 12I. build.py validate_rex_package rejects tampered .rex with duplicate homeBanner enumOptions (17 entries, 16 unique) & tampered 23-section iOS-standard platform
   const dupBannerCheck = execFileSync(
     "python3",
     [
       "-BO",
       "-c",
       [
-        "import importlib.util, re, sys, tempfile, zipfile",
+        "import importlib.util, json, sys, tempfile, zipfile",
         "from pathlib import Path",
         "spec = importlib.util.spec_from_file_location('bmod', sys.argv[1])",
         "bmod = importlib.util.module_from_spec(spec)",
         "spec.loader.exec_module(bmod)",
         "src_rex = Path(sys.argv[2])",
+        "std_rex = Path(sys.argv[4])",
+        "bmod.validate_rex_package(std_rex, 2, 'jcc.private.cinema.js', expect_html=True, expected_html_names={'standard-poster.html'}, expected_base_url=sys.argv[3], expected_section_count=23)",
         "with tempfile.TemporaryDirectory() as td:",
         "  bad_rex = Path(td) / 'bad.rex'",
         "  with zipfile.ZipFile(src_rex, 'r') as zin, zipfile.ZipFile(bad_rex, 'w') as zout:",
@@ -4787,11 +4865,26 @@ function runStandardPosterCheck(item, opts = {}) {
         "    raise SystemExit('expected failure')",
         "  except ValueError as e:",
         "    assert 'duplicate' in str(e), str(e)",
+        "  bad_std = Path(td) / 'bad_std.rex'",
+        "  with zipfile.ZipFile(std_rex, 'r') as zin, zipfile.ZipFile(bad_std, 'w') as zout:",
+        "    for nm in zin.namelist():",
+        "      data = zin.read(nm)",
+        "      if nm == 'rex-layout.json':",
+        "        lay = json.loads(data.decode())",
+        "        lay[-1]['items'][0]['params'][0]['value'] = 'tencent'",
+        "        data = json.dumps(lay, ensure_ascii=False).encode()",
+        "      zout.writestr(nm, data)",
+        "  try:",
+        "    bmod.validate_rex_package(bad_std, 2, 'jcc.private.cinema.js', expect_html=True, expected_html_names={'standard-poster.html'}, expected_base_url=sys.argv[3], expected_section_count=23)",
+        "    raise SystemExit('expected std platform failure')",
+        "  except ValueError as e:",
+        "    assert 'platform' in str(e).lower(), str(e)",
         "print('DUP_BANNER_REJECTED_OK')"
       ].join("\n"),
       path.join(BASE_DIR, "build.py"),
       iosRexPath,
-      EXPECTED_BASE_URL
+      EXPECTED_BASE_URL,
+      iosStandardRexPath
     ],
     { encoding: "utf8" }
   );
@@ -4877,7 +4970,7 @@ function runStandardPosterCheck(item, opts = {}) {
             if (dbActive > dbMax) dbMax = dbActive;
             try {
               const ms = typeof opts.httpDelayMs === "number" ? opts.httpDelayMs : 0;
-              return await delayV(ms, () => (opts.onHttpPost ? opts.onHttpPost(url, body, reqOpts || {}) : { status: 404, data: { code: 5000 } }));
+              return await delayV(ms, () => (opts.onHttpPost ? opts.onHttpPost(url, body, reqOpts || {}, vSetTimeout) : { status: 404, data: { code: 5000 } }));
             } finally {
               dbActive--;
             }
@@ -6347,7 +6440,2583 @@ function runStandardPosterCheck(item, opts = {}) {
     assert.equal(tTodayMovie.elements.meta.style.display, "none", "today movie 今日上映 must stay hidden on 120px compact card");
   }
 
-  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, and .fwd distribution v1.4.2 tests passed");
+  // --------------------------------------------------------------------------
+  // 15. v1.4.3 cnPlatformCharts Route A tests (5 platforms, fallback, dedup, tier 5, sem <= 3)
+  // --------------------------------------------------------------------------
+  {
+    const TENCENT_URL = "https://pbaccess.video.qq.com/trpc.universal_backend_service.page_server_rpc.PageServer/GetPageData?video_appid=1000005&vplatform=2";
+    const IQIYI_URL = "https://mesh.if.iqiyi.com/portal/pcw/rankList/comSecRankList";
+    const YOUKU_BASE = "https://www.youku.com/ku/";
+    const MGTV_URL = "https://pianku.api.mgtv.com/rider/list/pcweb/v3";
+    const BILI_URL = "https://api.bilibili.com/pgc/web/rank/list";
+
+    // Build shared mock catalog for 5 platforms (12+ items per platform so primary path avoids fallback)
+    const platCatalog = [];
+    const addPlatEntry = (entry) => {
+      platCatalog.push(entry);
+      return entry;
+    };
+
+    // Tencent (4 tv + 3 anime + 2 variety + 3 movie = 12)
+    addPlatEntry({ id: 150101, mt: "tv", title: "腾讯剧王", year: CUR_YEAR, pop: 20, gids: [18], db: 8.8, ended: true, ep: 24, tot: 24 });
+    addPlatEntry({ id: 150102, mt: "tv", title: "腾讯悬疑", year: CUR_YEAR, pop: 400, gids: [18, 9648], db: 8.1, ended: false, ep: 10, tot: 20 });
+    addPlatEntry({ id: 150103, mt: "tv", title: "腾讯都市", year: CUR_YEAR, pop: 150, gids: [18], db: 7.5, ended: true, ep: 16, tot: 16 });
+    addPlatEntry({ id: 150104, mt: "tv", title: "腾讯古装", year: CUR_YEAR, pop: 90, gids: [18], db: 7.9, ended: false, ep: 8, tot: 36 });
+    addPlatEntry({ id: 150105, mt: "tv", title: "腾讯国漫A", year: CUR_YEAR, pop: 120, gids: [16], db: 8.4, ended: false, ep: 12, tot: 26 });
+    addPlatEntry({ id: 150106, mt: "tv", title: "腾讯国漫B", year: CUR_YEAR, pop: 80, gids: [16], db: 8.0, ended: true, ep: 12, tot: 12 });
+    addPlatEntry({ id: 150107, mt: "tv", title: "腾讯国漫C", year: CUR_YEAR, pop: 60, gids: [16], db: 7.7, ended: false, ep: 5, tot: 24 });
+    addPlatEntry({ id: 150108, mt: "tv", title: "腾讯综艺A", year: CUR_YEAR, pop: 110, gids: [10764], db: 7.8, ended: false, ep: 7, tot: 12 });
+    addPlatEntry({ id: 150109, mt: "tv", title: "腾讯综艺B", year: CUR_YEAR, pop: 95, gids: [10767], db: 7.4, ended: false, ep: 3, tot: 10 });
+    addPlatEntry({ id: 150110, mt: "movie", title: "腾讯大片A", year: CUR_YEAR, pop: 500, gids: [28], db: 7.6 });
+    addPlatEntry({ id: 150111, mt: "movie", title: "腾讯大片B", year: CUR_YEAR, pop: 210, gids: [35], db: 7.2 });
+    addPlatEntry({ id: 150112, mt: "movie", title: "腾讯大片C", year: CUR_YEAR, pop: 130, gids: [18], db: 8.2 });
+
+    // iQIYI (12 items mixed: channelId 2=tv, 1=movie, 4=anime, 6=variety)
+    addPlatEntry({ id: 150201, mt: "tv", title: "爱奇艺剧王", year: CUR_YEAR, pop: 15, gids: [18], db: 8.9, ended: true, ep: 18, tot: 18 });
+    addPlatEntry({ id: 150202, mt: "movie", title: "爱奇艺影王", year: CUR_YEAR, pop: 600, gids: [80], db: 7.7 });
+    for (let i = 3; i <= 12; i++) {
+      const isMv = i % 4 === 0;
+      const isAn = i === 5;
+      const isVar = i === 7;
+      addPlatEntry({
+        id: 150200 + i,
+        mt: isMv ? "movie" : "tv",
+        title: `爱奇艺榜_${i}`,
+        year: CUR_YEAR,
+        pop: 200 - i * 5,
+        gids: isAn ? [16] : (isVar ? [10764] : [18]),
+        db: 7.5,
+        ended: i % 2 === 0,
+        ep: 10,
+        tot: 20
+      });
+    }
+
+    // Youku (8 tv + 4 movie = 12, plus variety conflict test)
+    addPlatEntry({ id: 150301, mt: "tv", title: "雪迷宫", year: CUR_YEAR, pop: 25, gids: [80, 18], db: 8.3, ended: true, ep: 32, tot: 32 });
+    addPlatEntry({ id: 150302, mt: "tv", title: "边水往事", year: CUR_YEAR, pop: 450, gids: [18], db: 8.2, ended: true, ep: 21, tot: 21 });
+    for (let i = 3; i <= 8; i++) {
+      addPlatEntry({ id: 150300 + i, mt: "tv", title: `优酷热剧_${i}`, year: CUR_YEAR, pop: 160 - i, gids: [18], db: 7.4, ended: false, ep: 6, tot: 24 });
+    }
+    for (let i = 1; i <= 4; i++) {
+      addPlatEntry({ id: 150320 + i, mt: "movie", title: `优酷电影_${i}`, year: CUR_YEAR, pop: 180 - i, gids: [28], db: 7.3 });
+    }
+    const ykVarWrong = { id: 150390, mt: "tv", title: "火星情报局", year: CUR_YEAR, pop: 999, gids: [18], db: 5.0, ended: true, ep: 1, tot: 1 };
+    const ykVarRight = addPlatEntry({ id: 150391, mt: "tv", title: "火星情报局", year: CUR_YEAR, pop: 55, gids: [10764], db: 8.1, ended: false, ep: 9, tot: 12 });
+
+    // MGTV (4 variety + 4 tv + 4 movie = 12)
+    for (let i = 1; i <= 4; i++) {
+      addPlatEntry({ id: 150400 + i, mt: "tv", title: `芒果综艺_${i}`, year: CUR_YEAR, pop: 150 - i, gids: [10764], db: 8.0, ended: false, ep: 8, tot: 12 });
+      addPlatEntry({ id: 150410 + i, mt: "tv", title: `芒果剧集_${i}`, year: CUR_YEAR, pop: 140 - i, gids: [18], db: 7.6, ended: true, ep: 24, tot: 24 });
+      addPlatEntry({ id: 150420 + i, mt: "movie", title: `芒果电影_${i}`, year: CUR_YEAR, pop: 130 - i, gids: [18], db: 7.1 });
+    }
+
+    // Bilibili (6 bangumi + 6 guochuang = 12 anime, plus 4 tv + 4 movie for all; plus Conan multi-season year test & unrelated results[0] guard)
+    addPlatEntry({ id: 150501, mt: "tv", title: "葬送的芙莉莲", year: CUR_YEAR, pop: 30, gids: [16], db: 9.5, ended: true, ep: 28, tot: 28 });
+    addPlatEntry({ id: 150502, mt: "tv", title: "迷宫饭", year: CUR_YEAR, pop: 280, gids: [16], db: 9.0, ended: true, ep: 24, tot: 24 });
+    addPlatEntry({ id: 150503, mt: "tv", title: "名侦探柯南", year: "1996", firstAirDate: "1996-01-08", pop: 240, gids: [16], db: 9.2, ended: false, ep: 1140, tot: 1200 });
+    for (let i = 4; i <= 6; i++) {
+      addPlatEntry({ id: 150500 + i, mt: "tv", title: `B站日番_${i}`, year: CUR_YEAR, pop: 120 - i, gids: [16], db: 8.2, ended: false, ep: 6, tot: 12 });
+    }
+    addPlatEntry({ id: 150511, mt: "tv", title: "凡人修仙传", year: CUR_YEAR, pop: 200, gids: [16], db: 8.6, ended: false, ep: 108, tot: 120 });
+    addPlatEntry({ id: 150512, mt: "tv", title: "时光代理人", year: CUR_YEAR, pop: 190, gids: [16], db: 8.8, ended: true, ep: 12, tot: 12 });
+    addPlatEntry({ id: 150513, mt: "tv", title: "剑来", year: CUR_YEAR, pop: 185, gids: [16], db: 8.4, ended: false, ep: 18, tot: 26 });
+    for (let i = 4; i <= 6; i++) {
+      addPlatEntry({ id: 150510 + i, mt: "tv", title: `B站国创_${i}`, year: CUR_YEAR, pop: 110 - i, gids: [16], db: 8.0, ended: false, ep: 5, tot: 12 });
+    }
+    for (let i = 1; i <= 4; i++) {
+      addPlatEntry({ id: 150520 + i, mt: "tv", title: `B站剧集_${i}`, year: CUR_YEAR, pop: 100 - i, gids: [18], db: 7.8, ended: true, ep: 12, tot: 12 });
+      addPlatEntry({ id: 150530 + i, mt: "movie", title: `B站电影_${i}`, year: CUR_YEAR, pop: 100 - i, gids: [16], db: 8.1 });
+    }
+
+    const platById = new Map(platCatalog.map((e) => [e.id, e]));
+    const platByTitleMt = new Map();
+    for (const e of platCatalog) {
+      const k = `${e.mt}:${e.title}`;
+      if (!platByTitleMt.has(k)) platByTitleMt.set(k, []);
+      platByTitleMt.get(k).push(e);
+    }
+
+    const makeTencentPayload = (cid) => {
+      let arr = [];
+      if (cid === "100113") arr = platCatalog.slice(0, 4);
+      else if (cid === "100119") arr = platCatalog.slice(4, 7);
+      else if (cid === "100109") arr = platCatalog.slice(7, 9);
+      else if (cid === "100173") arr = platCatalog.slice(9, 12);
+      return {
+        status: 200,
+        data: {
+          ret: 0,
+          data: {
+            module_list_datas: [
+              {
+                module_datas: [
+                  {
+                    item_data_lists: {
+                      item_datas: arr.map((e, idx) => ({
+                        item_params: {
+                          cid: `qq_${e.id}_${idx}`,
+                          title: e.title,
+                          year: e.year
+                        }
+                      }))
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      };
+    };
+
+    const makeYoukuHtml = (moduleList) =>
+      `<html><script>window.__INITIAL_DATA__ = ${JSON.stringify({ moduleList }).replace(/\}$/, ',"extraFlag": undefined}')};</script></html>`;
+
+    const biliCleanProbeCalls = [];
+    const platLiveBox = createCatalogSandbox(IOS_JS, {
+      tmdbDelayMs: 1,
+      onTmdbGet: async (apiPath, p) => {
+        if (apiPath === "search/tv" || apiPath === "search/movie") {
+          const mt = apiPath === "search/movie" ? "movie" : "tv";
+          const q = String(p.query || "");
+          if (q.includes("芙莉莲") || q.includes("凡人") || q.includes("时光") || q.includes("迷宫") || q.includes("剑来") || q.includes("不存在") || q.includes("柯南")) {
+            biliCleanProbeCalls.push(q);
+          }
+          if (q === "火星情报局") {
+            return {
+              results: [ykVarWrong, ykVarRight].map((e) => ({
+                id: e.id,
+                name: e.title,
+                original_name: e.title,
+                first_air_date: `${e.year}-02-01`,
+                popularity: e.pop,
+                vote_average: 7.5,
+                vote_count: 50,
+                genre_ids: e.gids,
+                poster_path: `/p${e.id}.jpg`,
+                backdrop_path: `/b${e.id}.jpg`
+              }))
+            };
+          }
+          if (q === "时光代理人") {
+            const real = platById.get(150512);
+            return {
+              results: [
+                { id: 999990, name: "完全无关的动画", original_name: "Unrelated Anime", first_air_date: `${CUR_YEAR}-01-01`, popularity: 999, vote_average: 9.0, vote_count: 100, genre_ids: [16], poster_path: "/bad.jpg" },
+                { id: real.id, name: real.title, original_name: real.title, first_air_date: `${real.year}-01-01`, popularity: real.pop, vote_average: 8.2, vote_count: 80, genre_ids: real.gids, poster_path: `/p${real.id}.jpg`, backdrop_path: `/b${real.id}.jpg` }
+              ]
+            };
+          }
+          if (q === "不存在的番剧") {
+            return {
+              results: [
+                { id: 999991, name: "无关高热番", original_name: "Random Popular", first_air_date: `${CUR_YEAR}-01-01`, popularity: 999, vote_average: 9.5, vote_count: 500, genre_ids: [16], poster_path: "/bad2.jpg" }
+              ]
+            };
+          }
+          if (q === "未来超纲剧") {
+            return {
+              results: [
+                { id: 999992, name: "未来超纲剧", original_name: "Future Show", first_air_date: `${String(Number(CUR_YEAR) + 3)}-01-01`, popularity: 200, vote_average: 8.0, vote_count: 20, genre_ids: [16], poster_path: "/bad3.jpg" }
+              ]
+            };
+          }
+          if (q === "过期年份片") {
+            return {
+              results: [
+                { id: 999993, title: "过期年份片", original_title: "Old Film", release_date: "2018-01-01", popularity: 200, vote_average: 8.0, vote_count: 20, genre_ids: [18], poster_path: "/bad4.jpg" }
+              ]
+            };
+          }
+          const matches = platByTitleMt.get(`${mt}:${q}`) || [];
+          return {
+            results: matches.map((e) => (mt === "movie"
+              ? {
+                  id: e.id,
+                  title: e.title,
+                  original_title: e.title,
+                  release_date: `${e.year}-02-01`,
+                  popularity: e.pop,
+                  vote_average: 7.4,
+                  vote_count: 60,
+                  genre_ids: e.gids,
+                  poster_path: `/p${e.id}.jpg`,
+                  backdrop_path: `/b${e.id}.jpg`
+                }
+              : {
+                  id: e.id,
+                  name: e.title,
+                  original_name: e.title,
+                  first_air_date: e.firstAirDate || `${e.year}-02-01`,
+                  popularity: e.pop,
+                  vote_average: 7.6,
+                  vote_count: 60,
+                  genre_ids: e.gids,
+                  poster_path: `/p${e.id}.jpg`,
+                  backdrop_path: `/b${e.id}.jpg`
+                }))
+          };
+        }
+        if (/^(movie|tv)\/150\d+$/.test(apiPath)) {
+          const [mt, idStr] = apiPath.split("/");
+          const id = Number(idStr);
+          const e = platById.get(id);
+          if (!e) return null;
+          if (mt === "movie") {
+            return {
+              id,
+              title: e.title,
+              original_title: e.title,
+              release_date: `${e.year}-02-01`,
+              origin_country: ["CN"],
+              genres: e.gids.map((g) => ({ id: g })),
+              vote_average: 7.4,
+              vote_count: 60,
+              imdb_id: `tt${id}`,
+              images: {
+                backdrops: [{ file_path: `/clean_${id}_b.jpg`, iso_639_1: null, width: 1920, vote_average: 7, vote_count: 10 }],
+                posters: [{ file_path: `/clean_${id}_p.jpg`, iso_639_1: null, width: 1000, vote_average: 7, vote_count: 10 }]
+              }
+            };
+          }
+          return {
+            id,
+            name: e.title,
+            original_name: e.title,
+            origin_country: ["CN"],
+            genres: e.gids.map((g) => ({ id: g })),
+            vote_average: 7.6,
+            vote_count: 60,
+            status: e.ended ? "Ended" : "Returning Series",
+            first_air_date: e.firstAirDate || `${e.year}-02-01`,
+            last_episode_to_air: { season_number: 1, episode_number: e.ep, air_date: TODAY },
+            next_episode_to_air: e.ended ? null : { season_number: 1, episode_number: e.ep + 1, air_date: TOMORROW },
+            seasons: [{ season_number: 1, episode_count: e.tot }],
+            number_of_episodes: e.tot,
+            external_ids: { imdb_id: `tt${id}` },
+            images: {
+              backdrops: [{ file_path: `/clean_${id}_b.jpg`, iso_639_1: null, width: 1920, vote_average: 7, vote_count: 10 }],
+              posters: [{ file_path: `/clean_${id}_p.jpg`, iso_639_1: null, width: 1000, vote_average: 7, vote_count: 10 }]
+            }
+          };
+        }
+        if (/^tv\/150\d+\/season\/1$/.test(apiPath)) {
+          const id = Number(apiPath.split("/")[1]);
+          const e = platById.get(id);
+          return {
+            episodes: Array.from({ length: e ? e.ep : 10 }, (_, idx) => ({
+              episode_number: idx + 1,
+              air_date: TODAY
+            }))
+          };
+        }
+        return { results: [] };
+      },
+      onHttpPost: async (url, body) => {
+        if (url === TENCENT_URL) {
+          const parsed = JSON.parse(body);
+          const cid = parsed && parsed.page_params && parsed.page_params.channel_id;
+          return makeTencentPayload(cid);
+        }
+        return emptyImdbPost();
+      },
+      onHttpGet: async (url, reqOpts) => {
+        const qp = (reqOpts && reqOpts.params) || {};
+        if (url === IQIYI_URL) {
+          const cid = String(qp.category_id || "-1");
+          const iqPool = platCatalog.filter((e) => e.id >= 150201 && e.id <= 150212);
+          const filtered = cid === "-1"
+            ? iqPool
+            : iqPool.filter((e) => (cid === "1" ? e.mt === "movie" : cid === "4" ? e.gids.includes(16) : cid === "6" ? e.gids.includes(10764) : e.mt === "tv" && !e.gids.includes(16) && !e.gids.includes(10764)));
+          return {
+            status: 200,
+            data: {
+              code: "A00000",
+              data: {
+                items: [
+                  {
+                    contents: filtered.map((e) => ({
+                      title: e.title,
+                      channelId: e.mt === "movie" ? 1 : (e.gids.includes(16) ? 4 : (e.gids.includes(10764) ? 6 : 2)),
+                      tags: e.mt === "movie" ? [e.year, "电影"] : [e.year, "剧情"]
+                    }))
+                  }
+                ]
+              }
+            }
+          };
+        }
+        if (url.startsWith(YOUKU_BASE)) {
+          const pathSeg = url.slice(YOUKU_BASE.length);
+          if (pathSeg === "webtv") {
+            const tvList = platCatalog.filter((e) => e.id >= 150301 && e.id <= 150308);
+            const html = makeYoukuHtml([
+              {
+                components: [
+                  {
+                    title: "即将上线 · 预告片花",
+                    itemList: [
+                      { title: "未来预告剧", action: { type: "JUMP_TO_SHOW", extra: { category: "电视剧" } } }
+                    ]
+                  },
+                  {
+                    title: "热播剧集",
+                    itemList: [
+                      { title: "热度榜", action: { type: "JUMP_TO_SHOW", extra: { category: "电视剧" } } },
+                      { title: "VIP限时免费", action: { type: "JUMP_TO_URL", extra: { category: "电视剧" } } },
+                      { title: "广告推荐", action: { type: "JUMP_TO_SHOW", extra: { category: "电视剧" } } },
+                      { title: "跨类错混电影", action: { type: "JUMP_TO_SHOW", extra: { category: "电影" } } },
+                      ...tvList.map((e) => ({
+                        title: e.title,
+                        action: { type: "JUMP_TO_SHOW", extra: { category: "电视剧" } }
+                      }))
+                    ]
+                  }
+                ]
+              }
+            ]);
+            return { status: 200, data: html };
+          }
+          if (pathSeg === "webmovie") {
+            const mvList = platCatalog.filter((e) => e.id >= 150321 && e.id <= 150324);
+            const html = makeYoukuHtml([
+              {
+                components: [
+                  {
+                    title: "热门电影",
+                    data: [
+                      { title: "独播首播新上线", action: { type: "JUMP_TO_SHOW", extra: { category: "电影" } } },
+                      ...mvList.map((e) => ({
+                        title: e.title,
+                        action: { type: "JUMP_TO_SHOW", extra: { category: "电影" } }
+                      }))
+                    ]
+                  }
+                ]
+              }
+            ]);
+            return { status: 200, data: html };
+          }
+          if (pathSeg === "webvariety") {
+            const html = makeYoukuHtml([
+              {
+                components: [
+                  {
+                    title: "热门综艺",
+                    itemList: [
+                      { title: "为你推荐", action: { type: "JUMP_TO_SHOW", extra: { category: "综艺" } } },
+                      { title: "非JUMP跳转剧", action: { type: "OPEN_WEB", extra: { category: "综艺" } } },
+                      { title: "火星情报局", action: { type: "JUMP_TO_SHOW", extra: { category: "综艺" } } }
+                    ]
+                  }
+                ]
+              }
+            ]);
+            return { status: 200, data: html };
+          }
+          return { status: 200, data: "<html></html>" };
+        }
+        if (url === MGTV_URL) {
+          const cid = String(qp.channelId || "2");
+          const docs = cid === "1"
+            ? platCatalog.filter((e) => e.id >= 150401 && e.id <= 150404)
+            : (cid === "2"
+              ? platCatalog.filter((e) => e.id >= 150411 && e.id <= 150414)
+              : platCatalog.filter((e) => e.id >= 150421 && e.id <= 150424));
+          return {
+            status: 200,
+            data: {
+              code: 200,
+              data: {
+                hitDocs: docs.map((e) => ({ title: e.title, year: e.year }))
+              }
+            }
+          };
+        }
+        if (url === BILI_URL) {
+          const st = String(qp.season_type || "1");
+          if (st === "1") {
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: {
+                  list: [
+                    { title: "葬送的芙莉莲（中配）", year: CUR_YEAR },
+                    { title: "迷宫饭（仅限港澳台）", year: CUR_YEAR },
+                    { title: "名侦探柯南", year: CUR_YEAR },
+                    { title: "B站日番_4", year: CUR_YEAR },
+                    { title: "B站日番_5", year: CUR_YEAR },
+                    { title: "B站日番_6", year: CUR_YEAR },
+                    { title: "不存在的番剧", year: CUR_YEAR },
+                    { title: "未来超纲剧", year: CUR_YEAR }
+                  ]
+                }
+              }
+            };
+          }
+          if (st === "4") {
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: {
+                  list: [
+                    { title: "凡人修仙传 年番", year: CUR_YEAR },
+                    { title: "时光代理人 精编版", year: CUR_YEAR },
+                    { title: "剑来 第2季", year: CUR_YEAR },
+                    { title: "B站国创_4", year: CUR_YEAR },
+                    { title: "B站国创_5", year: CUR_YEAR },
+                    { title: "B站国创_6", year: CUR_YEAR }
+                  ]
+                }
+              }
+            };
+          }
+          if (st === "5") {
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: {
+                  list: platCatalog.filter((e) => e.id >= 150521 && e.id <= 150524).map((e) => ({ title: e.title, year: e.year }))
+                }
+              }
+            };
+          }
+          if (st === "2") {
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: {
+                  list: platCatalog.filter((e) => e.id >= 150531 && e.id <= 150534).map((e) => ({ title: e.title, year: CUR_YEAR }))
+                }
+              }
+            };
+          }
+        }
+        if (url.includes("m.douban.com/rexxar/api/v2/search/weixin")) {
+          const m = url.match(/[?&]q=([^&]+)/);
+          const q = m ? decodeURIComponent(m[1]) : "";
+          const found = platCatalog.find((e) => e.title === q);
+          if (found) {
+            return {
+              status: 200,
+              data: {
+                subjects: {
+                  items: [
+                    {
+                      target: {
+                        id: String(700000 + (found.id % 10000)),
+                        type: found.mt,
+                        title: found.title,
+                        year: CUR_YEAR,
+                        rating: { value: found.db, count: 5000 },
+                        episodes_info: found.mt === "tv" ? (found.ended ? `全${found.tot}集` : `更至${found.ep}集`) : ""
+                      }
+                    }
+                  ]
+                }
+              }
+            };
+          }
+        }
+        return emptyDoubanGet(url);
+      }
+    });
+
+    // 15A-1: Tencent (all mixed + tv numeric + movie numeric)
+    const qqAll = await platLiveBox.ctx.cnPlatformCharts({ platform: "tencent", media_type: "all" });
+    assertValidVideoItems(qqAll, { expectMixed: true, expectPlatform: "ios" });
+    assert.equal(qqAll.length, 12);
+    assert.equal(qqAll[0].id, "tv.150101", "Tencent rank #1 (lower TMDB pop) must stay #1");
+    assert.equal(qqAll[1].id, "tv.150105", "Tencent all must interleave tv -> anime");
+    assert.equal(qqAll[2].id, "tv.150108", "Tencent all must interleave variety #3");
+    assert.equal(qqAll[3].id, "movie.150110", "Tencent all must interleave movie #4");
+    assert.ok(qqAll[0].genreTitle.includes("豆瓣 8.8") && qqAll[0].genreTitle.includes("全24集"), `Tencent TV Douban/ep check failed: ${qqAll[0].genreTitle}`);
+    assert.ok(
+      platLiveBox.httpCalls.some((c) => c.method === "POST" && c.url === TENCENT_URL && c.headers.Referer === "https://v.qq.com/"),
+      "Tencent must POST exact pbaccess URL with v.qq.com Referer"
+    );
+    assert.ok(!platLiveBox.tmdbCalls.some((c) => c.path.startsWith("discover/")), "Primary >= 12 items must not hit TMDB discover fallback");
+    const qqTvOnly = await platLiveBox.ctx.cnPlatformCharts({ platform: "tencent", media_type: "tv" });
+    const qqMvOnly = await platLiveBox.ctx.cnPlatformCharts({ platform: "tencent", media_type: "movie" });
+    assertValidVideoItems(qqTvOnly, { expectMixed: false, expectPlatform: "ios" });
+    assertValidVideoItems(qqMvOnly, { expectMixed: false, expectPlatform: "ios" });
+    assert.ok(qqTvOnly.every((it) => it.mediaType === "tv" && typeof it.id === "number"));
+    assert.ok(qqMvOnly.every((it) => it.mediaType === "movie" && typeof it.id === "number"));
+
+    // 15A-2: iQIYI (all mixed + movie numeric)
+    const iqAll = await platLiveBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "all" });
+    assertValidVideoItems(iqAll, { expectMixed: true, expectPlatform: "ios" });
+    assert.equal(iqAll.length, 12);
+    assert.equal(iqAll[0].id, "tv.150201", "iQIYI rank #1 TV must stay ahead of higher-pop #2 movie");
+    assert.equal(iqAll[1].id, "movie.150202", "iQIYI rank #2 movie must preserve rank");
+    assert.ok(iqAll[0].genreTitle.includes("豆瓣 8.9") && iqAll[0].genreTitle.includes("全18集"), `iQIYI TV Douban/ep failed: ${iqAll[0].genreTitle}`);
+    assert.ok(
+      platLiveBox.httpCalls.some((c) => c.method === "GET" && c.url === IQIYI_URL && String(c.params.category_id) === "-1"),
+      "iQIYI all must GET exact comSecRankList URL with category_id=-1"
+    );
+    const iqMvOnly = await platLiveBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie" });
+    assertValidVideoItems(iqMvOnly, { expectMixed: false, expectPlatform: "ios" });
+    assert.ok(iqMvOnly.every((it) => it.mediaType === "movie" && typeof it.id === "number"));
+
+    // 15A-3: Youku (all mixed + SSR promo filtering + variety genre guard)
+    const ykAll = await platLiveBox.ctx.cnPlatformCharts({ platform: "youku", media_type: "all" });
+    assertValidVideoItems(ykAll, { expectMixed: true, expectPlatform: "ios" });
+    assert.equal(ykAll.length, 12);
+    assert.equal(ykAll[0].id, "tv.150301", "Youku rank #1 雪迷宫 must precede higher-pop 边水往事");
+    assert.equal(ykAll[1].id, "movie.150321", "Youku all must interleave webtv and webmovie");
+    assert.ok(ykAll[0].genreTitle.includes("豆瓣 8.3") && ykAll[0].genreTitle.includes("全32集"), `Youku TV calibration failed: ${ykAll[0].genreTitle}`);
+    assert.ok(
+      !platLiveBox.tmdbCalls.some((c) => c.path.startsWith("search/") && /热度榜|VIP|广告|传奇|游戏|下载|独播|为你推荐|未来预告剧|跨类错混电影|非JUMP跳转剧/.test(String(c.params.query || ""))),
+      "Youku promo/skipped-comp/non-JUMP/wrong-category noise strings must never reach TMDB search"
+    );
+    const ykVar = await platLiveBox.ctx.cnPlatformCharts({ platform: "youku", media_type: "variety" });
+    assert.ok(
+      platLiveBox.httpCalls.some((c) => c.method === "GET" && c.url === `${YOUKU_BASE}webvariety`),
+      "Youku variety must fetch /ku/webvariety (not webzongyi)"
+    );
+    assertValidVideoItems(ykVar, { expectMixed: false, expectPlatform: "ios" });
+    assert.deepEqual(Array.from(ykVar, (x) => x.id), [150391], "Youku variety genre guard must reject drama 150390 and select variety 150391");
+    assert.ok(ykVar[0].genreTitle.includes("更至9期"), `Youku variety must use 期 unit, got ${ykVar[0].genreTitle}`);
+
+    // 15A-4: Mango TV (all mixed, hitDocs, variety 期)
+    const mgAll = await platLiveBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "all" });
+    assertValidVideoItems(mgAll, { expectMixed: true, expectPlatform: "ios" });
+    assert.equal(mgAll.length, 12);
+    assert.equal(mgAll[0].id, "tv.150401");
+    assert.equal(mgAll[1].id, "tv.150411");
+    assert.equal(mgAll[2].id, "movie.150421");
+    assert.ok(mgAll[0].genreTitle.includes("更至8期") && mgAll[0].genreTitle.includes("豆瓣 8"), `MGTV variety Douban/ep failed: ${mgAll[0].genreTitle}`);
+    assert.ok(
+      platLiveBox.httpCalls.some((c) => c.method === "GET" && c.url === MGTV_URL && c.params.platform === "pcweb" && c.params.sort === "c2"),
+      "MGTV must GET exact pianku pcweb/v3 URL"
+    );
+
+    // 15A-5: Bilibili (anime bangumi+guochuang interleaving, suffix cleaning, Conan year plausibility, unrelated results[0] guard, all mixed)
+    const biliAnime = await platLiveBox.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "anime" });
+    assertValidVideoItems(biliAnime, { expectMixed: false, expectPlatform: "ios" });
+    assert.equal(biliAnime.length, 12);
+    assert.deepEqual(
+      Array.from(biliAnime.slice(0, 6), (it) => it.id),
+      [150501, 150511, 150502, 150512, 150503, 150513],
+      "Bilibili anime must interleave bangumi (1) and guochuang (4) cleanly and keep Conan (1996) + 时光代理人 (results[1])"
+    );
+    assert.ok(!biliAnime.some((it) => it.id >= 999990), "Strict validation must reject unrelated results[0] and future year mismatch");
+    for (const cleanExpected of ["葬送的芙莉莲", "迷宫饭", "凡人修仙传", "时光代理人", "剑来"]) {
+      assert.ok(biliCleanProbeCalls.includes(cleanExpected), `Bilibili cleanPlatformTitle missing ${cleanExpected}: ${biliCleanProbeCalls}`);
+    }
+    assert.ok(!biliCleanProbeCalls.some((q) => /中配|仅限港澳台|年番|精编版|第2季/.test(q)), "Suffixes must be stripped before TMDB search");
+    assert.ok(biliAnime[0].genreTitle.includes("豆瓣 9.5") && biliAnime[0].genreTitle.includes("全28集"), `Bilibili Douban/ep check failed: ${biliAnime[0].genreTitle}`);
+    const biliAll = await platLiveBox.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "all" });
+    assertValidVideoItems(biliAll, { expectMixed: true, expectPlatform: "ios" });
+    assert.ok(biliAll.some((it) => it.mediaType === "movie" && String(it.id).startsWith("movie.")));
+
+    // Render returned cnPlatformCharts TV & movie VideoItems cleanly through standard-poster.html
+    const spPlatTv = runStandardPosterCheck(qqAll[0], { layout: { width: 107, height: 206.5, fontScale: 1, cornerRadius: 12 } });
+    assert.equal(spPlatTv.elements.rateBadge.textContent, "豆 8.8");
+    assert.ok(spPlatTv.elements.rateBadge.className.includes("is-db"));
+    assert.equal(spPlatTv.elements.epBadge.textContent, "全24集");
+    assert.ok(spPlatTv.elements.epBadge.className.includes("is-done"));
+    assert.ok(spPlatTv.elements.art.getAttribute("src").includes("clean_150101_p.jpg"));
+    const spPlatMv = runStandardPosterCheck(qqAll[3], { layout: { width: 155, height: 278.5, fontScale: 1, cornerRadius: 12 } });
+    assert.equal(spPlatMv.elements.rateBadge.textContent, "豆瓣 7.6");
+    assert.equal(spPlatMv.elements.epBadge.style.display, "none");
+    assert.ok(spPlatMv.elements.art.getAttribute("src").includes("clean_150110_p.jpg"));
+
+    // 15A-6: Movie |candYear - entryYear| > 2 guard & strict sequel mismatch check directly
+    assert.equal(
+      platLiveBox.ctx.scorePlatformTmdbCandidate(
+        { title: "过期年份片", year: "2025", mediaTypeHint: "movie", isAnime: false, isVariety: false },
+        "过期年份片",
+        "movie",
+        { id: 999993, title: "过期年份片", release_date: "2018-01-01", poster_path: "/x.jpg", genre_ids: [18] }
+      ),
+      0,
+      "Movie candidate > 2 years apart must be rejected"
+    );
+    assert.equal(
+      platLiveBox.ctx.scorePlatformTmdbCandidate(
+        { title: "流浪地球2", year: "2023", mediaTypeHint: "movie", isAnime: false, isVariety: false },
+        "流浪地球2",
+        "movie",
+        { id: 999994, title: "流浪地球", release_date: "2019-02-05", poster_path: "/x.jpg", genre_ids: [878] }
+      ),
+      0,
+      "Movie sequel mismatch must be rejected"
+    );
+
+    // 15B. Automatic TMDB with_networks / CN movie fallback (Youku 500, Bilibili variety, MGTV movie, Virtual timeout, Empty chart)
+    let youkuStatus = 500;
+    const fbBox = createCatalogSandbox(IOS_JS, {
+      tmdbDelayMs: 1,
+      onHttpGet: async (url) => {
+        if (url.startsWith(YOUKU_BASE)) {
+          if (youkuStatus === 500) return { status: 500, data: "upstream error" };
+          return {
+            status: 200,
+            data: makeYoukuHtml([
+              {
+                components: [
+                  {
+                    title: "热播剧",
+                    itemList: [{ title: "边水往事", action: { type: "JUMP_TO_SHOW", extra: { category: "电视剧" } } }]
+                  }
+                ]
+              }
+            ])
+          };
+        }
+        if (url === MGTV_URL) {
+          return { status: 200, data: { code: 200, data: { hitDocs: [] } } };
+        }
+        return emptyDoubanGet(url);
+      },
+      onHttpPost: async (url) => {
+        if (url === TENCENT_URL) return { status: 200, data: {} };
+        return emptyImdbPost();
+      },
+      onTmdbGet: async (apiPath, p) => {
+        if (apiPath === "discover/tv") {
+          const nid = p.with_networks;
+          const isVar = String(p.with_genres || "").includes("10764");
+          const baseId = Number(nid) * 10 + (isVar ? 5 : 0);
+          return {
+            results: [
+              {
+                id: baseId + 1,
+                name: `网络兜底_${nid}_${isVar ? "var" : "tv"}`,
+                original_name: `NetFB_${nid}`,
+                first_air_date: YEST,
+                popularity: 180,
+                vote_average: 7.9,
+                vote_count: 50,
+                origin_country: ["CN"],
+                genre_ids: isVar ? [10764] : [18],
+                poster_path: `/nfb_${baseId + 1}.jpg`,
+                backdrop_path: `/nfbb_${baseId + 1}.jpg`
+              }
+            ]
+          };
+        }
+        if (apiPath === "discover/movie") {
+          return {
+            results: [
+              {
+                id: 160901,
+                title: "国产电影兜底",
+                original_title: "CN Movie Fallback",
+                release_date: DAYS_10_AGO,
+                popularity: 220,
+                vote_average: 7.7,
+                vote_count: 60,
+                genre_ids: [18],
+                poster_path: "/mfb_160901.jpg",
+                backdrop_path: "/mfbb_160901.jpg"
+              }
+            ]
+          };
+        }
+        if (apiPath === "search/tv") {
+          return {
+            results: [
+              { id: 160801, name: "边水往事", original_name: "边水往事", first_air_date: YEST, popularity: 200, vote_average: 8.2, vote_count: 60, genre_ids: [18], poster_path: "/p160801.jpg", backdrop_path: "/b160801.jpg" }
+            ]
+          };
+        }
+        if (/^tv\/\d+$/.test(apiPath)) {
+          const id = Number(apiPath.split("/")[1]);
+          return {
+            id,
+            name: id === 160801 ? "边水往事" : `兜底剧_${id}`,
+            origin_country: ["CN"],
+            genres: [{ id: 18 }],
+            vote_average: 7.9,
+            vote_count: 50,
+            status: "Returning Series",
+            first_air_date: YEST,
+            last_episode_to_air: { season_number: 1, episode_number: 6, air_date: YEST },
+            seasons: [{ season_number: 1, episode_count: 16 }],
+            external_ids: {},
+            images: { backdrops: [{ file_path: `/b${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+          };
+        }
+        if (apiPath === "movie/160901") {
+          return {
+            id: 160901,
+            title: "国产电影兜底",
+            origin_country: ["CN"],
+            release_date: DAYS_10_AGO,
+            vote_average: 7.7,
+            vote_count: 60,
+            imdb_id: "",
+            images: { backdrops: [{ file_path: "/mfbb_160901.jpg", iso_639_1: null, width: 1920 }], posters: [{ file_path: "/mfb_160901.jpg", iso_639_1: null, width: 1000 }] }
+          };
+        }
+        return { results: [] };
+      }
+    });
+
+    // Youku HTTP 500 -> fallback to discover/tv with_networks="1419", NOT cached so recovery works!
+    const ykFb = await fbBox.ctx.cnPlatformCharts({ platform: "youku", media_type: "tv" });
+    assertValidVideoItems(ykFb, { expectMixed: false, expectPlatform: "ios" });
+    assert.deepEqual(Array.from(ykFb, (x) => x.id), [14191], "Youku HTTP 500 must fall back to discover/tv with_networks=1419");
+    assert.ok(
+      fbBox.tmdbCalls.some((c) => c.path === "discover/tv" && c.params.with_networks === "1419" && c.params.without_genres === "16,10764,10767"),
+      "Youku tv fallback must pass with_networks=1419 and without_genres=16,10764,10767"
+    );
+    assert.equal(fbBox.evalInSandbox("CATEGORY_CACHE.size"), 0, "Live HTTP 500 failure must NOT pollute CATEGORY_CACHE");
+    youkuStatus = 200;
+    const ykRecovered = await fbBox.ctx.cnPlatformCharts({ platform: "youku", media_type: "tv" });
+    assert.equal(ykRecovered[0].id, 160801, "Retry after Youku recovery must return live chart item 160801");
+
+    // Bilibili variety -> skips bilibili live API and queries with_networks=1605 + with_genres=10764|10767
+    const biliHttpBefore = fbBox.httpCalls.filter((c) => c.url.includes("bilibili.com")).length;
+    const biliVar = await fbBox.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "variety" });
+    assert.equal(
+      fbBox.httpCalls.filter((c) => c.url.includes("bilibili.com")).length,
+      biliHttpBefore,
+      "Bilibili variety must skip live rank API"
+    );
+    assert.deepEqual(Array.from(biliVar, (x) => x.id), [16056], "Bilibili variety must fall back to with_networks=1605");
+    assert.ok(
+      fbBox.tmdbCalls.some((c) => c.path === "discover/tv" && c.params.with_networks === "1605" && c.params.with_genres === "10764|10767"),
+      "Bilibili variety fallback must pass with_networks=1605 and with_genres=10764|10767"
+    );
+
+    // MGTV movie empty chart -> discover/movie with_origin_country=CN
+    const mgMvFb = await fbBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "movie" });
+    assert.deepEqual(Array.from(mgMvFb, (x) => x.id), [160901]);
+    assert.ok(
+      fbBox.tmdbCalls.some((c) => c.path === "discover/movie" && c.params.with_origin_country === "CN" && c.params["primary_release_date.gte"] === bjDateShift(-365)),
+      "Movie fallback must query discover/movie with_origin_country=CN and 365d cutoff"
+    );
+
+    // Tencent empty JSON -> discover/tv with_networks=2007
+    const qqEmptyFb = await fbBox.ctx.cnPlatformCharts({ platform: "tencent", media_type: "tv" });
+    assert.deepEqual(Array.from(qqEmptyFb, (x) => x.id), [20071]);
+
+    // Virtual-clock 5500ms timeout fallback (iqiyi hangs forever -> CN_PLATFORM_SEM times out at 5500ms -> discover/tv with_networks="1330")
+    {
+      const toTmdbCalls = [];
+      const toStart = Date.UTC(2026, 11, 5, 12, 0, 0);
+      const toBox = createVirtualClockSandbox(IOS_JS, {
+        startMs: toStart,
+        tmdbDelayMs: 10,
+        onHttpGet: async (url) => {
+          if (url === IQIYI_URL) return new Promise(() => {});
+          return emptyDoubanGet(url);
+        },
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: async (apiPath, p) => {
+          toTmdbCalls.push({ path: apiPath, params: p });
+          if (apiPath === "discover/tv") {
+            return {
+              results: [
+                { id: 13301, name: "爱奇艺超时兜底剧", first_air_date: "2026-12-01", popularity: 150, vote_average: 7.8, vote_count: 40, origin_country: ["CN"], genre_ids: [18], poster_path: "/p13301.jpg" }
+              ]
+            };
+          }
+          if (apiPath === "tv/13301") {
+            return {
+              id: 13301, name: "爱奇艺超时兜底剧", origin_country: ["CN"], genres: [{ id: 18 }], vote_average: 7.8, vote_count: 40,
+              status: "Ended", first_air_date: "2026-12-01", last_episode_to_air: { season_number: 1, episode_number: 12, air_date: "2026-12-01" },
+              seasons: [{ season_number: 1, episode_count: 12 }], external_ids: {},
+              images: { backdrops: [], posters: [{ file_path: "/p13301.jpg", iso_639_1: null, width: 1000 }] }
+            };
+          }
+          return { results: [] };
+        }
+      });
+      let doneAtTimeout = null;
+      const iqToProm = toBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv" }).then((res) => {
+        doneAtTimeout = toBox.getNow() - toStart;
+        return res;
+      });
+      await toBox.runUntilIdle(15000);
+      const iqToRes = await iqToProm;
+      assert.deepEqual(Array.from(iqToRes, (x) => x.id), [13301], "Hung iQIYI chart must time out at 5500ms and fall back to with_networks=1330");
+      assert.ok(doneAtTimeout !== null && doneAtTimeout >= 5500 && doneAtTimeout < 8000, `Expected ~5500ms timeout recovery, got ${doneAtTimeout}ms`);
+      assert.ok(toTmdbCalls.some((c) => c.path === "discover/tv" && c.params.with_networks === "1330"));
+    }
+
+    // 15C. Page 2 cross-page dedup & backfill, CN_PLATFORM_SEM concurrency cap (<= 3), priority tier 5, & homeBanner forwarding
+    // 15C-1: Page 2 cross-page dedup + TMDB backfill (iQIYI slice+fallback & MGTV pn=2 overlapping primary chart items)
+    const pgBox = createCatalogSandbox(IOS_JS, {
+      tmdbDelayMs: 1,
+      onHttpGet: async (url, reqOpts) => {
+        const qp = (reqOpts && reqOpts.params) || {};
+        if (url === IQIYI_URL) {
+          return {
+            status: 200,
+            data: {
+              code: "A00000",
+              data: {
+                items: [
+                  {
+                    contents: Array.from({ length: 25 }, (_, i) => ({
+                      title: `分页剧_${i}`,
+                      channelId: 2,
+                      tags: [CUR_YEAR, "剧情"]
+                    }))
+                  }
+                ]
+              }
+            }
+          };
+        }
+        if (url === MGTV_URL) {
+          const pn = String(qp.pn || "1");
+          const docs = pn === "1"
+            ? Array.from({ length: 12 }, (_, i) => ({ title: `芒果页剧_${i}`, year: CUR_YEAR }))
+            : [
+                { title: "芒果页剧_0", year: CUR_YEAR },
+                { title: "芒果页剧_1", year: CUR_YEAR },
+                { title: "芒果页剧_12", year: CUR_YEAR }
+              ];
+          return { status: 200, data: { code: 200, data: { hitDocs: docs } } };
+        }
+        return emptyDoubanGet(url);
+      },
+      onHttpPost: emptyImdbPost,
+      onTmdbGet: async (apiPath, p) => {
+        if (apiPath === "search/tv") {
+          const q = String(p.query || "");
+          if (q.startsWith("分页剧_")) {
+            const idx = Number(q.split("_")[1]);
+            const id = 150600 + idx;
+            return {
+              results: [{ id, name: q, original_name: `Pg_${idx}`, first_air_date: YEST, popularity: 200 - idx, vote_average: 7.8, vote_count: 50, genre_ids: [18], poster_path: `/p${id}.jpg`, backdrop_path: `/b${id}.jpg` }]
+            };
+          }
+          if (q.startsWith("芒果页剧_")) {
+            const idx = Number(q.split("_")[1]);
+            const id = 150650 + idx;
+            return {
+              results: [{ id, name: q, original_name: `MgPg_${idx}`, first_air_date: YEST, popularity: 200 - idx, vote_average: 7.7, vote_count: 50, genre_ids: [18], poster_path: `/p${id}.jpg`, backdrop_path: `/b${id}.jpg` }]
+            };
+          }
+          return { results: [] };
+        }
+        if (apiPath === "discover/tv") {
+          const pg = Number(p.page || 1);
+          if (pg === 1) {
+            if (p.with_networks === "1330") {
+              return {
+                results: [
+                  { id: 150601, name: "分页剧_1", first_air_date: YEST, popularity: 300, vote_average: 8.0, vote_count: 50, origin_country: ["CN"], genre_ids: [18], poster_path: "/p150601.jpg" }
+                ]
+              };
+            }
+            if (p.with_networks === "1631") {
+              return {
+                results: [
+                  { id: 150651, name: "芒果页剧_1", first_air_date: YEST, popularity: 300, vote_average: 8.0, vote_count: 50, origin_country: ["CN"], genre_ids: [18], poster_path: "/p150651.jpg" }
+                ]
+              };
+            }
+          }
+          if (pg === 2) {
+            if (p.with_networks === "1330") {
+              return {
+                results: [
+                  { id: 150600, name: "分页剧_0", first_air_date: YEST, popularity: 300, vote_average: 8.0, vote_count: 50, origin_country: ["CN"], genre_ids: [18], poster_path: "/p150600.jpg" }
+                ].concat(
+                  Array.from({ length: 10 }, (_, j) => ({
+                    id: 150700 + j, name: `二页回补_${j}`, first_air_date: YEST, popularity: 150 - j, vote_average: 7.6, vote_count: 40, origin_country: ["CN"], genre_ids: [18], poster_path: `/p${150700 + j}.jpg`
+                  }))
+                )
+              };
+            }
+            if (p.with_networks === "1631") {
+              return {
+                results: [
+                  { id: 150650, name: "芒果页剧_0", first_air_date: YEST, popularity: 300, vote_average: 8.0, vote_count: 50, origin_country: ["CN"], genre_ids: [18], poster_path: "/p150650.jpg" }
+                ].concat(
+                  Array.from({ length: 10 }, (_, j) => ({
+                    id: 150750 + j, name: `芒果二页回补_${j}`, first_air_date: YEST, popularity: 150 - j, vote_average: 7.6, vote_count: 40, origin_country: ["CN"], genre_ids: [18], poster_path: `/p${150750 + j}.jpg`
+                  }))
+                )
+              };
+            }
+          }
+          return { results: [] };
+        }
+        if (/^tv\/150[67]\d+$/.test(apiPath)) {
+          const id = Number(apiPath.split("/")[1]);
+          return {
+            id, name: `剧_${id}`, origin_country: ["CN"], genres: [{ id: 18 }], vote_average: 7.8, vote_count: 50,
+            status: "Ended", first_air_date: YEST, last_episode_to_air: { season_number: 1, episode_number: 10, air_date: YEST },
+            seasons: [{ season_number: 1, episode_count: 10 }], external_ids: {},
+            images: { backdrops: [{ file_path: `/b${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+          };
+        }
+        return { results: [] };
+      }
+    });
+    const iqP1 = await pgBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 1 });
+    const iqP2 = await pgBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 2 });
+    assert.equal(iqP1.length, 20, "Page 1 must return 20 live chart items");
+    const iqP1Ids = new Set(iqP1.map((x) => x.id));
+    assert.ok(!iqP2.some((x) => iqP1Ids.has(x.id)), "Page 2 must deduplicate all items seen on Page 1 (from both chart slice and TMDB fallback)");
+    assert.deepEqual(Array.from(iqP2.slice(0, 5), (x) => x.id), [150620, 150621, 150622, 150623, 150624], "Page 2 must place new primary items #20..24 ahead of TMDB fallback items");
+    assert.equal(iqP2.length, 15, "Page 2 must backfill 10 unique TMDB page-2 fallback items alongside 5 unique chart items");
+    assert.ok(pgBox.tmdbCalls.some((c) => c.path === "discover/tv" && c.params.with_networks === "1330" && c.params.page === 2));
+
+    const mgP1 = await pgBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "tv", page: 1 });
+    const mgP2 = await pgBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "tv", page: 2 });
+    assert.equal(mgP1.length, 12);
+    const mgP1Ids = new Set(mgP1.map((x) => x.id));
+    assert.ok(!mgP2.some((x) => mgP1Ids.has(x.id)), "MGTV Page 2 must deduplicate overlapping Page 1 chart items");
+    assert.equal(mgP2[0].id, 150662, "MGTV Page 2 must keep unique chart item #12 first");
+    assert.equal(mgP2.length, 11, "MGTV Page 2 must backfill 10 unique TMDB fallback items");
+
+    // 15C-2: CN_PLATFORM_SEM concurrency cap (<= 3) across 14 concurrent platform HTTP calls
+    let platInFlight = 0;
+    let maxPlatInFlight = 0;
+    let totalPlatHttp = 0;
+    const semBox = createCatalogSandbox(IOS_JS, {
+      tmdbDelayMs: 1,
+      onHttpGet: async (url) => {
+        if (url === IQIYI_URL || url.startsWith(YOUKU_BASE) || url === MGTV_URL || url === BILI_URL) {
+          totalPlatHttp++;
+          platInFlight++;
+          maxPlatInFlight = Math.max(maxPlatInFlight, platInFlight);
+          try {
+            await delay(25);
+            return { status: 500, data: {} };
+          } finally {
+            platInFlight--;
+          }
+        }
+        return emptyDoubanGet(url);
+      },
+      onHttpPost: async (url) => {
+        if (url === TENCENT_URL) {
+          totalPlatHttp++;
+          platInFlight++;
+          maxPlatInFlight = Math.max(maxPlatInFlight, platInFlight);
+          try {
+            await delay(25);
+            return { status: 500, data: {} };
+          } finally {
+            platInFlight--;
+          }
+        }
+        return emptyImdbPost();
+      },
+      onTmdbGet: async (apiPath) => {
+        if (apiPath === "discover/tv") {
+          return {
+            results: [{ id: 150888, name: "并发兜底剧", first_air_date: YEST, popularity: 100, vote_average: 7.5, vote_count: 30, origin_country: ["CN"], genre_ids: [18], poster_path: "/p150888.jpg" }]
+          };
+        }
+        if (apiPath === "tv/150888") {
+          return {
+            id: 150888, name: "并发兜底剧", origin_country: ["CN"], genres: [{ id: 18 }], vote_average: 7.5, vote_count: 30,
+            status: "Ended", first_air_date: YEST, last_episode_to_air: { season_number: 1, episode_number: 8, air_date: YEST },
+            seasons: [{ season_number: 1, episode_count: 8 }], external_ids: {},
+            images: { backdrops: [], posters: [{ file_path: "/p150888.jpg", iso_639_1: null, width: 1000 }] }
+          };
+        }
+        return { results: [] };
+      }
+    });
+    const semOut = await Promise.all([
+      semBox.ctx.cnPlatformCharts({ platform: "tencent", media_type: "all" }),
+      semBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "all" }),
+      semBox.ctx.cnPlatformCharts({ platform: "youku", media_type: "all" }),
+      semBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "all" }),
+      semBox.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "all" })
+    ]);
+    assert.equal(totalPlatHttp, 14, `5 all-mode platform rows must issue 14 outbound platform requests, got ${totalPlatHttp}`);
+    assert.ok(maxPlatInFlight >= 2 && maxPlatInFlight <= 3, `CN_PLATFORM_SEM concurrency must stay capped at <= 3, got ${maxPlatInFlight}`);
+    const platSemStats = semBox.evalInSandbox("CN_PLATFORM_SEM.stats()");
+    assert.ok(platSemStats.maxActive <= 3 && platSemStats.queueTimeouts === 0, `CN_PLATFORM_SEM stats invalid: ${JSON.stringify(platSemStats)}`);
+    for (const r of semOut) assertValidVideoItems(r, { expectMixed: true, expectPlatform: "ios" });
+
+    // 15C-3: Priority Tier 5 under cold-start contention + homeBanner forwarding
+    assert.equal(platLiveBox.evalInSandbox("CATEGORY_PRIORITY_TIER.cnPlatformCharts"), 5, "cnPlatformCharts must be priority tier 5");
+    const bannerPlat = await platLiveBox.ctx.homeBanner({ category: "cnPlatformCharts", platform: "iqiyi", media_type: "tv" });
+    assertValidVideoItems(bannerPlat, { expectMixed: false, expectPlatform: "ios" });
+    assert.ok(bannerPlat.every((it) => it.mediaType === "tv" && it.backdropPath), "homeBanner forwarding cnPlatformCharts must keep iqiyi tv items with backdrop");
+
+    {
+      let seqId15C = 500000;
+      const tierPool = new Map();
+      const tierStart = Date.UTC(2026, 11, 5, 12, 0, 0);
+      const tierBox = createVirtualClockSandbox(IOS_JS, {
+        startMs: tierStart,
+        tmdbDelayMs: 1200,
+        httpDelayMs: 300,
+        onHttpGet: async (url) => {
+          if (url === IQIYI_URL || url.startsWith(YOUKU_BASE) || url === MGTV_URL || url === BILI_URL) {
+            return { status: 500, data: {} };
+          }
+          if (url.includes("subject_suggest")) return { status: 200, data: [] };
+          if (url.includes("search/weixin")) return { status: 200, data: { subjects: { items: [] } } };
+          return { status: 200, data: {} };
+        },
+        onHttpPost: async (url) => {
+          if (url === TENCENT_URL) return { status: 500, data: {} };
+          return { status: 404, data: { code: 5000 } };
+        },
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath.startsWith("discover/")) {
+            const sig = `${apiPath}|${JSON.stringify(p)}`;
+            if (!tierPool.has(sig)) {
+              const mt = apiPath.split("/")[1];
+              tierPool.set(
+                sig,
+                Array.from({ length: 16 }, (_, i) => {
+                  const id = seqId15C++;
+                  return mt === "tv"
+                    ? { id, name: `TierShow_${id}`, first_air_date: "2026-12-03", popularity: 200 - i, vote_count: 120, vote_average: 8.3, origin_country: ["US"], genre_ids: [18], poster_path: `/p${id}.jpg`, backdrop_path: `/b${id}.jpg` }
+                    : { id, title: `TierFilm_${id}`, release_date: "2026-12-03", popularity: 200 - i, vote_count: 150, vote_average: 8.2, genre_ids: [18], poster_path: `/p${id}.jpg`, backdrop_path: `/b${id}.jpg` };
+                })
+              );
+            }
+            return { results: tierPool.get(sig) };
+          }
+          if (apiPath.startsWith("tv/")) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, origin_country: ["US"], first_air_date: "2026-12-03", status: "Ended",
+              last_episode_to_air: { season_number: 1, episode_number: 8, air_date: "2026-12-03" },
+              seasons: [{ season_number: 1, episode_count: 8 }], external_ids: {},
+              images: { backdrops: [{ file_path: `/b${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          if (apiPath.startsWith("movie/")) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, origin_country: ["US"], release_date: "2026-12-03", imdb_id: "",
+              images: { backdrops: [{ file_path: `/b${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          return { results: [] };
+        }
+      });
+
+      const doneAt = {};
+      const coldTasks = [
+        { k: "banner", p: tierBox.ctx.homeBanner({ category: "recentTopRated" }) },
+        { k: "weekly", p: tierBox.ctx.weeklyOnAir({ scope: "all" }) },
+        { k: "ovMovie", p: tierBox.ctx.overseasMovieLatest({}) },
+        { k: "ovDrama", p: tierBox.ctx.overseasDramaLatest({ region: "western" }) },
+        { k: "cnDrama", p: tierBox.ctx.cnDramaLatest({}) },
+        { k: "plat_tencent", p: tierBox.ctx.cnPlatformCharts({ platform: "tencent", media_type: "all" }) },
+        { k: "plat_iqiyi", p: tierBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "all" }) },
+        { k: "plat_youku", p: tierBox.ctx.cnPlatformCharts({ platform: "youku", media_type: "all" }) },
+        { k: "plat_mgtv", p: tierBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "all" }) },
+        { k: "plat_bilibili", p: tierBox.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "anime" }) }
+      ];
+      const allTierProm = Promise.all(
+        coldTasks.map((t) =>
+          t.p.then((res) => {
+            doneAt[t.k] = tierBox.getNow() - tierStart;
+            assert.ok(Array.isArray(res) && res.length > 0, `${t.k} must return items`);
+          })
+        )
+      );
+      await tierBox.runUntilIdle(300000);
+      await allTierProm;
+      const semTierStats = tierBox.evalInSandbox("CN_PLATFORM_SEM.stats()");
+      const tmdbTierStats = tierBox.evalInSandbox("TMDB_GATE.stats()");
+      assert.equal(semTierStats.queueTimeouts, 0, "Tier 5 CN platform cold start must have 0 CN_PLATFORM_SEM timeouts");
+      assert.equal(tmdbTierStats.queueTimeouts, 0, "Tier 5 CN platform cold start must have 0 TMDB_GATE timeouts");
+      assert.ok(semTierStats.maxActive <= 3, `CN_PLATFORM_SEM maxActive must stay <= 3, got ${semTierStats.maxActive}`);
+      for (const pk of ["plat_tencent", "plat_iqiyi", "plat_youku", "plat_mgtv", "plat_bilibili"]) {
+        assert.ok(
+          doneAt.banner < doneAt[pk] && doneAt.weekly < doneAt[pk],
+          `Tier-0 banner (${doneAt.banner}ms) and Tier-1 weekly (${doneAt.weekly}ms) must finish before Tier-5 ${pk} (${doneAt[pk]}ms)`
+        );
+      }
+    }
+
+    // 15D. High #1: Strict spinoff/colon-tail/ratio guards + single secondary mainPrefix search
+    {
+      const secQueries = [];
+      let failSecondaryOnce = true;
+      const matchBox = createCatalogSandbox(IOS_JS, {
+        tmdbDelayMs: 1,
+        onHttpGet: emptyDoubanGet,
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath === "search/tv") {
+            const q = String(p.query || "");
+            secQueries.push(q);
+            if (q === "JOJO的奇妙冒险 不灭钻石") return { results: [] };
+            if (q === "JOJO的奇妙冒险") {
+              return {
+                results: [
+                  {
+                    id: 151001,
+                    name: "JOJO的奇妙冒险 不灭钻石",
+                    original_name: "ジョジョの奇妙な冒険 ダイヤモンドは砕けない",
+                    first_air_date: "2016-04-02",
+                    popularity: 180,
+                    vote_average: 8.9,
+                    vote_count: 500,
+                    genre_ids: [16],
+                    poster_path: "/jojo4.jpg",
+                    backdrop_path: "/jojo4_b.jpg"
+                  }
+                ]
+              };
+            }
+            if (q === "喜羊羊与灰太狼之羊村守护者") return { results: [] };
+            if (q === "喜羊羊与灰太狼") {
+              return {
+                results: [{ id: 151002, name: "喜羊羊与灰太狼", first_air_date: "2005-08-03", genre_ids: [16], poster_path: "/xxy.jpg" }]
+              };
+            }
+            if (q === "如果历史是一群喵 元末明初篇") return { results: [] };
+            if (q === "如果历史是一群喵") {
+              if (failSecondaryOnce) {
+                failSecondaryOnce = false;
+                return null;
+              }
+              return {
+                results: [
+                  {
+                    id: 151003,
+                    name: "如果历史是一群喵 元末明初篇",
+                    first_air_date: "2024-01-01",
+                    popularity: 90,
+                    vote_average: 8.5,
+                    vote_count: 50,
+                    genre_ids: [16],
+                    poster_path: "/meow.jpg"
+                  }
+                ]
+              };
+            }
+          }
+          return { results: [] };
+        }
+      });
+
+      const scoreFn = matchBox.ctx.scorePlatformTmdbCandidate;
+      assert.equal(
+        scoreFn(
+          { title: "喜羊羊与灰太狼之羊村守护者", year: "2019", mediaTypeHint: "tv", isAnime: true, isVariety: false },
+          "喜羊羊与灰太狼之羊村守护者",
+          "tv",
+          { id: 151002, name: "喜羊羊与灰太狼", first_air_date: "2005-08-03", genre_ids: [16], poster_path: "/x.jpg" }
+        ),
+        0,
+        "Spinoff 之<suffix> must reject base series"
+      );
+      assert.equal(
+        scoreFn(
+          { title: "无间道 剧场版", year: "2002", mediaTypeHint: "movie", isAnime: false, isVariety: false },
+          "无间道 剧场版",
+          "movie",
+          { id: 151010, title: "无间道", release_date: "2002-12-12", genre_ids: [80], poster_path: "/x.jpg" }
+        ),
+        0,
+        "Spinoff word 剧场版 must reject main movie even when normalizeBase strips 剧场版"
+      );
+      assert.equal(
+        scoreFn(
+          { title: "狂飙", year: "2023", mediaTypeHint: "tv", isAnime: false, isVariety: false },
+          "狂飙",
+          "tv",
+          { id: 151011, name: "狂飙 外传", first_air_date: "2023-06-01", genre_ids: [18], poster_path: "/x.jpg" }
+        ),
+        0,
+        "Main title must reject spinoff candidate 外传"
+      );
+      assert.equal(
+        scoreFn(
+          { title: "长安十二时辰：前传风起", year: "2024", mediaTypeHint: "tv", isAnime: false, isVariety: false },
+          "长安十二时辰：前传风起",
+          "tv",
+          { id: 151012, name: "长安十二时辰：旧案重提", first_air_date: "2024-02-01", genre_ids: [18], poster_path: "/x.jpg" }
+        ),
+        0,
+        "Conflicting colon tails under same head must be rejected"
+      );
+      assert.equal(
+        scoreFn(
+          { title: "大侦探", year: "2024", mediaTypeHint: "tv", isAnime: false, isVariety: true },
+          "大侦探",
+          "tv",
+          { id: 151013, name: "明星大侦探之名侦探学院", first_air_date: "2024-02-01", genre_ids: [10764], poster_path: "/x.jpg" }
+        ),
+        0,
+        "Loose substring match must be rejected"
+      );
+      assert.equal(
+        scoreFn(
+          { title: "狂飙突进", year: "2024", mediaTypeHint: "tv", isAnime: false, isVariety: false },
+          "狂飙突进",
+          "tv",
+          { id: 151014, name: "狂飙突进版", first_air_date: "2022-01-01", genre_ids: [18], poster_path: "/x.jpg" }
+        ),
+        0,
+        "matchTier===1 with |candYear - entryYear| > 1 must be rejected"
+      );
+      assert.ok(
+        scoreFn(
+          { title: "狂飙突进", year: "2024", mediaTypeHint: "tv", isAnime: false, isVariety: false },
+          "狂飙突进",
+          "tv",
+          { id: 151015, name: "狂飙突进版", first_air_date: "2023-05-01", genre_ids: [18], poster_path: "/x.jpg" }
+        ) > 0,
+        "matchTier===1 with ratio 0.8 >= 0.78 and |candYear - entryYear| <= 1 must pass"
+      );
+
+      // Secondary mainPrefix search: succeeds for non-spinoff TV, skipped for spinoff, and secondary failure not negative-cached
+      const jojoRes = await matchBox.ctx.resolvePlatformEntryTracked(
+        { title: "JOJO的奇妙冒险 不灭钻石", year: "2016", mediaTypeHint: "tv", isAnime: true, isVariety: false },
+        60
+      );
+      assert.equal(jojoRes.match && jojoRes.match.raw.id, 151001, "Secondary mainPrefix search must recover JOJO 不灭钻石");
+      assert.ok(secQueries.includes("JOJO的奇妙冒险"), "Secondary search must query mainPrefix JOJO的奇妙冒险");
+
+      const spinoffRes = await matchBox.ctx.resolvePlatformEntryTracked(
+        { title: "喜羊羊与灰太狼之羊村守护者", year: "2019", mediaTypeHint: "tv", isAnime: true, isVariety: false },
+        60
+      );
+      assert.equal(spinoffRes.match, null);
+      assert.ok(!secQueries.includes("喜羊羊与灰太狼"), "Spinoff marker must skip secondary mainPrefix search");
+
+      const meowFail = await matchBox.ctx.resolvePlatformEntryTracked(
+        { title: "如果历史是一群喵 元末明初篇", year: "2024", mediaTypeHint: "tv", isAnime: true, isVariety: false },
+        60
+      );
+      assert.equal(meowFail.failed, true, "Secondary search network failure must return failed=true");
+      const meowRetry = await matchBox.ctx.resolvePlatformEntryTracked(
+        { title: "如果历史是一群喵 元末明初篇", year: "2024", mediaTypeHint: "tv", isAnime: true, isVariety: false },
+        60
+      );
+      assert.equal(meowRetry.failed, false);
+      assert.equal(meowRetry.match && meowRetry.match.raw.id, 151003, "Failed secondary search must NOT negative-cache and must recover on retry");
+    }
+
+    // 15E. Blocking Medium #1: HTTP 200 business error rejection & partial multi-bucket non-caching
+    {
+      let qqMovieBizError = true;
+      const bizBox = createCatalogSandbox(IOS_JS, {
+        tmdbDelayMs: 1,
+        onHttpPost: async (url, body) => {
+          if (url === TENCENT_URL) {
+            const cid = JSON.parse(body).page_params.channel_id;
+            if (cid === "100113") {
+              return qqMovieBizError
+                ? makeTencentPayload("100113")
+                : makeTencentPayload("100113");
+            }
+            if (cid === "100173") {
+              return qqMovieBizError
+                ? { status: 200, data: { ret: -1, data: { module_list_datas: [] } } }
+                : makeTencentPayload("100173");
+            }
+            return { status: 200, data: { ret: 0, data: { module_list_datas: [] } } };
+          }
+          return emptyImdbPost();
+        },
+        onHttpGet: async (url) => {
+          if (url === IQIYI_URL) return { status: 200, data: { code: "Q00304", data: { items: [{ contents: [] }] } } };
+          if (url === MGTV_URL) return { status: 200, data: { code: 500, data: { hitDocs: [] } } };
+          if (url === BILI_URL) return { status: 200, data: { code: -400, result: { list: [] } } };
+          if (url.startsWith(YOUKU_BASE)) return { status: 200, data: "<html><body>no initial data</body></html>" };
+          return emptyDoubanGet(url);
+        },
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath === "search/tv" || apiPath === "search/movie") {
+            const q = String(p.query || "");
+            const found = platByTitleMt.get(`${apiPath === "search/movie" ? "movie" : "tv"}:${q}`);
+            if (found && found[0]) {
+              const e = found[0];
+              return {
+                results: [
+                  apiPath === "search/movie"
+                    ? { id: e.id, title: e.title, release_date: `${e.year}-02-01`, popularity: e.pop, genre_ids: e.gids, poster_path: `/p${e.id}.jpg` }
+                    : { id: e.id, name: e.title, first_air_date: `${e.year}-02-01`, popularity: e.pop, genre_ids: e.gids, poster_path: `/p${e.id}.jpg` }
+                ]
+              };
+            }
+            return { results: [] };
+          }
+          if (apiPath === "discover/tv") {
+            const nid = p.with_networks;
+            const id = Number(nid) * 10 + 9;
+            return { results: [{ id, name: `BizFB_${nid}`, first_air_date: YEST, popularity: 100, origin_country: ["CN"], genre_ids: [18], poster_path: `/p${id}.jpg` }] };
+          }
+          if (apiPath === "discover/movie") {
+            return { results: [{ id: 152999, title: "BizMvFB", release_date: YEST, popularity: 90, genre_ids: [18], poster_path: "/pmv.jpg" }] };
+          }
+          if (apiPath.startsWith("tv/")) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, origin_country: ["CN"], genres: [{ id: 18 }], vote_average: 7.5, vote_count: 40,
+              status: "Ended", first_air_date: YEST, last_episode_to_air: { season_number: 1, episode_number: 8, air_date: YEST },
+              seasons: [{ season_number: 1, episode_count: 8 }], external_ids: {},
+              images: { backdrops: [], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          if (apiPath.startsWith("movie/")) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, origin_country: ["CN"], release_date: YEST, vote_average: 7.5, vote_count: 40, imdb_id: "",
+              images: { backdrops: [], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          return { results: [] };
+        }
+      });
+
+      const iqBiz = await bizBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv" });
+      const mgBiz = await bizBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "tv" });
+      const blBiz = await bizBox.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "tv" });
+      const ykBiz = await bizBox.ctx.cnPlatformCharts({ platform: "youku", media_type: "tv" });
+      assert.equal(iqBiz[0].id, 13309, "iQIYI business error code must fall back to with_networks=1330");
+      assert.equal(mgBiz[0].id, 16319, "MGTV business error code must fall back to with_networks=1631");
+      assert.equal(blBiz[0].id, 16059, "Bilibili business error code must fall back to with_networks=1605");
+      assert.equal(ykBiz[0].id, 14199, "Youku missing __INITIAL_DATA__ must fall back to with_networks=1419");
+      assert.equal(bizBox.evalInSandbox("PLATFORM_CHART_CACHE.size"), 0, "Business error responses must NOT populate PLATFORM_CHART_CACHE");
+      assert.equal(bizBox.evalInSandbox("CATEGORY_CACHE.size"), 0, "Business error fallback must NOT populate CATEGORY_CACHE");
+
+      // Partial multi-bucket (tencent/all where movie channel ret=-1): must NOT cache partial chart or category
+      const qqPartial = await bizBox.ctx.cnPlatformCharts({ platform: "tencent", media_type: "all" });
+      assert.ok(qqPartial.some((it) => it.id === "tv.150101"), "Partial Tencent chart must still emit healthy TV items");
+      assert.equal(bizBox.evalInSandbox("PLATFORM_CHART_CACHE.size"), 0, "Partial multi-bucket chart must NOT enter PLATFORM_CHART_CACHE");
+      assert.equal(bizBox.evalInSandbox("CATEGORY_CACHE.size"), 0, "Partial multi-bucket chart must NOT enter CATEGORY_CACHE");
+      qqMovieBizError = false;
+      const qqRecovered = await bizBox.ctx.cnPlatformCharts({ platform: "tencent", media_type: "all" });
+      assert.ok(qqRecovered.some((it) => it.id === "movie.150110"), "Retry after Tencent movie bucket recovery must include movie.150110");
+      assert.ok(bizBox.evalInSandbox("PLATFORM_CHART_CACHE.size") > 0, "Complete multi-bucket chart must populate PLATFORM_CHART_CACHE");
+    }
+
+    // 15F. Blocking Medium #3: Page 3+ static pagination, unused tmdbPage scanning, & all-mode TV+movie fallback
+    {
+      let biliFetchCalls = 0;
+      const page3Box = createCatalogSandbox(IOS_JS, {
+        tmdbDelayMs: 1,
+        onHttpPost: emptyImdbPost,
+        onHttpGet: async (url, reqOpts) => {
+          if (url === BILI_URL) {
+            biliFetchCalls++;
+            const st = String((reqOpts && reqOpts.params && reqOpts.params.season_type) || "1");
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: {
+                  list: Array.from({ length: 25 }, (_, i) => ({
+                    title: st === "1" ? `日番分页_${i}` : `国创分页_${i}`,
+                    year: CUR_YEAR
+                  }))
+                }
+              }
+            };
+          }
+          if (url.startsWith(YOUKU_BASE)) return { status: 500, data: {} };
+          return emptyDoubanGet(url);
+        },
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath === "search/tv") {
+            const q = String(p.query || "");
+            const isJp = q.startsWith("日番分页_");
+            const idx = Number(q.split("_")[1]);
+            const id = (isJp ? 153000 : 153100) + idx;
+            return {
+              results: [{ id, name: q, first_air_date: YEST, popularity: 200 - idx, genre_ids: [16], poster_path: `/p${id}.jpg` }]
+            };
+          }
+          if (apiPath === "discover/tv") {
+            const pg = Number(p.page || 1);
+            const count = p.with_networks === "1419" ? 16 : 0;
+            return {
+              results: Array.from({ length: count }, (_, i) => {
+                const id = 154000 + pg * 100 + i;
+                return { id, name: `优酷兜底剧_${pg}_${i}`, first_air_date: YEST, popularity: 300 - i, origin_country: ["CN"], genre_ids: [18], poster_path: `/p${id}.jpg` };
+              })
+            };
+          }
+          if (apiPath === "discover/movie") {
+            const pg = Number(p.page || 1);
+            return {
+              results: Array.from({ length: 8 }, (_, i) => {
+                const id = 154500 + pg * 100 + i;
+                return { id, title: `国产电影兜底_${pg}_${i}`, release_date: YEST, popularity: 250 - i, genre_ids: [18], poster_path: `/p${id}.jpg` };
+              })
+            };
+          }
+          if (apiPath.startsWith("tv/")) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, origin_country: ["CN"], genres: [{ id: id < 154000 ? 16 : 18 }], vote_average: 7.8, vote_count: 40,
+              status: "Ended", first_air_date: YEST, last_episode_to_air: { season_number: 1, episode_number: 12, air_date: YEST },
+              seasons: [{ season_number: 1, episode_count: 12 }], external_ids: {},
+              images: { backdrops: [], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          if (apiPath.startsWith("movie/")) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, origin_country: ["CN"], release_date: YEST, vote_average: 7.5, vote_count: 40, imdb_id: "",
+              images: { backdrops: [], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          return { results: [] };
+        }
+      });
+
+      const blP1 = await page3Box.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "anime", page: 1 });
+      const blP2 = await page3Box.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "anime", page: 2 });
+      const blP3 = await page3Box.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "anime", page: 3 });
+      assert.equal(biliFetchCalls, 2, `Static Bilibili full list must only fetch once (2 channels), got ${biliFetchCalls}`);
+      assert.equal(blP1.length, 20);
+      assert.equal(blP2.length, 20);
+      assert.equal(blP3.length, 10, "Page 3 must return remaining 10 items (40..49) beyond old page<=2 cap");
+      const seenBl = new Set([...blP1, ...blP2].map((x) => x.id));
+      assert.ok(!blP3.some((x) => seenBl.has(x.id)), "Page 3 must be disjoint from Pages 1 & 2");
+      assert.equal(blP3.filter((x) => x.id < 153100).length, 5, "Page 3 must keep proportional 1:1 bangumi/guochuang mix");
+      assert.equal(blP3.filter((x) => x.id >= 153100).length, 5);
+
+      // All-mode fallback: runs BOTH discover/tv and discover/movie, interleaves 14 TV + 6 movie, and page 2 skips used tmdbPage=1
+      const ykAllFb1 = await page3Box.ctx.cnPlatformCharts({ platform: "youku", media_type: "all", page: 1 });
+      assertValidVideoItems(ykAllFb1, { expectMixed: true, expectPlatform: "ios" });
+      assert.equal(ykAllFb1.length, 20);
+      assert.equal(ykAllFb1.filter((x) => x.mediaType === "tv").length, 14, "All-mode fallback must interleave 14 TV items");
+      assert.equal(ykAllFb1.filter((x) => x.mediaType === "movie").length, 6, "All-mode fallback must interleave 6 movie items");
+      const ykAllFb2 = await page3Box.ctx.cnPlatformCharts({ platform: "youku", media_type: "all", page: 2 });
+      assert.ok(ykAllFb2.some((x) => x.id === "tv.154200") && ykAllFb2.some((x) => x.id === "movie.154700"), "Page 2 must advance to unused TMDB fallback page 2");
+      assert.equal(
+        page3Box.tmdbCalls.filter((c) => c.path === "discover/tv" && c.params.with_networks === "1419" && c.params.page === 1).length,
+        1,
+        "Page 2 must NOT re-fetch already-consumed TMDB fallback page 1"
+      );
+
+      // Direct page=2 without page=1 must pull lowest unused tmdbPage=1 first
+      const mgtvDirectP2 = await page3Box.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "movie", page: 2 });
+      assert.ok(
+        page3Box.tmdbCalls.some((c) => c.path === "discover/movie" && c.params.page === 1 && c.params.with_origin_country === "CN") &&
+        mgtvDirectP2.some((x) => x.id === 154600),
+        "Direct page=2 fallback must pull lowest unused TMDB page 1 first"
+      );
+    }
+
+    // 15G. Priority alignment, CN_PLATFORM_SEM config, O(n) stripBracketChunks, safeTrimString, cleanPlatformTitle (幕后玩家), & fetcher throw guard
+    {
+      const prioBox = createCatalogSandbox(IOS_JS, {
+        tmdbDelayMs: 1,
+        onHttpGet: async (url) => {
+          if (url === IQIYI_URL) {
+            return { status: 200, data: { code: "A00000", data: { items: [{ contents: [{ title: "优先级剧", channelId: 2, tags: [CUR_YEAR] }] }] } } };
+          }
+          return emptyDoubanGet(url);
+        },
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: async (apiPath) => {
+          if (apiPath === "search/tv") {
+            return { results: [{ id: 155001, name: "优先级剧", first_air_date: YEST, popularity: 100, genre_ids: [18], poster_path: "/p155001.jpg" }] };
+          }
+          if (apiPath === "discover/tv") {
+            return { results: [{ id: 155002, name: "优先级兜底", first_air_date: YEST, popularity: 90, origin_country: ["CN"], genre_ids: [18], poster_path: "/p155002.jpg" }] };
+          }
+          if (apiPath.startsWith("tv/")) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, origin_country: ["CN"], genres: [{ id: 18 }], vote_average: 7.5, vote_count: 30,
+              status: "Ended", first_air_date: YEST, last_episode_to_air: { season_number: 1, episode_number: 8, air_date: YEST },
+              seasons: [{ season_number: 1, episode_count: 8 }], external_ids: {},
+              images: { backdrops: [{ file_path: `/b${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          return { results: [] };
+        }
+      });
+      prioBox.evalInSandbox(`
+        globalThis.__capturedTmdbPrios = [];
+        const __origTmdbGetSafe = tmdbGetSafe;
+        tmdbGetSafe = function(apiPath, params, timeoutMs, priority) {
+          globalThis.__capturedTmdbPrios.push({ apiPath, priority });
+          return __origTmdbGetSafe(apiPath, params, timeoutMs, priority);
+        };
+      `);
+      await prioBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv" });
+      const tier5Prios = prioBox.evalInSandbox("globalThis.__capturedTmdbPrios");
+      assert.equal(tier5Prios.find((x) => x.apiPath === "search/tv").priority, 60, "Tier 5 searchPrio must equal 60");
+      assert.equal(tier5Prios.find((x) => x.apiPath === "discover/tv").priority, 60, "Tier 5 discoverPrio must equal 60");
+      assert.equal(tier5Prios.find((x) => x.apiPath === "tv/155001").priority, 61, "Tier 5 detailPrioBase must start at 61");
+
+      prioBox.evalInSandbox("globalThis.__capturedTmdbPrios = []; CATEGORY_CACHE.clear(); CATEGORY_PAGE_SEEN.clear(); PLATFORM_TMDB_MATCH_CACHE.clear(); PLATFORM_CHART_CACHE.clear(); TV_DETAIL_CACHE.clear();");
+      await prioBox.ctx.homeBanner({ category: "cnPlatformCharts", platform: "iqiyi", media_type: "tv" });
+      const tier0Prios = prioBox.evalInSandbox("globalThis.__capturedTmdbPrios");
+      assert.equal(tier0Prios.find((x) => x.apiPath === "search/tv").priority, 5, "Tier 0 searchPrio must equal 5");
+      assert.equal(tier0Prios.find((x) => x.apiPath === "discover/tv").priority, 0, "Tier 0 discoverPrio must equal 0");
+      assert.equal(tier0Prios.find((x) => x.apiPath === "tv/155001").priority, 10, "Tier 0 detailPrioBase must start at 10");
+
+      // Defensive parsing, cleanPlatformTitle index-0 preservation, O(n) stripBracketChunks, & throw-safe fetcher
+      assert.equal(prioBox.ctx.cleanPlatformTitle("幕后玩家", "tv"), "幕后玩家", "Index-0 幕后 must NOT be stripped from 幕后玩家");
+      assert.equal(prioBox.ctx.cleanPlatformTitle("花絮大赏", "tv"), "花絮大赏", "Index-0 花絮 must NOT be stripped");
+      assert.equal(prioBox.ctx.cleanPlatformTitle("狂飙 幕后花絮", "tv"), "狂飙", "Trailing 幕后花絮 after >=2 chars must still strip");
+      assert.equal(prioBox.ctx.cleanPlatformTitle("三体 特别篇", "tv"), "三体", "Trailing 特别篇 after >=2 chars must still strip");
+      assert.equal(prioBox.ctx.safeTrimString({ toString: null }), "", "safeTrimString must safely return '' on null-prototype/no-toString objects");
+
+      const tBracketStart = Date.now();
+      const bracketOut = prioBox.ctx.stripBracketChunks("(".repeat(50000));
+      const bracketElapsed = Date.now() - tBracketStart;
+      assert.equal(bracketOut.length, 50000);
+      assert.ok(bracketElapsed < 200, `stripBracketChunks(50000 unclosed parens) must run in O(n), took ${bracketElapsed}ms`);
+
+      const throwRes = await prioBox.evalInSandbox(`
+        (async () => {
+          PLATFORM_CHART_FETCHERS.tencent = () => { throw new Error("boom"); };
+          return await fetchLivePlatformChart("tencent", "tv", 1, 50);
+        })()
+      `);
+      assert.equal(throwRes.ok, false);
+      assert.equal(throwRes.complete, false);
+      assert.equal(throwRes.items.length, 0);
+
+      // Verify built IOS_JS and TV_JS WidgetMetadata homeBanner belongTo params for platform & media_type
+      for (const [label, boxMeta] of [["IOS_JS", metaIos], ["TV_JS", metaTv]]) {
+        const hbMod = boxMeta.modules.find((m) => m.functionName === "homeBanner");
+        const cnMod = boxMeta.modules.find((m) => m.functionName === "cnPlatformCharts");
+        assert.ok(hbMod && cnMod, `${label}: missing homeBanner or cnPlatformCharts module`);
+        const expectedBelong = { paramName: "category", value: ["cnPlatformCharts"] };
+        for (const [pName, defVal] of [["platform", "tencent"], ["media_type", "all"]]) {
+          const hbParam = hbMod.params.find((p) => p.name === pName);
+          const cnParam = cnMod.params.find((p) => p.name === pName);
+          assert.ok(hbParam && cnParam, `${label}: homeBanner missing ${pName} param`);
+          assert.equal(hbParam.type, "enumeration");
+          assert.equal(hbParam.value, defVal);
+          assert.deepEqual(
+            JSON.parse(JSON.stringify(hbParam.belongTo)),
+            expectedBelong,
+            `${label}: homeBanner.${pName} must declare belongTo cnPlatformCharts`
+          );
+          assert.deepEqual(
+            JSON.parse(JSON.stringify(hbParam.enumOptions)),
+            JSON.parse(JSON.stringify(cnParam.enumOptions)),
+            `${label}: homeBanner.${pName} enumOptions must match cnPlatformCharts`
+          );
+        }
+      }
+
+      // Live platform chart cold-start contention: all 5 platforms return valid live charts so search/tv & search/movie contend on TMDB_GATE
+      let liveSeqId = 600000;
+      let liveSearchCalls = 0;
+      const liveCatalog = new Map();
+      const liveById = new Map();
+      const registerLive = (mt, title, gids) => {
+        const id = liveSeqId++;
+        const entry = { id, mt, title, gids };
+        liveCatalog.set(`${mt}:${title}`, entry);
+        liveById.set(id, entry);
+        return entry;
+      };
+      for (let i = 0; i < 4; i++) registerLive("tv", `腾活剧_${i}`, [18]);
+      for (let i = 0; i < 3; i++) registerLive("tv", `腾活漫_${i}`, [16]);
+      for (let i = 0; i < 2; i++) registerLive("tv", `腾活综_${i}`, [10764]);
+      for (let i = 0; i < 3; i++) registerLive("movie", `腾活影_${i}`, [28]);
+      for (let i = 0; i < 8; i++) registerLive("tv", `爱活剧_${i}`, [18]);
+      for (let i = 0; i < 4; i++) registerLive("movie", `爱活影_${i}`, [28]);
+      for (let i = 0; i < 8; i++) registerLive("tv", `优活剧_${i}`, [18]);
+      for (let i = 0; i < 4; i++) registerLive("movie", `优活影_${i}`, [28]);
+      for (let i = 0; i < 4; i++) registerLive("tv", `芒活综_${i}`, [10764]);
+      for (let i = 0; i < 4; i++) registerLive("tv", `芒活剧_${i}`, [18]);
+      for (let i = 0; i < 4; i++) registerLive("movie", `芒活影_${i}`, [28]);
+      for (let i = 0; i < 6; i++) registerLive("tv", `B活番_${i}`, [16]);
+      for (let i = 0; i < 6; i++) registerLive("tv", `B活创_${i}`, [16]);
+
+      const liveTierPool = new Map();
+      const liveStart = Date.UTC(2026, 11, 5, 12, 0, 0);
+      const liveContBox = createVirtualClockSandbox(IOS_JS, {
+        startMs: liveStart,
+        tmdbDelayMs: 1200,
+        httpDelayMs: 300,
+        onHttpPost: async (url, body) => {
+          if (url === TENCENT_URL) {
+            const cid = JSON.parse(body).page_params.channel_id;
+            const list = cid === "100113"
+              ? [0, 1, 2, 3].map((i) => ({ title: `腾活剧_${i}`, cid: `qqt_${i}` }))
+              : (cid === "100119"
+                ? [0, 1, 2].map((i) => ({ title: `腾活漫_${i}`, cid: `qqa_${i}` }))
+                : (cid === "100109"
+                  ? [0, 1].map((i) => ({ title: `腾活综_${i}`, cid: `qqv_${i}` }))
+                  : [0, 1, 2].map((i) => ({ title: `腾活影_${i}`, cid: `qqm_${i}` }))));
+            return {
+              status: 200,
+              data: {
+                ret: 0,
+                data: {
+                  module_list_datas: [
+                    {
+                      module_datas: [
+                        {
+                          item_data_lists: {
+                            item_datas: list.map((x) => ({ item_params: { cid: x.cid, title: x.title, year: "2026" } }))
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            };
+          }
+          return { status: 404, data: { code: 5000 } };
+        },
+        onHttpGet: async (url, reqOpts) => {
+          const qp = (reqOpts && reqOpts.params) || {};
+          if (url === IQIYI_URL) {
+            const contents = Array.from({ length: 8 }, (_, i) => ({ title: `爱活剧_${i}`, channelId: 2, tags: ["2026", "剧情"] }))
+              .concat(Array.from({ length: 4 }, (_, i) => ({ title: `爱活影_${i}`, channelId: 1, tags: ["2026", "电影"] })));
+            return { status: 200, data: { code: "A00000", data: { items: [{ contents }] } } };
+          }
+          if (url.startsWith(YOUKU_BASE)) {
+            const seg = url.slice(YOUKU_BASE.length);
+            const items = seg === "webtv"
+              ? Array.from({ length: 8 }, (_, i) => ({ title: `优活剧_${i}`, action: { type: "JUMP_TO_SHOW", extra: { category: "电视剧" } } }))
+              : Array.from({ length: 4 }, (_, i) => ({ title: `优活影_${i}`, action: { type: "JUMP_TO_SHOW", extra: { category: "电影" } } }));
+            return { status: 200, data: makeYoukuHtml([{ components: [{ title: "热播", itemList: items }] }]) };
+          }
+          if (url === MGTV_URL) {
+            const cid = String(qp.channelId || "2");
+            const prefix = cid === "1" ? "芒活综_" : (cid === "2" ? "芒活剧_" : "芒活影_");
+            return {
+              status: 200,
+              data: { code: 200, data: { hitDocs: Array.from({ length: 4 }, (_, i) => ({ title: `${prefix}${i}`, year: "2026" })) } }
+            };
+          }
+          if (url === BILI_URL) {
+            const st = String(qp.season_type || "1");
+            const prefix = st === "1" ? "B活番_" : "B活创_";
+            return {
+              status: 200,
+              data: { code: 0, result: { list: Array.from({ length: 6 }, (_, i) => ({ title: `${prefix}${i}`, year: "2026" })) } }
+            };
+          }
+          if (url.includes("subject_suggest")) return { status: 200, data: [] };
+          if (url.includes("search/weixin")) return { status: 200, data: { subjects: { items: [] } } };
+          return { status: 200, data: {} };
+        },
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath === "search/tv" || apiPath === "search/movie") {
+            liveSearchCalls++;
+            const mt = apiPath === "search/movie" ? "movie" : "tv";
+            const e = liveCatalog.get(`${mt}:${String(p.query || "")}`);
+            if (!e) return { results: [] };
+            return {
+              results: [
+                mt === "movie"
+                  ? { id: e.id, title: e.title, original_title: e.title, release_date: "2026-12-03", popularity: 150, vote_average: 7.8, vote_count: 50, genre_ids: e.gids, poster_path: `/p${e.id}.jpg`, backdrop_path: `/b${e.id}.jpg` }
+                  : { id: e.id, name: e.title, original_name: e.title, first_air_date: "2026-12-03", popularity: 150, vote_average: 7.9, vote_count: 50, genre_ids: e.gids, poster_path: `/p${e.id}.jpg`, backdrop_path: `/b${e.id}.jpg` }
+              ]
+            };
+          }
+          if (apiPath.startsWith("discover/")) {
+            const sig = `${apiPath}|${JSON.stringify(p)}`;
+            if (!liveTierPool.has(sig)) {
+              const mt = apiPath.split("/")[1];
+              liveTierPool.set(
+                sig,
+                Array.from({ length: 16 }, (_, i) => {
+                  const id = liveSeqId++;
+                  return mt === "tv"
+                    ? { id, name: `LiveTopTV_${id}`, first_air_date: "2026-12-03", popularity: 220 - i, vote_count: 150, vote_average: 8.4, origin_country: ["US"], genre_ids: [18], poster_path: `/p${id}.jpg`, backdrop_path: `/b${id}.jpg` }
+                    : { id, title: `LiveTopMV_${id}`, release_date: "2026-12-03", popularity: 220 - i, vote_count: 150, vote_average: 8.3, genre_ids: [18], poster_path: `/p${id}.jpg`, backdrop_path: `/b${id}.jpg` };
+                })
+              );
+            }
+            return { results: liveTierPool.get(sig) };
+          }
+          if (apiPath.startsWith("tv/")) {
+            const id = Number(apiPath.split("/")[1]);
+            const entry = liveById.get(id);
+            return {
+              id,
+              name: entry ? entry.title : `LiveTopTV_${id}`,
+              origin_country: [entry ? "CN" : "US"],
+              genres: ((entry && entry.gids) || [18]).map((g) => ({ id: g })),
+              vote_average: 8.1,
+              vote_count: 60,
+              status: "Ended",
+              first_air_date: "2026-12-03",
+              last_episode_to_air: { season_number: 1, episode_number: 10, air_date: "2026-12-03" },
+              seasons: [{ season_number: 1, episode_count: 10 }],
+              external_ids: {},
+              images: { backdrops: [{ file_path: `/b${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          if (apiPath.startsWith("movie/")) {
+            const id = Number(apiPath.split("/")[1]);
+            const entry = liveById.get(id);
+            return {
+              id,
+              title: entry ? entry.title : `LiveTopMV_${id}`,
+              origin_country: [entry ? "CN" : "US"],
+              release_date: "2026-12-03",
+              vote_average: 8.0,
+              vote_count: 60,
+              imdb_id: "",
+              images: { backdrops: [{ file_path: `/b${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          return { results: [] };
+        }
+      });
+
+      const liveDoneAt = {};
+      const liveTasks = [
+        { k: "banner", p: liveContBox.ctx.homeBanner({ category: "recentTopRated" }) },
+        { k: "weekly", p: liveContBox.ctx.weeklyOnAir({ scope: "all" }) },
+        { k: "plat_tencent", p: liveContBox.ctx.cnPlatformCharts({ platform: "tencent", media_type: "all" }) },
+        { k: "plat_iqiyi", p: liveContBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "all" }) },
+        { k: "plat_youku", p: liveContBox.ctx.cnPlatformCharts({ platform: "youku", media_type: "all" }) },
+        { k: "plat_mgtv", p: liveContBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "all" }) },
+        { k: "plat_bilibili", p: liveContBox.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "anime" }) }
+      ];
+      const liveAllProm = Promise.all(
+        liveTasks.map((t) =>
+          t.p.then((res) => {
+            liveDoneAt[t.k] = liveContBox.getNow() - liveStart;
+            assert.ok(Array.isArray(res) && res.length >= 12, `Live cold-start ${t.k} must return >= 12 items, got ${res && res.length}`);
+          })
+        )
+      );
+      await liveContBox.runUntilIdle(300000);
+      await liveAllProm;
+
+      assert.ok(liveSearchCalls >= 50, `Expected >= 50 live chart TMDB search calls contending on TMDB_GATE, got ${liveSearchCalls}`);
+      const liveSemStats = liveContBox.evalInSandbox("CN_PLATFORM_SEM.stats()");
+      const liveTmdbStats = liveContBox.evalInSandbox("TMDB_GATE.stats()");
+      const liveDbStats = liveContBox.evalInSandbox("DOUBAN_GATE.stats()");
+      assert.equal(liveSemStats.queueTimeouts, 0, "Live platform contention must have 0 CN_PLATFORM_SEM timeouts");
+      assert.equal(liveTmdbStats.queueTimeouts, 0, "Live platform contention must have 0 TMDB_GATE timeouts");
+      assert.equal(liveDbStats.queueTimeouts, 0, "Live platform contention must have 0 DOUBAN_GATE timeouts");
+      assert.ok(liveSemStats.maxActive <= 3, `CN_PLATFORM_SEM maxActive must be <= 3, got ${liveSemStats.maxActive}`);
+      assert.ok(liveTmdbStats.maxActive <= 14, `TMDB_GATE maxActive must be <= 14, got ${liveTmdbStats.maxActive}`);
+      for (const pk of ["plat_tencent", "plat_iqiyi", "plat_youku", "plat_mgtv", "plat_bilibili"]) {
+        assert.ok(
+          liveDoneAt.banner < liveDoneAt[pk] && liveDoneAt.weekly < liveDoneAt[pk],
+          `Live contention: Tier-0 banner (${liveDoneAt.banner}ms) & Tier-1 weekly (${liveDoneAt.weekly}ms) must finish before Tier-5 ${pk} (${liveDoneAt[pk]}ms)`
+        );
+      }
+    }
+
+    // 15H. Round-2 engine fixes (space/mixed subtitles, concurrent cold pages, omitted status codes, Tier-0 flight promotion, fallback page-1 failure continuation, string-aware :undefined)
+    {
+      // 15H-1: Space-separated & mixed subtitle rejection + secondary bare-series fallback + season-only allowance
+      const subBox = createCatalogSandbox(IOS_JS, {
+        tmdbDelayMs: 1,
+        onHttpGet: emptyDoubanGet,
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath === "search/tv") {
+            const q = String(p.query || "");
+            if (q === "JOJO的奇妙冒险 不灭钻石") return { results: [] };
+            if (q === "JOJO的奇妙冒险") {
+              return {
+                results: [
+                  {
+                    id: 156001,
+                    name: "JOJO的奇妙冒险 星尘斗士",
+                    original_name: "ジョジョの奇妙な冒険 スターダストクルセイダース",
+                    first_air_date: "2014-04-05",
+                    popularity: 500,
+                    genre_ids: [16],
+                    poster_path: "/jojo3.jpg"
+                  },
+                  {
+                    id: 156002,
+                    name: "JOJO的奇妙冒险",
+                    original_name: "ジョジョの奇妙な冒険",
+                    first_air_date: "2012-10-06",
+                    popularity: 180,
+                    genre_ids: [16],
+                    poster_path: "/jojo1.jpg"
+                  }
+                ]
+              };
+            }
+          }
+          return { results: [] };
+        }
+      });
+
+      const subScoreFn = subBox.ctx.scorePlatformTmdbCandidate;
+      assert.equal(
+        subScoreFn(
+          { title: "JOJO的奇妙冒险 不灭钻石", year: "2016", mediaTypeHint: "tv", isAnime: true, isVariety: false },
+          "JOJO的奇妙冒险 不灭钻石",
+          "tv",
+          { id: 156001, name: "JOJO的奇妙冒险 星尘斗士", first_air_date: "2014-04-05", genre_ids: [16], poster_path: "/j3.jpg" }
+        ),
+        0,
+        "Space-separated subtitle 不灭钻石 must reject conflicting space-separated 星尘斗士"
+      );
+      assert.equal(
+        subScoreFn(
+          { title: "JOJO的奇妙冒险：不灭钻石", year: "2016", mediaTypeHint: "tv", isAnime: true, isVariety: false },
+          "JOJO的奇妙冒险：不灭钻石",
+          "tv",
+          { id: 156001, name: "JOJO的奇妙冒险 星尘斗士", first_air_date: "2014-04-05", genre_ids: [16], poster_path: "/j3.jpg" }
+        ),
+        0,
+        "Colon subtitle ：不灭钻石 must reject conflicting space-separated 星尘斗士"
+      );
+      assert.equal(
+        subScoreFn(
+          { title: "庆余年", year: "2024", mediaTypeHint: "tv", isAnime: false, isVariety: false },
+          "庆余年",
+          "tv",
+          { id: 156003, name: "庆余年", original_name: "庆余年 第二季", first_air_date: "2019-11-26", genre_ids: [18], poster_path: "/qyn.jpg" }
+        ) > 0,
+        true,
+        "Season-only original_name tail must NOT reject matching base show"
+      );
+      const jojoBare = await subBox.ctx.resolvePlatformEntryTracked(
+        { title: "JOJO的奇妙冒险 不灭钻石", year: "2016", mediaTypeHint: "tv", isAnime: true, isVariety: false },
+        60
+      );
+      assert.equal(jojoBare.match && jojoBare.match.raw.id, 156002, "Secondary search must reject 星尘斗士 and match bare JOJO的奇妙冒险");
+
+      // 15H-2: Concurrent cold static chart pages (Promise.all([p1, p2, p3]) executes 1 fetch flight & returns distinct slices)
+      let coldConcBiliCalls = 0;
+      const coldConcBox = createCatalogSandbox(IOS_JS, {
+        tmdbDelayMs: 1,
+        onHttpPost: emptyImdbPost,
+        onHttpGet: async (url, reqOpts) => {
+          if (url === BILI_URL) {
+            coldConcBiliCalls++;
+            await delay(20);
+            const st = String((reqOpts && reqOpts.params && reqOpts.params.season_type) || "1");
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: {
+                  list: Array.from({ length: 25 }, (_, i) => ({
+                    title: st === "1" ? `冷并发番_${i}` : `冷并发创_${i}`,
+                    year: CUR_YEAR
+                  }))
+                }
+              }
+            };
+          }
+          return emptyDoubanGet(url);
+        },
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath === "search/tv") {
+            const q = String(p.query || "");
+            const isJp = q.startsWith("冷并发番_");
+            const idx = Number(q.split("_")[1]);
+            const id = (isJp ? 157000 : 157100) + idx;
+            return {
+              results: [{ id, name: q, first_air_date: YEST, popularity: 200 - idx, genre_ids: [16], poster_path: `/p${id}.jpg` }]
+            };
+          }
+          if (apiPath.startsWith("tv/")) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, origin_country: ["CN"], genres: [{ id: 16 }], vote_average: 7.9, vote_count: 40,
+              status: "Ended", first_air_date: YEST, last_episode_to_air: { season_number: 1, episode_number: 12, air_date: YEST },
+              seasons: [{ season_number: 1, episode_count: 12 }], external_ids: {},
+              images: { backdrops: [], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          return { results: [] };
+        }
+      });
+      const [concP1, concP2, concP3] = await Promise.all([
+        coldConcBox.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "anime", page: 1 }),
+        coldConcBox.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "anime", page: 2 }),
+        coldConcBox.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "anime", page: 3 })
+      ]);
+      assert.equal(coldConcBiliCalls, 2, `Concurrent cold p1+p2+p3 must execute exactly 1 fetch flight (2 channels), got ${coldConcBiliCalls}`);
+      assert.equal(concP1.length, 20);
+      assert.equal(concP2.length, 20);
+      assert.equal(concP3.length, 10);
+      const allConcIds = new Set([...concP1, ...concP2, ...concP3].map((x) => x.id));
+      assert.equal(allConcIds.size, 50, "Concurrent cold p1/p2/p3 must return 50 completely disjoint items without sharing p1 slice");
+
+      // 15H-3: Omitted business status codes rejected across all 4 JSON platforms + 15H-5 fallback page-1 failure continuation + 15H-6 string-aware :undefined
+      let failDiscoverP1Once = true;
+      const omitBox = createCatalogSandbox(IOS_JS, {
+        tmdbDelayMs: 1,
+        onHttpPost: async (url) => {
+          if (url === TENCENT_URL) {
+            return { status: 200, data: { data: { module_list_datas: [{ module_datas: [{ item_data_lists: { item_datas: [{ item_params: { cid: "c1", title: "被拒无码剧" } }] } }] }] } } };
+          }
+          return emptyImdbPost();
+        },
+        onHttpGet: async (url) => {
+          if (url === IQIYI_URL) return { status: 200, data: { data: { items: [{ contents: [{ title: "被拒无码剧", channelId: 2, tags: [CUR_YEAR] }] }] } } };
+          if (url === MGTV_URL) return { status: 200, data: { data: { hitDocs: [{ title: "被拒无码剧", year: CUR_YEAR }] } } };
+          if (url === BILI_URL) return { status: 200, data: { result: { list: [{ title: "被拒无码剧", year: CUR_YEAR }] } } };
+          if (url.startsWith(YOUKU_BASE)) {
+            return {
+              status: 200,
+              data: `<html><script>window.__INITIAL_DATA__ = {"debug": undefined, "moduleList": [{"components": [{"title": "热播", "itemList": [{"title": "笔记:undefined", "action": {"type": "JUMP_TO_SHOW", "extra": {"category": "电视剧"}}}]}]}]};</script></html>`
+            };
+          }
+          return emptyDoubanGet(url);
+        },
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath === "search/tv") {
+            if (p.query === "笔记:undefined") {
+              return { results: [{ id: 158001, name: "笔记:undefined", first_air_date: YEST, popularity: 120, genre_ids: [18], poster_path: "/note.jpg" }] };
+            }
+            return { results: [] };
+          }
+          if (apiPath === "discover/tv") {
+            const pg = Number(p.page || 1);
+            if (p.with_networks === "1330" && pg === 1 && failDiscoverP1Once) {
+              failDiscoverP1Once = false;
+              return null;
+            }
+            const id = Number(p.with_networks) * 100 + pg;
+            return { results: [{ id, name: `Fallback_${id}`, first_air_date: YEST, popularity: 100, origin_country: ["CN"], genre_ids: [18], poster_path: `/p${id}.jpg` }] };
+          }
+          if (apiPath.startsWith("tv/")) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, origin_country: ["CN"], genres: [{ id: 18 }], vote_average: 7.5, vote_count: 30,
+              status: "Ended", first_air_date: YEST, last_episode_to_air: { season_number: 1, episode_number: 8, air_date: YEST },
+              seasons: [{ season_number: 1, episode_count: 8 }], external_ids: {},
+              images: { backdrops: [], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          return { results: [] };
+        }
+      });
+
+      const qqOmit = await omitBox.ctx.cnPlatformCharts({ platform: "tencent", media_type: "tv" });
+      const iqOmit = await omitBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv" });
+      const mgOmit = await omitBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "tv" });
+      const blOmit = await omitBox.ctx.cnPlatformCharts({ platform: "bilibili", media_type: "tv" });
+      assert.equal(qqOmit[0].id, 200701, "Tencent omitted ret must fall back to with_networks=2007");
+      assert.equal(iqOmit[0].id, 133002, "iQIYI omitted code + failed discover p1 must advance to discover p2 (133002)");
+      assert.equal(mgOmit[0].id, 163101, "MGTV omitted code must fall back to with_networks=1631");
+      assert.equal(blOmit[0].id, 160501, "Bilibili omitted code must fall back to with_networks=1605");
+      assert.equal(omitBox.evalInSandbox("PLATFORM_CHART_CACHE.size"), 0, "Omitted status code responses must NOT enter PLATFORM_CHART_CACHE");
+      assert.equal(omitBox.evalInSandbox("CATEGORY_CACHE.size"), 0, "Failed discover p1 / omitted code must NOT enter CATEGORY_CACHE");
+
+      // Verify failed discover page 1 was NOT recorded in PLATFORM_TMDB_USED_PAGES and recovers on page 2 retry
+      omitBox.evalInSandbox("CATEGORY_PAGE_SEEN.clear();");
+      const iqRetry = await omitBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 2 });
+      assert.ok(iqRetry.some((x) => x.id === 133001), "Failed discover p1 must NOT be recorded in used pages and must recover on subsequent call");
+
+      // Verify parseYoukuInitialData string-aware :undefined sanitization preserves "笔记:undefined" verbatim
+      const ykSanitized = await omitBox.ctx.cnPlatformCharts({ platform: "youku", media_type: "tv" });
+      assert.ok(ykSanitized.some((x) => x.id === 158001 && x.title === "笔记:undefined"), "String-aware :undefined sanitization must preserve 笔记:undefined inside JSON string");
+
+      // 15H-4: Tier-0 promotion on shared concurrent flight + mid-flight TMDB_GATE queue promotion
+      const promoBox = createVirtualClockSandbox(IOS_JS, {
+        startMs: Date.UTC(2026, 11, 5, 12, 0, 0),
+        tmdbDelayMs: 500,
+        httpDelayMs: 100,
+        onHttpPost: async () => ({ status: 404, data: { code: 5000 } }),
+        onHttpGet: async (url) => {
+          if (url === IQIYI_URL) {
+            return { status: 200, data: { code: "A00000", data: { items: [{ contents: [{ title: "共享晋级剧", channelId: 2, tags: ["2026"] }] }] } } };
+          }
+          if (url === MGTV_URL) {
+            return { status: 200, data: { code: 200, data: { hitDocs: [{ title: "普通五级剧", year: "2026" }] } } };
+          }
+          if (url.includes("subject_suggest")) return { status: 200, data: [] };
+          if (url.includes("search/weixin")) return { status: 200, data: { subjects: { items: [] } } };
+          return { status: 200, data: {} };
+        },
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath === "search/tv") {
+            const id = p.query === "共享晋级剧" ? 159001 : 159002;
+            return { results: [{ id, name: p.query, first_air_date: "2026-12-03", popularity: 100, genre_ids: [18], poster_path: `/p${id}.jpg`, backdrop_path: `/b${id}.jpg` }] };
+          }
+          if (apiPath === "discover/tv") {
+            const id = p.with_networks === "1330" ? 159011 : 159012;
+            return { results: [{ id, name: `PrioFB_${id}`, first_air_date: "2026-12-03", popularity: 90, origin_country: ["CN"], genre_ids: [18], poster_path: `/p${id}.jpg`, backdrop_path: `/b${id}.jpg` }] };
+          }
+          if (apiPath.startsWith("tv/")) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, origin_country: ["CN"], genres: [{ id: 18 }], vote_average: 7.5, vote_count: 30,
+              status: "Ended", first_air_date: "2026-12-03", last_episode_to_air: { season_number: 1, episode_number: 8, air_date: "2026-12-03" },
+              seasons: [{ season_number: 1, episode_count: 8 }], external_ids: {},
+              images: { backdrops: [{ file_path: `/b${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          return { results: [] };
+        }
+      });
+      promoBox.evalInSandbox(`
+        globalThis.__promoTmdbLog = [];
+        const __origTmdbGetSafePromo = tmdbGetSafe;
+        tmdbGetSafe = function(apiPath, params, timeoutMs, priority, tag) {
+          globalThis.__promoTmdbLog.push({ apiPath, priority, tag });
+          return __origTmdbGetSafePromo(apiPath, params, timeoutMs, priority, tag);
+        };
+      `);
+      // Same-tick concurrent cnPlatformCharts + homeBanner on identical iqiyi/tv flightKey
+      const sameTickProm = Promise.all([
+        promoBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv" }),
+        promoBox.ctx.homeBanner({ category: "cnPlatformCharts", platform: "iqiyi", media_type: "tv" })
+      ]);
+      await promoBox.runUntilIdle(30000);
+      const [sameRowRes, sameBannerRes] = await sameTickProm;
+      assert.ok(sameRowRes.length > 0 && sameBannerRes.length > 0);
+      const sameTickLog = promoBox.evalInSandbox("globalThis.__promoTmdbLog");
+      assert.equal(sameTickLog.find((x) => x.apiPath === "search/tv").priority, 5, "Same-tick banner join must upgrade search/tv priority from 60 -> 5");
+      assert.equal(sameTickLog.find((x) => x.apiPath === "discover/tv").priority, 0, "Same-tick banner join must upgrade discover/tv priority from 60 -> 0");
+      assert.equal(sameTickLog.find((x) => x.apiPath === "tv/159001").priority, 10, "Same-tick banner join must upgrade detail priority from 61 -> 10");
+      assert.equal(promoBox.evalInSandbox("CN_PLATFORM_FLIGHT_STATE.size"), 0, "CN_PLATFORM_FLIGHT_STATE must clean up after flight completion");
+
+      // Mid-flight queue promotion: saturate TMDB_GATE (14 active), queue Tier-5 mgtv + Tier-5 iqiyi, then join iqiyi via homeBanner -> iqiyi promoted ahead of mgtv!
+      promoBox.evalInSandbox("CATEGORY_CACHE.clear(); CATEGORY_PAGE_SEEN.clear(); PLATFORM_TMDB_MATCH_CACHE.clear(); PLATFORM_CHART_CACHE.clear(); TV_DETAIL_CACHE.clear();");
+      const midOrder = [];
+      promoBox.evalInSandbox(`
+        for (let b = 0; b < 14; b++) {
+          TMDB_GATE(() => new Promise((r) => setTimeout(r, 800)), 2000, 5000, 1, "blocker");
+        }
+      `);
+      const mgMidProm = promoBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "tv" }).then((r) => { midOrder.push("mgtv"); return r; });
+      const iqMidProm = promoBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv" }).then((r) => { midOrder.push("iqiyi_row"); return r; });
+      const bannerMidProm = new Promise((resolve) => {
+        promoBox.ctx.setTimeout(() => {
+          resolve(promoBox.ctx.homeBanner({ category: "cnPlatformCharts", platform: "iqiyi", media_type: "tv" }).then((r) => { midOrder.push("iqiyi_banner"); return r; }));
+        }, 150);
+      });
+      await promoBox.runUntilIdle(30000);
+      await Promise.all([mgMidProm, iqMidProm, bannerMidProm]);
+      assert.ok(midOrder.indexOf("iqiyi_row") < midOrder.indexOf("mgtv"), `Mid-flight banner promotion must finish iqiyi ahead of unpromoted mgtv, order=${midOrder}`);
+      assert.equal(promoBox.evalInSandbox("CN_PLATFORM_FLIGHT_STATE.size"), 0, "CN_PLATFORM_FLIGHT_STATE must be empty after mid-flight promotion");
+    }
+
+    // 15I. Round-3 Medium fixes (disjoint static 20-item slices & dynamic priority getters across mid-flight join)
+    {
+      // 15I-1: fetchLivePlatformChart returns strictly 20 items per page [0..20), [20..40), [40..60) with 0 overlap
+      const sliceBox = createCatalogSandbox(IOS_JS, {
+        tmdbDelayMs: 1,
+        onHttpPost: emptyImdbPost,
+        onHttpGet: async (url, reqOpts) => {
+          if (url === BILI_URL) {
+            const st = String((reqOpts && reqOpts.params && reqOpts.params.season_type) || "1");
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: {
+                  list: Array.from({ length: 30 }, (_, i) => ({
+                    title: st === "1" ? `切片日番_${i}` : `切片国创_${i}`,
+                    year: CUR_YEAR
+                  }))
+                }
+              }
+            };
+          }
+          if (url === IQIYI_URL) {
+            return {
+              status: 200,
+              data: {
+                code: "A00000",
+                data: {
+                  items: [{ contents: Array.from({ length: 60 }, (_, i) => ({ title: `切片爱奇艺_${i}`, channelId: 2, tags: [CUR_YEAR] })) }]
+                }
+              }
+            };
+          }
+          return emptyDoubanGet(url);
+        }
+      });
+      const [blS1, blS2, blS3] = await Promise.all([
+        sliceBox.ctx.fetchLivePlatformChart("bilibili", "anime", 1, 50),
+        sliceBox.ctx.fetchLivePlatformChart("bilibili", "anime", 2, 50),
+        sliceBox.ctx.fetchLivePlatformChart("bilibili", "anime", 3, 50)
+      ]);
+      assert.equal(blS1.items.length, 20);
+      assert.equal(blS2.items.length, 20);
+      assert.equal(blS3.items.length, 20);
+      const blTitles = new Set([...blS1.items, ...blS2.items, ...blS3.items].map((x) => x.title));
+      assert.equal(blTitles.size, 60, "Static chart p1/p2/p3 must return 60 completely disjoint items (stride 20, slice 20)");
+
+      const iqS1 = await sliceBox.ctx.fetchLivePlatformChart("iqiyi", "tv", 1, 50);
+      const iqS2 = await sliceBox.ctx.fetchLivePlatformChart("iqiyi", "tv", 2, 50);
+      const iqS3 = await sliceBox.ctx.fetchLivePlatformChart("iqiyi", "tv", 3, 50);
+      assert.equal(iqS1.items.length, 20);
+      assert.equal(iqS2.items.length, 20);
+      assert.equal(iqS3.items.length, 20);
+      assert.equal(iqS1.items[19].title, "切片爱奇艺_19");
+      assert.equal(iqS2.items[0].title, "切片爱奇艺_20", "Page 2 must start at index 20 immediately after Page 1's index 19");
+      assert.equal(iqS3.items[0].title, "切片爱奇艺_40");
+
+      // 15I-2: Dynamic priority getter evaluation on mid-flight homeBanner join (secondary search, season scan, & Douban precision)
+      const dynBox = createVirtualClockSandbox(IOS_JS, {
+        startMs: Date.UTC(2026, 11, 5, 12, 0, 0),
+        tmdbDelayMs: 400,
+        httpDelayMs: 50,
+        onHttpPost: async () => ({ status: 404, data: { code: 5000 } }),
+        onHttpGet: async (url) => {
+          if (url === IQIYI_URL) {
+            return {
+              status: 200,
+              data: {
+                code: "A00000",
+                data: { items: [{ contents: [{ title: "JOJO的奇妙冒险 不灭钻石", channelId: 4, tags: ["2026"] }] }] }
+              }
+            };
+          }
+          if (url.includes("subject_suggest")) {
+            return { status: 200, data: [{ id: "1595010", title: "JOJO的奇妙冒险 不灭钻石", year: "2026", episode: "12" }] };
+          }
+          if (url.includes("subject_abstract")) {
+            return { status: 200, data: { subject: { title: "JOJO的奇妙冒险 不灭钻石", rate: "9.1", episodes_count: "12" } } };
+          }
+          if (url.includes("search/weixin")) return { status: 200, data: { subjects: { items: [] } } };
+          return { status: 200, data: {} };
+        },
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath === "search/tv") {
+            if (p.query === "JOJO的奇妙冒险 不灭钻石") return { results: [] };
+            if (p.query === "JOJO的奇妙冒险") {
+              return {
+                results: [
+                  {
+                    id: 159501,
+                    name: "JOJO的奇妙冒险 不灭钻石",
+                    first_air_date: "2026-12-01",
+                    popularity: 150,
+                    genre_ids: [16],
+                    poster_path: "/jojo_dyn.jpg",
+                    backdrop_path: "/jojo_dyn_b.jpg"
+                  }
+                ]
+              };
+            }
+          }
+          if (apiPath === "discover/tv") {
+            return {
+              results: [
+                {
+                  id: 159502,
+                  name: "动态连载兜底剧",
+                  first_air_date: "2026-12-01",
+                  popularity: 120,
+                  origin_country: ["CN"],
+                  genre_ids: [18],
+                  poster_path: "/dyn2.jpg",
+                  backdrop_path: "/dyn2_b.jpg"
+                }
+              ]
+            };
+          }
+          if (apiPath === "tv/159501" || apiPath === "tv/159502") {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id,
+              name: id === 159501 ? "JOJO的奇妙冒险 不灭钻石" : "动态连载兜底剧",
+              origin_country: ["CN"],
+              genres: [{ id: id === 159501 ? 16 : 18 }],
+              vote_average: 8.5,
+              vote_count: 50,
+              status: "Returning Series",
+              first_air_date: "2026-12-01",
+              last_episode_to_air: { season_number: 1, episode_number: 5, air_date: "2026-12-03" },
+              next_episode_to_air: { season_number: 1, episode_number: 6, air_date: "2026-12-10" },
+              seasons: [{ season_number: 1, episode_count: 12 }],
+              external_ids: { imdb_id: `tt${id}` },
+              images: { backdrops: [{ file_path: `/b${id}.jpg`, iso_639_1: null, width: 1920 }], posters: [{ file_path: `/p${id}.jpg`, iso_639_1: null, width: 1000 }] }
+            };
+          }
+          if (/^tv\/15950[12]\/season\/1$/.test(apiPath)) {
+            return { episodes: [{ episode_number: 5, air_date: "2026-12-03" }, { episode_number: 6, air_date: "2026-12-10" }] };
+          }
+          return { results: [] };
+        }
+      });
+      dynBox.evalInSandbox(`
+        globalThis.__dynTmdbLog = [];
+        globalThis.__dynDbLog = [];
+        const __origTmdbDyn = tmdbGetSafe;
+        tmdbGetSafe = function(apiPath, params, timeoutMs, priority, tag) {
+          globalThis.__dynTmdbLog.push({ apiPath, query: params && params.query, priority, tag });
+          return __origTmdbDyn(apiPath, params, timeoutMs, priority, tag);
+        };
+        const __origDbDyn = doubanRequestRaw;
+        doubanRequestRaw = function(method, url, body, headers, timeoutMs, priority, tag) {
+          globalThis.__dynDbLog.push({ method, url, priority, tag });
+          return __origDbDyn(method, url, body, headers, timeoutMs, priority, tag);
+        };
+      `);
+      const dynRowProm = dynBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv" });
+      const dynBannerProm = new Promise((resolve) => {
+        // Trigger homeBanner at t=150ms while primary search/tv (started at t=50ms, finishes t=450ms) is still in flight
+        dynBox.ctx.setTimeout(() => {
+          resolve(dynBox.ctx.homeBanner({ category: "cnPlatformCharts", platform: "iqiyi", media_type: "tv" }));
+        }, 150);
+      });
+      await dynBox.runUntilIdle(30000);
+      const [dynRowRes, dynBannerRes] = await Promise.all([dynRowProm, dynBannerProm]);
+      assert.ok(dynRowRes.length >= 2 && dynBannerRes.length >= 2);
+      const dynTmdbLog = dynBox.evalInSandbox("globalThis.__dynTmdbLog");
+      const dynDbLog = dynBox.evalInSandbox("globalThis.__dynDbLog");
+      const searchEntries = dynTmdbLog.filter((x) => x.apiPath === "search/tv");
+      assert.equal(searchEntries.length, 2, "Must execute primary + secondary search/tv");
+      assert.equal(searchEntries[0].priority, 60, "Primary search/tv started at Tier-5 priority 60");
+      assert.equal(searchEntries[1].priority, 5, "Secondary search/tv after mid-flight banner join must dynamically evaluate priority to Tier-0 (5)");
+      assert.equal(dynTmdbLog.find((x) => x.apiPath === "tv/159501/season/1").priority, 10, "Follow-up season scan must use promoted Tier-0 priority 10");
+      assert.ok(dynDbLog.some((x) => x.url.includes("subject_abstract") && x.priority === 100), "Douban precision after mid-flight banner join must use promoted Tier-0 priority 100");
+
+      // Direct mid-call getter flip test inside fetchTvDetailInfo (tv detail -> season scan) & fetchDoubanPrecision (IMDb -> suggest/abstract)
+      dynBox.evalInSandbox("globalThis.__dynTmdbLog = []; globalThis.__dynDbLog = []; TV_DETAIL_CACHE.clear(); DOUBAN_ITEM_CACHE.clear(); PERSIST_SCORE_MAP.clear();");
+      let midCallTier = 5;
+      const tvDirectProm = dynBox.ctx.fetchTvDetailInfo(159501, { priority: () => (midCallTier === 0 ? 10 : 61), tag: "det:flip" });
+      const dbDirectProm = dynBox.ctx.fetchDoubanPrecision({
+        title: "JOJO的奇妙冒险 不灭钻石",
+        origTitle: "",
+        tmdbId: 159501,
+        imdbId: "tt159501",
+        firstYear: "2026",
+        latestYear: "2026",
+        mediaType: "tv",
+        seasonNum: 1,
+        needEp: true,
+        priority: () => (midCallTier === 0 ? 100 : 150),
+        tag: "prec:flip"
+      });
+      dynBox.ctx.setTimeout(() => { midCallTier = 0; }, 100); // Flips during first 400ms tv detail & 50ms IMDb/weixin stage
+      await dynBox.runUntilIdle(30000);
+      await Promise.all([tvDirectProm, dbDirectProm]);
+      const flipTmdb = dynBox.evalInSandbox("globalThis.__dynTmdbLog");
+      const flipDb = dynBox.evalInSandbox("globalThis.__dynDbLog");
+      assert.equal(flipTmdb.find((x) => x.apiPath === "tv/159501").priority, 61, "Initial tv/159501 detail started at 61");
+      assert.equal(flipTmdb.find((x) => x.apiPath === "tv/159501/season/1").priority, 10, "Follow-up season scan must re-read getter and get 10");
+      assert.equal(flipDb.find((x) => x.method === "POST").priority, 150, "Initial IMDb POST started at 150");
+      assert.ok(flipDb.some((x) => x.url.includes("subject_abstract") && x.priority === 100), "Follow-up subject_abstract must re-read getter and get 100");
+    }
+
+    // 15J. Round-4 multi-caller shared-flight priority inheritance (FLIGHT_PRIO_REGISTRY) & queue preemption
+    {
+      // 15J-1: Cross-row shared inner flights (iqiyi/all starts ptmdb:/tv:/dbp: at Tier 5 -> iqiyi/tv joins -> homeBanner promotes iqiyi/tv)
+      const crossRowBox = createVirtualClockSandbox(IOS_JS, {
+        startMs: Date.UTC(2026, 11, 5, 12, 0, 0),
+        tmdbDelayMs: 400,
+        httpDelayMs: 50,
+        onHttpPost: async () => ({ status: 404, data: { code: 5000 } }),
+        onHttpGet: async (url) => {
+          if (url === IQIYI_URL) {
+            return {
+              status: 200,
+              data: {
+                code: "A00000",
+                data: { items: [{ contents: [{ title: "星汉灿烂 月升沧海", channelId: 2, tags: ["2026"] }] }] }
+              }
+            };
+          }
+          if (url.includes("subject_suggest")) {
+            return { status: 200, data: [{ id: "2595010", title: "星汉灿烂 月升沧海", year: "2026", episode: "12" }] };
+          }
+          if (url.includes("subject_abstract")) {
+            return { status: 200, data: { subject: { title: "星汉灿烂 月升沧海", rate: "8.8", episodes_count: "12" } } };
+          }
+          if (url.includes("search/weixin")) return { status: 200, data: { subjects: { items: [] } } };
+          return { status: 200, data: {} };
+        },
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath === "search/tv") {
+            if (p.query === "星汉灿烂 月升沧海") return { results: [] };
+            if (p.query === "星汉灿烂") {
+              return {
+                results: [
+                  {
+                    id: 259501,
+                    name: "星汉灿烂 月升沧海",
+                    first_air_date: "2026-12-01",
+                    popularity: 150,
+                    genre_ids: [18],
+                    poster_path: "/xh_p.jpg",
+                    backdrop_path: "/xh_b.jpg"
+                  }
+                ]
+              };
+            }
+          }
+          if (apiPath === "discover/tv") return { results: [] };
+          if (apiPath === "tv/259501") {
+            return {
+              id: 259501,
+              name: "星汉灿烂 月升沧海",
+              origin_country: ["CN"],
+              genres: [{ id: 18 }],
+              vote_average: 8.6,
+              vote_count: 60,
+              status: "Returning Series",
+              first_air_date: "2026-12-01",
+              last_episode_to_air: { season_number: 1, episode_number: 10, air_date: "2026-12-03" },
+              next_episode_to_air: { season_number: 1, episode_number: 11, air_date: "2026-12-10" },
+              seasons: [{ season_number: 1, episode_count: 27 }],
+              external_ids: { imdb_id: "tt259501" },
+              images: { backdrops: [{ file_path: "/xh_b.jpg", iso_639_1: null, width: 1920 }], posters: [{ file_path: "/xh_p.jpg", iso_639_1: null, width: 1000 }] }
+            };
+          }
+          if (apiPath === "tv/259501/season/1") {
+            return { episodes: [{ episode_number: 10, air_date: "2026-12-03" }, { episode_number: 11, air_date: "2026-12-10" }] };
+          }
+          return { results: [] };
+        }
+      });
+      crossRowBox.evalInSandbox(`
+        globalThis.__crTmdbLog = [];
+        globalThis.__crDbLog = [];
+        const __origCrTmdb = tmdbGetSafe;
+        tmdbGetSafe = function(apiPath, params, timeoutMs, priority, tag) {
+          globalThis.__crTmdbLog.push({ apiPath, query: params && params.query, priority, tag });
+          return __origCrTmdb(apiPath, params, timeoutMs, priority, tag);
+        };
+        const __origCrDb = doubanRequestRaw;
+        doubanRequestRaw = function(method, url, body, headers, timeoutMs, priority, tag) {
+          globalThis.__crDbLog.push({ method, url, priority, tag });
+          return __origCrDb(method, url, body, headers, timeoutMs, priority, tag);
+        };
+      `);
+      const rowAllProm = crossRowBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "all" });
+      const rowTvProm = new Promise((resolve) => {
+        crossRowBox.ctx.setTimeout(() => {
+          resolve(crossRowBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv" }));
+        }, 80);
+      });
+      const bannerTvProm = new Promise((resolve) => {
+        crossRowBox.ctx.setTimeout(() => {
+          resolve(crossRowBox.ctx.homeBanner({ category: "cnPlatformCharts", platform: "iqiyi", media_type: "tv" }));
+        }, 200);
+      });
+      await crossRowBox.runUntilIdle(30000);
+      const [rowAllRes, rowTvRes, bannerTvRes] = await Promise.all([rowAllProm, rowTvProm, bannerTvProm]);
+      assert.equal(rowAllRes.length, 1);
+      assert.equal(rowAllRes[0].id, "tv.259501");
+      assert.equal(rowTvRes.length, 1);
+      assert.equal(rowTvRes[0].id, 259501);
+      assert.equal(bannerTvRes.length, 1);
+      assert.equal(bannerTvRes[0].id, 259501);
+
+      const crTmdb = crossRowBox.evalInSandbox("globalThis.__crTmdbLog");
+      const crDb = crossRowBox.evalInSandbox("globalThis.__crDbLog");
+      const crSearches = crTmdb.filter((x) => x.apiPath === "search/tv");
+      assert.equal(crSearches.length, 2, "Shared ptmdb: must execute search/tv only once for primary + once for bare-series");
+      assert.equal(crSearches[0].priority, 60, "Initial primary search/tv from iqiyi/all started at Tier-5 (60)");
+      assert.equal(crSearches[1].priority, 5, "Shared ptmdb: bare-series search/tv must inherit promoted iqiyi/tv Tier-0 priority (5)");
+      assert.ok(String(crSearches[1].tag || "").startsWith("ptmdb:"), "Shared ptmdb: must tag with innerKey");
+      assert.equal(crTmdb.find((x) => x.apiPath === "tv/259501").priority, 61, "iqiyi/all started tv/259501 at Tier-5 (61)");
+      assert.equal(crTmdb.find((x) => x.apiPath === "tv/259501/season/1").priority, 10, "Shared tv: season scan must inherit iqiyi/tv Tier-0 priority (10)");
+      assert.equal(crDb.filter((x) => x.method === "POST").length, 1, "Shared dbp: must run IMDb POST only once across iqiyi/all + iqiyi/tv");
+      assert.equal(crDb.find((x) => x.method === "POST").priority, 100, "Shared dbp: iqiyi/tv joined during readPersistedScore so IMDb POST inherited Tier-0 priority (100)");
+      assert.ok(crDb.some((x) => x.url.includes("subject_abstract") && x.priority === 100), "Shared dbp: subject_abstract must inherit iqiyi/tv Tier-0 priority (100)");
+
+      // Direct mid-flight dbp: join (Tier-5 starts IMDb POST at 150 -> Tier-0 joins at t=25ms -> subject_abstract inherits 100)
+      crossRowBox.evalInSandbox("globalThis.__crDbLog = []; DOUBAN_ITEM_CACHE.clear(); PERSIST_SCORE_MAP.clear();");
+      const dbJoinTier5Prom = crossRowBox.ctx.fetchDoubanPrecision({
+        title: "星汉灿烂 月升沧海",
+        origTitle: "",
+        tmdbId: 259509,
+        imdbId: "tt259509",
+        firstYear: "2026",
+        latestYear: "2026",
+        mediaType: "tv",
+        seasonNum: 1,
+        needEp: true,
+        priority: () => 150
+      });
+      const dbJoinTier0Prom = new Promise((resolve) => {
+        crossRowBox.ctx.setTimeout(() => {
+          resolve(crossRowBox.ctx.fetchDoubanPrecision({
+            title: "星汉灿烂 月升沧海",
+            origTitle: "",
+            tmdbId: 259509,
+            imdbId: "tt259509",
+            firstYear: "2026",
+            latestYear: "2026",
+            mediaType: "tv",
+            seasonNum: 1,
+            needEp: true,
+            priority: () => 100
+          }));
+        }, 25);
+      });
+      await crossRowBox.runUntilIdle(30000);
+      await Promise.all([dbJoinTier5Prom, dbJoinTier0Prom]);
+      const midDbLog = crossRowBox.evalInSandbox("globalThis.__crDbLog");
+      assert.equal(midDbLog.filter((x) => x.method === "POST").length, 1);
+      assert.equal(midDbLog.find((x) => x.method === "POST").priority, 150, "Tier-5 dbp: IMDb POST started at 150 before Tier-0 joined");
+      assert.ok(midDbLog.some((x) => x.url.includes("subject_abstract") && x.priority === 100), "Mid-flight Tier-0 join on dbp: must upgrade follow-up subject_abstract to 100");
+
+      assert.equal(crossRowBox.evalInSandbox("FLIGHT_PRIO_REGISTRY.size"), 0, "FLIGHT_PRIO_REGISTRY must be empty after settlement");
+      assert.equal(crossRowBox.evalInSandbox("IN_FLIGHT.size"), 0, "IN_FLIGHT must be empty after settlement");
+      assert.equal(crossRowBox.evalInSandbox("CN_PLATFORM_FLIGHT_STATE.size"), 0, "CN_PLATFORM_FLIGHT_STATE must be empty after settlement");
+
+      // 15J-2: Semaphore queue preemption on TMDB_GATE (mdet:), DOUBAN_GATE (dbp:), and CN_PLATFORM_SEM (pf:)
+      const preemptBox = createVirtualClockSandbox(IOS_JS, {
+        startMs: Date.UTC(2026, 11, 5, 12, 0, 0),
+        tmdbDelayMs: 400,
+        httpDelayMs: 400,
+        onHttpPost: async () => ({ status: 404, data: { code: 5000 } }),
+        onHttpGet: async (url) => {
+          if (url === IQIYI_URL) {
+            return {
+              status: 200,
+              data: {
+                code: "A00000",
+                data: { items: [{ contents: [{ title: "队列抢占剧集", channelId: 2, tags: ["2026"] }] }] }
+              }
+            };
+          }
+          if (url.includes("search/weixin")) {
+            return {
+              status: 200,
+              data: { subjects: { items: [{ target: { id: "770020", type: "movie", title: "抢占测试电影", year: "2026", rating: { value: 8.5 } } }] } }
+            };
+          }
+          return { status: 200, data: {} };
+        },
+        onTmdbGet: async (apiPath) => {
+          if (apiPath === "movie/77001") {
+            return { id: 77001, title: "抢占电影", release_date: "2026-12-01", external_ids: { imdb_id: "tt77001" }, images: { backdrops: [], posters: [] } };
+          }
+          if (apiPath === "movie/77999") return null;
+          if (apiPath === "tv/77003") {
+            return {
+              id: 77003,
+              name: "缓存测试剧",
+              first_air_date: "2026-12-01",
+              status: "Ended",
+              last_episode_to_air: { season_number: 1, episode_number: 8, air_date: "2026-12-02" },
+              seasons: [{ season_number: 1, episode_count: 8 }],
+              images: { backdrops: [], posters: [] }
+            };
+          }
+          if (apiPath === "search/tv") {
+            return { results: [{ id: 77003, name: "缓存测试剧", first_air_date: "2026-12-01", popularity: 99, poster_path: "/c.jpg" }] };
+          }
+          return { results: [] };
+        }
+      });
+      preemptBox.evalInSandbox(`
+        globalThis.__preemptTmdbOrder = [];
+        globalThis.__preemptHttpOrder = [];
+        const __origWgTmdb = Widget.tmdb.get;
+        Widget.tmdb.get = function(p, o) {
+          globalThis.__preemptTmdbOrder.push(p);
+          return __origWgTmdb.call(this, p, o);
+        };
+        const __origWgHttpGet = Widget.http.get;
+        Widget.http.get = function(url, o) {
+          globalThis.__preemptHttpOrder.push(url);
+          return __origWgHttpGet.call(this, url, o);
+        };
+        for (let b = 0; b < 14; b++) {
+          TMDB_GATE(() => Widget.tmdb.get("movie/" + (99000 + b), { params: {} }), 5000, 10000, 1, "blocker");
+        }
+      `);
+      let mdetP1, mdetP2, wait40P;
+      preemptBox.ctx.setTimeout(() => { wait40P = preemptBox.ctx.tmdbGetSafe("movie/99400", {}, 5000, 40, "wait40"); }, 20);
+      preemptBox.ctx.setTimeout(() => { mdetP1 = preemptBox.ctx.fetchMovieDetailInfo(77001, { priority: 61 }); }, 30);
+      preemptBox.ctx.setTimeout(() => { mdetP2 = preemptBox.ctx.fetchMovieDetailInfo(77001, { priority: 10 }); }, 60);
+      await preemptBox.runUntilIdle(30000);
+      await Promise.all([wait40P, mdetP1, mdetP2]);
+      const tmdbOrder = Array.from(preemptBox.evalInSandbox("globalThis.__preemptTmdbOrder"));
+      assert.ok(tmdbOrder.includes("movie/77001") && tmdbOrder.includes("movie/99400"));
+      assert.ok(tmdbOrder.indexOf("movie/77001") < tmdbOrder.indexOf("movie/99400"), `Promoted mdet:77001 must preempt prio-40 movie/99400 in TMDB_GATE, order=${tmdbOrder}`);
+
+      // DOUBAN_GATE queue preemption on dbp:
+      preemptBox.evalInSandbox(`
+        globalThis.__preemptHttpOrder = [];
+        DOUBAN_ITEM_CACHE.clear();
+        PERSIST_SCORE_MAP.clear();
+        for (let b = 0; b < 5; b++) {
+          DOUBAN_GATE(() => Widget.http.get("https://movie.douban.com/fill/" + b), 5000, 10000, 10, "dbfill");
+        }
+      `);
+      let dbWaitP, dbP1, dbP2;
+      preemptBox.ctx.setTimeout(() => { dbWaitP = preemptBox.ctx.doubanRequestRaw("GET", "https://movie.douban.com/wait140", null, {}, 5000, 140, "dbwait140"); }, 20);
+      preemptBox.ctx.setTimeout(() => {
+        dbP1 = preemptBox.ctx.fetchDoubanPrecision({ title: "抢占测试电影", tmdbId: 77002, mediaType: "movie", firstYear: "2026", priority: 150 });
+      }, 30);
+      preemptBox.ctx.setTimeout(() => {
+        dbP2 = preemptBox.ctx.fetchDoubanPrecision({ title: "抢占测试电影", tmdbId: 77002, mediaType: "movie", firstYear: "2026", priority: 100 });
+      }, 60);
+      await preemptBox.runUntilIdle(30000);
+      await Promise.all([dbWaitP, dbP1, dbP2]);
+      const dbOrder = Array.from(preemptBox.evalInSandbox("globalThis.__preemptHttpOrder"));
+      const wxIdx = dbOrder.findIndex((u) => u.includes("rexxar/api/v2/search/weixin"));
+      const dbWaitIdx = dbOrder.indexOf("https://movie.douban.com/wait140");
+      assert.ok(wxIdx >= 0 && dbWaitIdx >= 0 && wxIdx < dbWaitIdx, `Promoted dbp: must preempt prio-140 wait140 in DOUBAN_GATE, order=${dbOrder}`);
+
+      // CN_PLATFORM_SEM queue preemption on pf:
+      preemptBox.evalInSandbox(`
+        globalThis.__preemptHttpOrder = [];
+        PLATFORM_CHART_CACHE.clear();
+        for (let b = 0; b < 3; b++) {
+          CN_PLATFORM_SEM(() => Widget.http.get("https://fill.platform.test/" + b), 5000, 10000, 10, "pffill");
+        }
+      `);
+      let pfWaitP, pfP1, pfP2;
+      preemptBox.ctx.setTimeout(() => { pfWaitP = preemptBox.ctx.platformHttpGet("https://wait.platform.test/prio30", {}, 5000, 30, "pfwait30"); }, 20);
+      preemptBox.ctx.setTimeout(() => { pfP1 = preemptBox.ctx.fetchLivePlatformChart("iqiyi", "tv", 1, () => 50); }, 30);
+      preemptBox.ctx.setTimeout(() => { pfP2 = preemptBox.ctx.fetchLivePlatformChart("iqiyi", "tv", 1, () => 0); }, 60);
+      await preemptBox.runUntilIdle(30000);
+      await Promise.all([pfWaitP, pfP1, pfP2]);
+      const pfOrder = Array.from(preemptBox.evalInSandbox("globalThis.__preemptHttpOrder"));
+      const iqIdx = pfOrder.indexOf(IQIYI_URL);
+      const pfWaitIdx = pfOrder.indexOf("https://wait.platform.test/prio30");
+      assert.ok(iqIdx >= 0 && pfWaitIdx >= 0 && iqIdx < pfWaitIdx, `Promoted pf: must preempt prio-30 wait in CN_PLATFORM_SEM, order=${pfOrder}`);
+
+      // 15J-3: readFlightPriority non-clamping, cache-hit non-insertion, and null/settlement cleanup
+      const nonClampResult = preemptBox.evalInSandbox(`
+        (() => {
+          const out = {
+            missingFb10: readFlightPriority("unit:missing", 10),
+            missingBadFb: readFlightPriority("unit:missing", "bad")
+          };
+          registerFlightCaller("unit:noclamp", () => 60, null, null);
+          registerFlightCaller("unit:noclamp", () => { throw new Error("boom"); }, null, null);
+          registerFlightCaller("unit:noclamp", () => NaN, null, null);
+          out.withFb10 = readFlightPriority("unit:noclamp", 10);
+          out.withFb130 = readFlightPriority("unit:noclamp", 130);
+          FLIGHT_PRIO_REGISTRY.delete("unit:noclamp");
+          return out;
+        })()
+      `);
+      assert.equal(nonClampResult.missingFb10, 10);
+      assert.equal(nonClampResult.missingBadFb, 60);
+      assert.equal(nonClampResult.withFb10, 60, "readFlightPriority must NEVER clamp Tier-5 flight down to lower fallback=10");
+      assert.equal(nonClampResult.withFb130, 60);
+
+      // Populate remaining caches (TV_DETAIL_CACHE & PLATFORM_TMDB_MATCH_CACHE), then verify cache hits never insert into FLIGHT_PRIO_REGISTRY
+      const tvWarmProm = preemptBox.ctx.fetchTvDetailInfo(77003, { priority: 61 });
+      const ptmdbWarmProm = preemptBox.ctx.resolvePlatformEntryTracked({ title: "缓存测试剧", mediaTypeHint: "tv", year: "2026" }, () => 60);
+      const failDetProm = preemptBox.ctx.fetchMovieDetailInfo(77999, { priority: 61 });
+      await preemptBox.runUntilIdle(30000);
+      assert.equal(await failDetProm, null, "Failed movie detail returns null");
+      await Promise.all([tvWarmProm, ptmdbWarmProm]);
+
+      const regSizeOnCacheHits = preemptBox.evalInSandbox(`
+        (() => {
+          FLIGHT_PRIO_REGISTRY.clear();
+          fetchLivePlatformChart("iqiyi", "tv", 1, () => 0);
+          resolvePlatformEntryTracked({ title: "缓存测试剧", mediaTypeHint: "tv", year: "2026" }, () => 5);
+          fetchTvDetailInfo(77003, { priority: 10 });
+          fetchMovieDetailInfo(77001, { priority: 10 });
+          fetchDoubanPrecision({ title: "抢占测试电影", tmdbId: 77002, mediaType: "movie", firstYear: "2026", priority: 100 });
+          return FLIGHT_PRIO_REGISTRY.size;
+        })()
+      `);
+      await preemptBox.runUntilIdle(30000);
+      assert.equal(regSizeOnCacheHits, 0, "Cache hits on all 5 cached functions must return early before touching FLIGHT_PRIO_REGISTRY");
+      assert.equal(preemptBox.evalInSandbox("FLIGHT_PRIO_REGISTRY.size"), 0);
+      assert.equal(preemptBox.evalInSandbox("IN_FLIGHT.size"), 0);
+    }
+  }
+
+  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, CN-platform-charts, and .fwd distribution v1.4.3 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);

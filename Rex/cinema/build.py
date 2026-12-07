@@ -23,7 +23,7 @@ try:
 except ImportError:
     fcntl = None
 
-VERSION = "1.4.2"
+VERSION = "1.4.3"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -313,7 +313,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
     description = (
         f"作者：{AUTHOR}｜v{VERSION} "
         + ("Apple TV 原生巨幕版" if is_tvos else "iOS 暗夜极简版")
-        + "：16大精品分类 + 全局防403豆瓣高命中引擎 + 双源全集判定"
+        + "：16大精品分类 + 国内五大流媒体平台热榜 + 全局防403豆瓣高命中引擎"
     )
 
     banner_options = [
@@ -333,6 +333,22 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
         {"title": "儿童动画 · 近期热门", "value": "kidsAnimationLatest"},
         {"title": "高分经典 · 片荒必看", "value": "classicMasterpieces"},
         {"title": "即将上线 · 近期定档", "value": "upcomingReleases"},
+        {"title": "国内流媒体 · 平台热榜", "value": "cnPlatformCharts"},
+    ]
+
+    cn_platform_options = [
+        {"title": "腾讯视频", "value": "tencent"},
+        {"title": "爱奇艺", "value": "iqiyi"},
+        {"title": "优酷视频", "value": "youku"},
+        {"title": "芒果 TV", "value": "mgtv"},
+        {"title": "哔哩哔哩", "value": "bilibili"},
+    ]
+    cn_media_type_options = [
+        {"title": "综合热播", "value": "all"},
+        {"title": "剧集", "value": "tv"},
+        {"title": "电影", "value": "movie"},
+        {"title": "动漫与番剧", "value": "anime"},
+        {"title": "综艺", "value": "variety"},
     ]
 
     def std_sort_param(is_movie: bool) -> dict:
@@ -361,7 +377,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
             {
                 "id": "homeBanner",
                 "title": "首页轮播 · 自选分类",
-                "description": "自由选择 16 大片单栏目中的任意一个作为首页顶部轮播图",
+                "description": "自由选择 17 大片单栏目中的任意一个作为首页顶部轮播图",
                 "requiresWebView": False,
                 "functionName": "homeBanner",
                 "params": [
@@ -373,6 +389,22 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                         "enumOptions": banner_options,
                     },
                     {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "platform",
+                        "title": "平台",
+                        "type": "enumeration",
+                        "value": "tencent",
+                        "belongTo": {"paramName": "category", "value": ["cnPlatformCharts"]},
+                        "enumOptions": cn_platform_options,
+                    },
+                    {
+                        "name": "media_type",
+                        "title": "内容类型",
+                        "type": "enumeration",
+                        "value": "all",
+                        "belongTo": {"paramName": "category", "value": ["cnPlatformCharts"]},
+                        "enumOptions": cn_media_type_options,
+                    },
                 ],
             },
             {
@@ -718,6 +750,30 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                     },
                 ],
             },
+            {
+                "id": "cnPlatformCharts",
+                "title": "国内流媒体 · 平台热榜",
+                "description": "腾讯视频 / 爱奇艺 / 优酷 / 芒果 TV / 哔哩哔哩实时平台热榜（直连零 Cookie 榜单 + TMDB 同平台热播自动兜底）",
+                "requiresWebView": False,
+                "functionName": "cnPlatformCharts",
+                "params": [
+                    {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "platform",
+                        "title": "平台",
+                        "type": "enumeration",
+                        "value": "tencent",
+                        "enumOptions": cn_platform_options,
+                    },
+                    {
+                        "name": "media_type",
+                        "title": "内容类型",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": cn_media_type_options,
+                    },
+                ],
+            },
         ],
     }
 
@@ -803,7 +859,12 @@ def validate_rex_package(
     expect_html: bool | None = None,
     expected_html_names: set[str] | None = None,
     expected_base_url: str = RAW_DIST_BASE,
+    expected_section_count: int = 18,
 ) -> dict:
+    _require(
+        expected_section_count in (18, 23),
+        f"{rex_path.name}: unsupported expected_section_count={expected_section_count!r}",
+    )
     expected_base = _normalize_base_url(expected_base_url)
     if expect_html is True:
         target_html_names: set[str] | None = (
@@ -878,8 +939,8 @@ def validate_rex_package(
         _require(not meta_obj.get("globalParams"), f"{expected_script_name}: unexpected globalParams")
         modules = meta_obj.get("modules")
         _require(
-            isinstance(modules, list) and len(modules) == 17,
-            f"{expected_script_name}: expected 17 modules, got {len(modules) if isinstance(modules, list) else type(modules).__name__}",
+            isinstance(modules, list) and len(modules) == 18,
+            f"{expected_script_name}: expected 18 modules, got {len(modules) if isinstance(modules, list) else type(modules).__name__}",
         )
 
         modules_by_fn = {}
@@ -903,7 +964,7 @@ def validate_rex_package(
         banner_params = {p.get("name"): p for p in modules_by_fn.get("homeBanner", {}).get("params", [])}
         banner_cat = banner_params.get("category", {})
         banner_opts = banner_cat.get("enumOptions", [])
-        _require(isinstance(banner_opts, list) and len(banner_opts) == 16, f"{expected_script_name}: invalid homeBanner enumOptions")
+        _require(isinstance(banner_opts, list) and len(banner_opts) == 17, f"{expected_script_name}: invalid homeBanner enumOptions")
         banner_vals: list[str] = []
         for opt in banner_opts:
             oval = opt.get("value")
@@ -915,9 +976,26 @@ def validate_rex_package(
         _require(len(banner_vals) == len(set(banner_vals)), f"{expected_script_name}: duplicate homeBanner category options")
         expected_banner_set = {fn for fn in modules_by_fn if fn != "homeBanner"}
         _require(set(banner_vals) == expected_banner_set, f"{expected_script_name}: homeBanner category set mismatch")
+        cn_params = {p.get("name"): p for p in modules_by_fn.get("cnPlatformCharts", {}).get("params", [])}
+        expected_belong = {"paramName": "category", "value": ["cnPlatformCharts"]}
+        for bp_name, exp_default in (("platform", "tencent"), ("media_type", "all")):
+            bp = banner_params.get(bp_name)
+            _require(isinstance(bp, dict), f"{expected_script_name}: homeBanner missing {bp_name} param")
+            _require(bp.get("value") == exp_default, f"{expected_script_name}: homeBanner.{bp_name} default mismatch")
+            _require(
+                bp.get("belongTo") == expected_belong,
+                f"{expected_script_name}: homeBanner.{bp_name} belongTo mismatch: {bp.get('belongTo')!r}",
+            )
+            _require(
+                bp.get("enumOptions") == cn_params.get(bp_name, {}).get("enumOptions"),
+                f"{expected_script_name}: homeBanner.{bp_name} enumOptions mismatch vs cnPlatformCharts",
+            )
 
         layout = json.loads(zf.read("rex-layout.json").decode("utf-8"))
-        _require(isinstance(layout, list) and len(layout) == 18, f"expected 18 layout sections, got {len(layout)}")
+        _require(
+            isinstance(layout, list) and len(layout) == expected_section_count,
+            f"{rex_path.name}: expected {expected_section_count} layout sections, got {len(layout) if isinstance(layout, list) else type(layout).__name__}",
+        )
 
         seen_section_ids: set[str] = set()
         seen_item_ids: set[str] = set()
@@ -1035,13 +1113,61 @@ def validate_rex_package(
                                 f"{rex_path.name}: {sec_id} with standard-poster.html must use gridSize [-1, 2.3], got {grid_size!r}",
                             )
 
+        expected_content_rows = expected_section_count - 2
         _require(banner_count == 1, f"{rex_path.name}: expected 1 home-banner item, got {banner_count}")
         _require(native_continue_count == 1, f"{rex_path.name}: expected 1 native home-continue item, got {native_continue_count}")
-        _require(content_row_count == 16, f"{rex_path.name}: expected 16 content rows, got {content_row_count}")
         _require(
-            referenced_fns == set(modules_by_fn.keys()),
-            f"{rex_path.name}: layout must cover all 17 modules, missing={set(modules_by_fn.keys()) - referenced_fns}",
+            content_row_count == expected_content_rows,
+            f"{rex_path.name}: expected {expected_content_rows} content rows, got {content_row_count}",
         )
+        if expected_section_count == 18:
+            expected_fns = set(modules_by_fn.keys()) - {"cnPlatformCharts"}
+            _require(
+                referenced_fns == expected_fns,
+                f"{rex_path.name}: 18-section layout must cover {sorted(expected_fns)}, missing={expected_fns - referenced_fns}, extra={referenced_fns - expected_fns}",
+            )
+        else:
+            expected_fns = set(modules_by_fn.keys())
+            _require(
+                referenced_fns == expected_fns,
+                f"{rex_path.name}: 23-section layout must cover all 18 modules, missing={expected_fns - referenced_fns}",
+            )
+            appended_rows = layout[-5:]
+            expected_row_ids = [
+                "row-17-cn-tencent",
+                "row-18-cn-iqiyi",
+                "row-19-cn-youku",
+                "row-20-cn-mgtv",
+                "row-21-cn-bilibili",
+            ]
+            _require(
+                [sec.get("id") for sec in appended_rows] == expected_row_ids,
+                f"{rex_path.name}: expected appended CN platform rows {expected_row_ids}, got {[sec.get('id') for sec in appended_rows]}",
+            )
+            cn_platforms: list[str] = []
+            for sec in appended_rows:
+                _require(sec.get("isActive") is True, f"{rex_path.name}: {sec.get('id')} must have isActive=True")
+                sec_items = sec.get("items", [])
+                _require(len(sec_items) == 1, f"{rex_path.name}: {sec.get('id')} must have exactly 1 item")
+                it = sec_items[0]
+                _require(
+                    it.get("functionId") == "cnPlatformCharts",
+                    f"{rex_path.name}: {sec.get('id')} must use functionId 'cnPlatformCharts', got {it.get('functionId')!r}",
+                )
+                _require(
+                    it.get("name") == "私人影院 (iOS)"
+                    and it.get("count") == 0
+                    and it.get("iconUrl") == ""
+                    and it.get("subtitle") == "",
+                    f"{rex_path.name}: {sec.get('id')} item metadata fields mismatch",
+                )
+                param_map = {lp.get("key"): lp.get("value") for lp in it.get("params", [])}
+                cn_platforms.append(param_map.get("platform"))
+            expected_platforms = ["tencent", "iqiyi", "youku", "mgtv", "bilibili"]
+            _require(
+                cn_platforms == expected_platforms and len(set(cn_platforms)) == 5,
+                f"{rex_path.name}: appended rows 17-21 must cover all 5 distinct CN platforms {expected_platforms}, got {cn_platforms}",
+            )
         html_members = sorted(n for n in names if n.startswith("rex-html/"))
         if expect_html is True or target_html_names is not None:
             expected_member_paths = sorted(f"rex-html/{name}" for name in target_html_names)
@@ -1183,7 +1309,7 @@ def _rewrite_layout_widget_urls(layout_obj: list, script_url: str) -> list:
 
 
 def _make_ios_standard_layout(layout_obj: list) -> list:
-    """Derive standard-size vertical-poster HTML card iOS layout (standard-poster.html, gridSize [-1, 2.3]) from layout-ios.json."""
+    """Derive standard-size vertical-poster HTML card iOS layout (23 sections with 5 appended CN platform rows) from layout-ios.json."""
     for section in layout_obj:
         sec_id = section.get("id")
         for item in section.get("items", []):
@@ -1198,6 +1324,43 @@ def _make_ios_standard_layout(layout_obj: list) -> list:
             item["style"] = "fullWidthPoster"
             item["gridSize"] = [-1, 2.3]
             item["htmlTemplate"] = "standard-poster.html"
+
+    cn_platform_rows = [
+        ("row-17-cn-tencent", "腾讯视频 · 热门精选", "row-17-cn-tencent-card", "tencent", "all"),
+        ("row-18-cn-iqiyi", "爱奇艺 · 热门精选", "row-18-cn-iqiyi-card", "iqiyi", "all"),
+        ("row-19-cn-youku", "优酷 · 热门精选", "row-19-cn-youku-card", "youku", "all"),
+        ("row-20-cn-mgtv", "芒果 TV · 热门精选", "row-20-cn-mgtv-card", "mgtv", "all"),
+        ("row-21-cn-bilibili", "哔哩哔哩 · 番剧与国创", "row-21-cn-bilibili-card", "bilibili", "anime"),
+    ]
+    for row_id, title, item_id, platform_val, media_type_val in cn_platform_rows:
+        layout_obj.append(
+            {
+                "id": row_id,
+                "title": title,
+                "items": [
+                    {
+                        "name": "私人影院 (iOS)",
+                        "functionId": "cnPlatformCharts",
+                        "widgetId": "jcc.private.cinema",
+                        "title": title,
+                        "id": item_id,
+                        "subtitle": "",
+                        "htmlTemplate": "standard-poster.html",
+                        "gridSize": [-1, 2.3],
+                        "params": [
+                            {"key": "platform", "value": platform_val},
+                            {"key": "media_type", "value": media_type_val},
+                        ],
+                        "widgetURL": f"{RAW_DIST_BASE}/jcc.private.cinema.js",
+                        "iconUrl": "",
+                        "style": "fullWidthPoster",
+                        "count": 0,
+                        "widgetBundleId": "jcc.private.cinema",
+                    }
+                ],
+                "isActive": True,
+            }
+        )
     return layout_obj
 
 
@@ -1243,6 +1406,7 @@ def main(argv: list[str] | None = None) -> None:
             "script_name": "jcc.private.cinema.js",
             "rex_name": "jcc-private-cinema-iOS.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
+            "expected_section_count": 18,
             "home_title": "私人影院 (iOS)",
             "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜鎏金版：16大精品分类 + 防403豆瓣高命中 + 双源全集判定",
             "expect_html": True,
@@ -1259,8 +1423,9 @@ def main(argv: list[str] | None = None) -> None:
             "rex_name": "jcc-private-cinema-iOS-standard.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
             "layout_transform": _make_ios_standard_layout,
+            "expected_section_count": 23,
             "home_title": "私人影院 (iOS 常规版)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 鎏金标准卡版：常规3列竖版海报 + 豆瓣/TMDB评分、集数与日期题材 + 16大精品分类",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 鎏金标准卡版：常规3列竖版海报 + 豆瓣/TMDB评分、集数与日期题材 + 16大精品分类 + 国内五大流媒体平台热榜",
             "expect_html": True,
             "expected_html_names": {"standard-poster.html"},
             "html_files": {"standard-poster.html": standard_card_html},
@@ -1271,6 +1436,7 @@ def main(argv: list[str] | None = None) -> None:
             "script_name": "jcc.private.cinema.tv.js",
             "rex_name": "jcc-private-cinema-tvOS.rex",
             "layout_file": SRC_DIR / "layout-tvos.json",
+            "expected_section_count": 18,
             "home_title": "私人影院 (tvOS)",
             "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：16大精品分类 + 防403豆瓣高命中 + 双源全集判定",
             "expect_html": False,
@@ -1357,6 +1523,7 @@ def main(argv: list[str] | None = None) -> None:
                 expect_html=spec["expect_html"],
                 expected_html_names=spec["expected_html_names"],
                 expected_base_url=base_url,
+                expected_section_count=spec["expected_section_count"],
             )
             expected_metas[meta_obj["id"]] = meta_obj
             rex_swaps.append((rex_stage, out_dir / spec["rex_name"]))
@@ -1365,7 +1532,7 @@ def main(argv: list[str] | None = None) -> None:
         fwd_stage = stage_dir / "cinema.fwd"
         fwd_payload = {
             "title": "私人影院 · JCC101",
-            "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：16大精品分类（TMDB + 豆瓣双源引擎）",
+            "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：16大精品分类 + 国内五大流媒体平台热榜（TMDB + 豆瓣双源引擎）",
             "icon": f"{base_url}/icon.png",
             "widgets": fwd_widgets,
         }
