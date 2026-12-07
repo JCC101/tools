@@ -1,6 +1,6 @@
 # 私人影院 · Rex 双端首页配置包（iOS & tvOS）
 
-基于仓库内 [SKILL.md](../SKILL.md) 规范及参考首页包结构定制的个人片单方案，提供 **iOS 暗夜影院极简版**（自定义 HTML 卡片）与 **tvOS 原生巨幕版**（大屏横卡）双端 `.rex` 整合包，共用同一套 TMDB + 防 403 豆瓣双源片单引擎，零配置开箱即用，并支持固定 `.rex` 链接、远端 GitHub Raw `widgetURL` 及 `cinema.fwd` 模块订阅在线更新（`v1.4.0` 起全面升级为 `轮播（默认高分口碑）+ 原生继续观看 + 16 大精品分类`，覆盖实时追更、地区细分、片荒高分与即将定档；本地片库可直接使用 Rex 原生资源库）。
+基于仓库内 [SKILL.md](../SKILL.md) 规范及参考首页包结构定制的个人片单方案，提供 **iOS 暗夜鎏金大卡版**（自定义 HTML 2:3 / 16:9 / 4:3 大卡）、**iOS 鎏金常规小卡版**（自定义 HTML 常规 3 列竖版海报卡）与 **tvOS 原生巨幕版**（大屏横卡）三套 `.rex` 整合包，共用同一套 TMDB + 防 403 豆瓣双源片单引擎，零配置开箱即用，并支持固定 `.rex` 链接、远端 GitHub Raw `widgetURL` 及 `cinema.fwd` 模块订阅在线更新（`v1.4.0` 起全面升级为 `轮播（默认高分口碑）+ 原生继续观看 + 16 大精品分类`，覆盖实时追更、地区细分、片荒高分与即将定档；本地片库可直接使用 Rex 原生资源库）。
 
 ## 1. 目录结构
 
@@ -12,29 +12,31 @@ Rex/cinema/
 ├── src/
 │   ├── engine-core.js               # 双端共享核心引擎（近3月热门+最新+追更+高分+定档多轨 + 防403豆瓣高命中 + TMDB无字剧照）
 │   ├── icon.png                     # 自定义 256×256 首页与模块图标（Rex 播放器图标）
-│   ├── layout-ios.json              # iOS 首页布局（manifest v2 + HTML 模板映射，共 18 个区块）
+│   ├── layout-ios.json              # iOS 首页布局（manifest v2 + HTML 模板映射，共 18 个区块；常规小卡版复用其结构并映射至 standard-poster.html）
 │   ├── layout-tvos.json             # tvOS 首页布局（manifest v1 + 原生巨幕横卡，共 18 个区块）
 │   └── html/
-│       └── card-template.html       # 统一样式与逻辑的 iOS 卡片基模板（构建时生成 2:3 / 16:9 / 4:3 三比例模板）
+│       ├── card-template.html       # 暗夜鎏金大卡基模板（构建时生成 2:3 / 16:9 / 4:3 三比例模板）
+│       └── standard-poster.html     # 鎏金常规 3 列竖版海报卡模板（type=poster-full，供 iOS 常规小卡版使用）
 ├── smoke-live.js                    # 可选真实网络豆瓣接口冒烟脚本（需手工执行，离线 test 不联网）
 └── dist/
     ├── cinema.fwd                   # ForwardWidget 订阅合集索引（指向远端最新 JS 与图标）
     ├── icon.png                     # 模块 256×256 自托管图标
     ├── jcc.private.cinema.js          # iOS 独立数据模块（17 个导出函数）
     ├── jcc.private.cinema.tv.js       # tvOS 独立数据模块（17 个导出函数）
-    ├── jcc-private-cinema-iOS.rex     # 固定链接 iOS 暗夜极简大卡版首页包（内置 HTML 卡片模板 + 远端 widgetURL）
-    ├── jcc-private-cinema-iOS-standard.rex # 固定链接 iOS 原生常规小卡版首页包（标准一排 3 张竖版海报 + 远端 widgetURL）
-    └── jcc-private-cinema-tvOS.rex    # 固定链接 tvOS 首页包（内绑远端 widgetURL）
+    ├── jcc-private-cinema-iOS.rex          # 固定链接 iOS 暗夜鎏金大卡版首页包（内置 2:3 / 16:9 / 4:3 鎏金 HTML 卡片 + 远端 widgetURL）
+    ├── jcc-private-cinema-iOS-standard.rex # 固定链接 iOS 鎏金常规小卡版首页包（内置 standard-poster.html 常规 3 列竖版海报卡 + 远端 widgetURL）
+    └── jcc-private-cinema-tvOS.rex         # 固定链接 tvOS 原生巨幕版首页包（内绑远端 widgetURL）
 ```
 
 ## 2. 导入到 Rex 与在线更新
 
 1. **导入固定整合包（无需设置任何全局参数，开箱即用）**：
-   - **iPhone / iPad (iOS / iPadOS · 暗夜极简大卡版，HTML 大海报/剧照卡)**：导入 `dist/jcc-private-cinema-iOS.rex`：
+   - **iPhone / iPad (iOS / iPadOS · 暗夜鎏金大卡版，HTML 2:3 / 16:9 / 4:3 鎏金大卡)**：导入 `dist/jcc-private-cinema-iOS.rex`（`manifest v2`，内置猫兔子暗夜鎏金配色 2:3 / 16:9 / 4:3 HTML 卡片模板，支持豆瓣/TMDB 评分角标、集数/全集高亮、鎏金分割线与更新/定档日期题材）：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-iOS.rex`
-   - **iPhone / iPad (iOS / iPadOS · 原生常规小卡版，一排 3 张标准竖版海报)**：导入 `dist/jcc-private-cinema-iOS-standard.rex`（卡片尺寸更小巧，适合偏好常规海报墙排版的用户；与暗夜大卡版共用同一份 `jcc.private.cinema.js` 数据引擎，后续刷新 JS 模块可双版同步更新）：
+   - **iPhone / iPad (iOS / iPadOS · 鎏金常规小卡版，常规 3 列竖版鎏金海报卡)**：导入 `dist/jcc-private-cinema-iOS-standard.rex`（`manifest v2`，内置 `standard-poster.html` 自定义 HTML 卡片模板，保留一排 3 张常规竖版海报尺寸与猫兔子鎏金配色，展示右上角豆瓣/TMDB 评分角标、左下角追更/全集角标及底部鎏金细线、片名与更新/定档日期题材；与暗夜鎏金大卡版共用同一份 `jcc.private.cinema.js` 数据引擎，后续刷新 JS 模块可双版同步更新）：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-iOS-standard.rex`
-   - **Apple TV (tvOS)**：导入 `dist/jcc-private-cinema-tvOS.rex`：
+   - **双 iOS 版并存/覆盖说明**：两份 iOS 首页包均配置为 `isIndependent: false` 且共用同一套 18 区块/卡片 ID 及 `jcc.private.cinema` 模块 ID；在 Rex 客户端内先后导入时是覆盖现有首页配置还是各自并存，**有待在 iOS 实机导入确认**。
+   - **Apple TV (tvOS · 原生巨幕版)**：导入 `dist/jcc-private-cinema-tvOS.rex`：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-tvOS.rex`
    - **`.fwd` 模块合集订阅**（可在模块订阅中添加，便于检查更新；合集同时列出 `jcc.private.cinema` (iOS) 与 `jcc.private.cinema.tv` (tvOS)，请仅启用/刷新匹配当前设备平台的模块）：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/cinema.fwd`
@@ -105,7 +107,7 @@ REX_DIST_DIR=/tmp/rex-mirror REX_BASE_URL=https://mirror.example.com/rex/dist no
 - **单源 HTML 卡片模板与窄卡防重叠**：`src/html/card-template.html` 单源生成三比例卡片模板；JS 预算左右角标宽度并自动折叠极窄卡片集数。
 - **豆瓣分季防串分与 Storage v2**：统一四通道分季校验与原名证据保存，400ms Storage v2 超时防卡死，老剧温和年龄衰减与半年度新剧保底、`documentaryLatest` 默认 `top_rated`、非法日期清洗与 URL 校验加固。
 
-> 说明：`test-cinema.js` 为纯离线 Node 沙盒回测；若需手动探测真实网络下豆瓣 5 个公开接口连通性与结构，可执行 `node Rex/cinema/smoke-live.js`。真实 Rex 界面渲染效果与远端模块刷新需在 iOS / tvOS 版 Rex 中导入 `dist/` 内的 `.rex` 包实机确认。
+> 说明：`test-cinema.js` 为纯离线 Node 沙盒回测（含 `card-template.html` 与 `standard-poster.html` 模板逻辑检查）；若需手动探测真实网络下豆瓣 5 个公开接口连通性与结构，可执行 `node Rex/cinema/smoke-live.js`。真实 Rex 界面渲染效果、双 `isIndependent: false` iOS 包并存或覆盖行为及远端模块刷新需在 iOS / tvOS 版 Rex 中导入 `dist/` 内的 `.rex` 包实机确认。
 >
 > 外部常量说明：源码中的 `DOUBAN_API_KEY`（`0ac44ae016490db2204ce0a042db2916`）沿用自原参考模块自带的公开豆瓣客户端标识常量，并非个人密钥。
 
@@ -128,7 +130,7 @@ REX_DIST_DIR=/tmp/rex-mirror REX_BASE_URL=https://mirror.example.com/rex/dist no
 - **tvOS 回退包 (`v1.2.5`)**：`https://raw.githubusercontent.com/JCC101/tools/backup/v1.2.5/Rex/cinema/dist/jcc-private-cinema-tvOS.rex`
 
 ### 回退操作注意与 Git 回退
-- **Rex 覆盖注意**：所有版本共用模块 ID（`jcc.private.cinema` / `jcc.private.cinema.tv`）；回退前请先暂停或移除指向 `main` 的 `cinema.fwd` 模块订阅（防止同 ID 模块被自动刷回 `v1.4.0`），再用上方对应链接重新导入覆盖原首页，刷新模块并在完全重启 Rex 后确认模块版本号已切回目标版本（`1.3.2` 或 `1.2.5`）。
+- **Rex 覆盖注意**：所有版本共用模块 ID（`jcc.private.cinema` / `jcc.private.cinema.tv`）；回退前请先暂停或移除指向 `main` 的 `cinema.fwd` 模块订阅（防止同 ID 模块被自动刷回 `v1.4.2`），再用上方对应链接重新导入覆盖原首页，刷新模块并在完全重启 Rex 后确认模块版本号已切回目标版本（`1.3.2` 或 `1.2.5`）。
 - **Git 仓库一键回退**：
   - 撤销 `main` 上的单次发布提交：`git revert <commit-sha>`
   - 或直接检出历史标签源码：`git checkout v1.3.2`（或 `git checkout v1.2.5`）

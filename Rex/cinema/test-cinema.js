@@ -993,42 +993,59 @@ function assertValidVideoItems(items, { expectMixed, expectPlatform }) {
   }
 }
 
-function readPackagedTemplate(templateName) {
-  const iosRexPath = path.join(DIST_DIR, "jcc-private-cinema-iOS.rex");
+function readPackagedTemplate(templateName, rexFile = path.join(DIST_DIR, "jcc-private-cinema-iOS.rex")) {
   return execFileSync(
     "python3",
     [
       "-BO",
       "-c",
       "import sys, zipfile; sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]))",
-      iosRexPath,
+      rexFile,
       `rex-html/${templateName}`
     ],
     { encoding: "utf8" }
   );
 }
 
-function runHtmlTemplateCheck(templateName, item, opts = {}) {
-  const html = readPackagedTemplate(templateName);
-  assert.ok(html.includes('name="rex-widget"'), `${templateName} missing rex-widget meta`);
-  assert.ok(html.includes('name="rex-artwork" content="palette,bottom-blur"'), `${templateName} missing rex-artwork meta`);
+const GILDED_PALETTE_HEX = ["#f3d285", "#fde7ac", "#eed08c", "#f5d68a", "#fcfcfd"];
+
+function assertHtmlSafetyAndGildedStyle(templateName, html, { requireArtworkMeta, expectedWidgetContent }) {
+  assert.ok(Buffer.byteLength(html, "utf8") <= 32768, `${templateName} must be <= 32768 UTF-8 bytes`);
+  assert.ok(!html.toLowerCase().includes("calc("), `${templateName} must not use unsupported calc()`);
+  assert.ok(!html.toLowerCase().includes("backdrop-filter"), `${templateName} must not use unsupported backdrop-filter`);
+  const widgetMetaMatch = html.match(/<meta\s+name="rex-widget"\s+content="([^"]*)"/i);
+  assert.ok(widgetMetaMatch && widgetMetaMatch[1].trim(), `${templateName} missing valid rex-widget meta`);
+  if (expectedWidgetContent) {
+    assert.equal(widgetMetaMatch[1].trim(), expectedWidgetContent, `${templateName} rex-widget meta mismatch`);
+  }
+  if (requireArtworkMeta) {
+    assert.ok(html.includes('name="rex-artwork" content="palette,bottom-blur"'), `${templateName} missing rex-artwork meta`);
+  } else {
+    assert.ok(!/name="rex-artwork"/i.test(html), `${templateName} must omit rex-artwork meta`);
+  }
   const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
   assert.ok(styleMatch, `${templateName} missing style block`);
   const styleCss = styleMatch[1];
-  assert.ok(!styleCss.includes("calc("), `${templateName} style must not use unsupported calc()`);
-  assert.ok(!styleCss.includes("backdrop-filter"), `${templateName} style must not use unsupported backdrop-filter`);
   assert.ok(!styleCss.includes("::before"), `${templateName} style must not use unsupported ::before pseudo-element`);
-  assert.ok(styleCss.includes("rgba(6,8,12,.42)"), `${templateName} .shade must use rgba(6,8,12,.42) top stop`);
-  for (const pillCls of [".pill", ".pill-ep", ".pill-rate"]) {
-    const ruleMatch = styleCss.match(new RegExp(`\\${pillCls}\\{([^}]*)\\}`));
-    assert.ok(ruleMatch, `${templateName} missing ${pillCls} rule`);
-    assert.ok(!ruleMatch[1].includes("max-width"), `${templateName} ${pillCls} must not set max-width`);
-    assert.ok(!/text-overflow\s*:\s*ellipsis/i.test(ruleMatch[1]), `${templateName} ${pillCls} must not truncate with ellipsis`);
+  const pillRules = styleCss.match(/\.pill[^{]*\{([^}]*)\}/g) || [];
+  assert.ok(pillRules.length >= 3, `${templateName} missing .pill rules`);
+  for (const ruleText of pillRules) {
+    const bodyMatch = ruleText.match(/\{([^}]*)\}/);
+    const ruleBody = bodyMatch ? bodyMatch[1] : "";
+    assert.ok(!ruleBody.includes("max-width"), `${templateName} ${ruleText} must not set max-width`);
+    assert.ok(!/overflow\s*:\s*hidden/i.test(ruleBody), `${templateName} ${ruleText} must not set overflow:hidden`);
+    assert.ok(!/text-overflow\s*:\s*ellipsis/i.test(ruleBody), `${templateName} ${ruleText} must not truncate with ellipsis`);
   }
   assert.ok(!html.includes(".pill-rate.is-local"), `${templateName} must remove dead .is-local rule`);
-  const m = html.match(/<script>([\s\S]*?)<\/script>/);
-  assert.ok(m, `${templateName} missing inline script`);
+  for (const hex of GILDED_PALETTE_HEX) {
+    assert.ok(styleCss.toLowerCase().includes(hex), `${templateName} style missing gilded color ${hex}`);
+  }
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, `${templateName} missing inline script`);
+  return { styleCss, scriptSource: scriptMatch[1] };
+}
 
+function mountHtmlCardSandbox(templateName, scriptSource, elementIds, item, opts = {}) {
   const elements = {};
   const makeEl = (id) => {
     const attrs = {};
@@ -1045,16 +1062,17 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
       addEventListener(ev, fn) { this._listeners[ev] = fn; }
     };
   };
-  for (const id of ["card", "art", "epBadge", "rateBadge", "info", "logo", "title", "rule", "meta", "notice", "empty", "focusRing", "open"]) {
+  for (const id of elementIds) {
     elements[id] = makeEl(id);
   }
 
   let contentCb = null;
   let layoutCb = null;
   let artworkCb = null;
+  let stateCb = null;
   const openCalls = [];
   let openMode = opts.openShouldThrow ? "sync-throw" : (opts.openMode || "resolve");
-  let pendingResolvers = [];
+  const pendingResolvers = [];
   let artworkThrows = !!opts.artworkThrows;
   let artworkFn = opts.customArtwork || ((src) => ({ background: "#10141c", bottomBlur: src + "?blur=1" }));
   let nextTimerId = 1;
@@ -1069,7 +1087,8 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
   };
   const RexWidget = {
     content: { items: Array.isArray(item) ? item : (item ? [item] : []) },
-    layout: { width: 240, height: 320, fontScale: 1, cornerRadius: 14 },
+    layout: opts.layout || { width: 240, height: 320, fontScale: 1, cornerRadius: 14 },
+    state: opts.state || { focused: false },
     artwork: (src) => {
       if (artworkThrows) throw new Error("simulated artwork throw");
       return artworkFn(src);
@@ -1077,6 +1096,7 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
     onContentChanged: (cb) => { contentCb = cb; },
     onLayoutChanged: (cb) => { layoutCb = cb; },
     onArtworkChanged: (cb) => { artworkCb = cb; },
+    onStateChanged: (cb) => { stateCb = cb; },
     open: (target, id) => {
       openCalls.push({ target, id });
       if (openMode === "sync-throw") {
@@ -1093,6 +1113,9 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
       return Promise.resolve();
     }
   };
+  if (opts.canOpen !== undefined) {
+    RexWidget.canOpen = opts.canOpen;
+  }
 
   const domSandbox = {
     window: { RexWidget },
@@ -1108,7 +1131,7 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
     isNaN,
     isFinite
   };
-  vm.runInNewContext(m[1], domSandbox, { filename: templateName });
+  vm.runInNewContext(scriptSource, domSandbox, { filename: templateName });
 
   assert.ok(typeof contentCb === "function" && typeof layoutCb === "function" && typeof artworkCb === "function");
   return {
@@ -1144,8 +1167,34 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
       RexWidget.layout = layoutObj;
       layoutCb();
     },
-    triggerArtwork: () => artworkCb()
+    triggerArtwork: () => artworkCb(),
+    triggerState: (nextState) => {
+      RexWidget.state = nextState;
+      if (stateCb) stateCb(nextState);
+    }
   };
+}
+
+function runHtmlTemplateCheck(templateName, item, opts = {}) {
+  const html = readPackagedTemplate(templateName);
+  const { styleCss, scriptSource } = assertHtmlSafetyAndGildedStyle(templateName, html, { requireArtworkMeta: true });
+  assert.ok(styleCss.includes("rgba(6,8,12,.42)"), `${templateName} .shade must use rgba(6,8,12,.42) top stop`);
+  const elementIds = ["card", "art", "epBadge", "rateBadge", "info", "logo", "title", "rule", "meta", "notice", "empty", "focusRing", "open"];
+  return mountHtmlCardSandbox(templateName, scriptSource, elementIds, item, opts);
+}
+
+function runStandardPosterCheck(item, opts = {}) {
+  const stdRexPath = path.join(DIST_DIR, "jcc-private-cinema-iOS-standard.rex");
+  const html = readPackagedTemplate("standard-poster.html", stdRexPath);
+  const { scriptSource } = assertHtmlSafetyAndGildedStyle("standard-poster.html", html, {
+    requireArtworkMeta: false,
+    expectedWidgetContent: "type=poster-full"
+  });
+  const elementIds = ["frame", "posterBox", "art", "posterShade", "rateBadge", "epBadge", "empty", "railCopy", "rule", "title", "meta", "notice", "focusRing", "open"];
+  return mountHtmlCardSandbox("standard-poster.html", scriptSource, elementIds, item, {
+    ...opts,
+    layout: opts.layout || { width: 107, height: 206.5, fontScale: 1, cornerRadius: 12 }
+  });
 }
 
 (async () => {
@@ -3914,23 +3963,252 @@ function runHtmlTemplateCheck(templateName, item, opts = {}) {
     const jkMod = pkg.meta.modules.find((m) => m.functionName === "jpKrDramaLatest");
     assert.equal(jkMod.params.find((p) => p.name === "region").value, "jpkr", "jpKrDramaLatest default region in WidgetMetadata must be jpkr");
   }
+  const iosPkg = inspectRex(iosRexPath, "jcc.private.cinema.js");
+  assert.equal(iosPkg.manifest.version, 2, "iOS .rex must use manifest v2");
+  assert.equal(iosPkg.home.isIndependent, false);
+  assert.deepEqual(
+    iosPkg.names.filter((n) => n.startsWith("rex-html/")).sort(),
+    ["rex-html/template-1.html", "rex-html/template-2.html", "rex-html/template-3.html"],
+    "iOS .rex must bundle template-1..3"
+  );
+  for (const tpl of ["template-1.html", "template-2.html", "template-3.html"]) {
+    assertHtmlSafetyAndGildedStyle(tpl, readPackagedTemplate(tpl, iosRexPath), { requireArtworkMeta: true });
+  }
+
   const stdPkg = inspectRex(iosStandardRexPath, "jcc.private.cinema.js");
-  assert.equal(stdPkg.manifest.version, 1, "iOS standard .rex must use manifest v1");
+  assert.equal(stdPkg.manifest.version, 2, "iOS standard .rex must use manifest v2");
   assert.equal(stdPkg.home.title, "私人影院 (iOS 常规版)");
-  assert.equal(stdPkg.names.some((n) => n.startsWith("rex-html/")), false, "iOS standard .rex must not bundle HTML card templates");
+  assert.equal(stdPkg.home.isIndependent, false, "iOS standard .rex must set isIndependent: false");
+  assert.equal(stdPkg.home.avatar, "avatar-22");
+  assert.ok(typeof stdPkg.home.description === "string" && stdPkg.home.description.includes("鎏金标准卡版"));
+  assert.deepEqual(
+    stdPkg.names.filter((n) => n.startsWith("rex-html/")).sort(),
+    ["rex-html/standard-poster.html"],
+    "iOS standard .rex must bundle only rex-html/standard-poster.html"
+  );
   assert.equal(stdPkg.scriptText, fs.readFileSync(IOS_JS, "utf8"), "iOS standard .rex must embed exact iOS JS script");
+  assert.equal(stdPkg.layout[0].id, "home-banner");
+  assert.equal("htmlTemplate" in stdPkg.layout[0].items[0], false, "iOS standard home-banner must omit htmlTemplate");
   assert.equal(stdPkg.layout[0].items[0].style, "banner");
   assert.deepEqual(stdPkg.layout[0].items[0].gridSize, [-1, 3]);
+  assert.equal(stdPkg.layout[1].id, "home-continue");
+  assert.equal("htmlTemplate" in stdPkg.layout[1].items[0], false, "iOS standard home-continue must omit htmlTemplate");
   assert.equal(stdPkg.layout[1].items[0].style, "fullWidthWatchProgress");
   assert.deepEqual(stdPkg.layout[1].items[0].gridSize, [-1, 2]);
+  assert.deepEqual(stdPkg.layout[1].items[0].params, [{ key: "type", value: "history" }], "iOS standard home-continue must preserve history param");
+  assert.equal(stdPkg.layout.slice(2).length, 16, "iOS standard .rex must contain 16 content rows");
   for (const sec of stdPkg.layout.slice(2)) {
     assert.equal(sec.items.length, 1);
     const it = sec.items[0];
-    assert.equal(it.htmlTemplate, undefined, `iOS standard ${sec.id} must omit htmlTemplate`);
+    assert.equal(it.htmlTemplate, "standard-poster.html", `iOS standard ${sec.id} must wire standard-poster.html`);
     assert.equal(it.style, "fullWidthPoster", `iOS standard ${sec.id} must use fullWidthPoster`);
-    assert.deepEqual(it.gridSize, [-1, 2], `iOS standard ${sec.id} must use standard gridSize [-1, 2]`);
+    assert.deepEqual(it.gridSize, [-1, 2.3], `iOS standard ${sec.id} must use gridSize [-1, 2.3]`);
     assert.equal(it.widgetId, "jcc.private.cinema");
     assert.equal(it.widgetURL, `${EXPECTED_BASE_URL}/jcc.private.cinema.js`);
+  }
+
+  // 11H. VM sandbox tests for rex-html/standard-poster.html extracted from jcc-private-cinema-iOS-standard.rex
+  {
+    const assertZeroVerticalClipping = (t, layout, label) => {
+      const frameH = parseFloat(t.elements.frame.style.height);
+      const posterH = parseFloat(t.elements.posterBox.style.height);
+      const copyTop = parseFloat(t.elements.railCopy.style.top);
+      const titleSz = parseFloat(t.elements.title.style.fontSize);
+      const metaVisible = t.elements.meta.style.display !== "none";
+      const metaSz = metaVisible ? parseFloat(t.elements.meta.style.fontSize) : 0;
+      const ruleVisible = t.elements.rule.style.display !== "none";
+      const copyBottom = copyTop + titleSz * 1.28 + (metaVisible ? metaSz * 1.25 + 2 : 0) + (ruleVisible ? 5 : 0);
+      assert.equal(frameH, layout.height, `${label}: #frame height must match layout.height`);
+      assert.ok(posterH >= 60 && posterH < layout.height, `${label}: posterH=${posterH} out of range`);
+      assert.ok(copyTop > posterH, `${label}: #railCopy top (${copyTop}) must sit below poster (${posterH})`);
+      assert.ok(copyBottom <= layout.height, `${label}: vertical clipping detected (${copyBottom} > ${layout.height})`);
+    };
+
+    const iosLayout1x = { width: 107, height: 206.5, fontScale: 1, cornerRadius: 12 };
+    const iosLayout13x = { width: 107, height: 206.5, fontScale: 1.3, cornerRadius: 12 };
+    const ipadLayout1x = { width: 155, height: 278.5, fontScale: 1, cornerRadius: 12 };
+
+    const dbOngoingShow = {
+      id: 98001,
+      type: "tmdb",
+      mediaType: "tv",
+      title: "暗夜追更剧",
+      posterPath: "https://img.test/p98001.jpg",
+      backdropPath: "https://img.test/b98001.jpg",
+      releaseDate: TODAY,
+      rating: 7.4,
+      genreTitle: "更至12集 · 今日更新 · 豆瓣 8.6 · 悬疑/犯罪"
+    };
+    const sp = runStandardPosterCheck(dbOngoingShow, { layout: iosLayout1x });
+    assert.equal(sp.elements.rateBadge.textContent, "豆 8.6");
+    assert.ok(sp.elements.rateBadge.className.includes("is-db"));
+    assert.equal(sp.elements.rateBadge.style.display, "block");
+    assert.equal(sp.elements.epBadge.textContent, "更至12集");
+    assert.ok(!sp.elements.epBadge.className.includes("is-done"));
+    assert.equal(sp.elements.epBadge.style.display, "block");
+    assert.equal(sp.elements.posterShade.style.display, "block");
+    assert.equal(sp.elements.meta.textContent, "• 今日更新 · 悬疑");
+    assert.ok(sp.elements.meta.className.includes("is-fresh"));
+    assert.equal(sp.elements.rule.style.display, "block");
+    assertZeroVerticalClipping(sp, iosLayout1x, "iOS 1x Douban ongoing");
+
+    sp.triggerLayout(iosLayout13x);
+    assert.equal(sp.elements.rateBadge.textContent, "豆 8.6");
+    assert.equal(sp.elements.epBadge.textContent, "更至12集");
+    assert.equal(sp.elements.meta.textContent, "• 今日更新 · 悬疑");
+    assert.equal(sp.elements.rule.style.display, "none", "fontScale 1.3 must hide .rule to preserve vertical headroom");
+    assertZeroVerticalClipping(sp, iosLayout13x, "iOS 1.3x Douban ongoing");
+
+    sp.triggerLayout(ipadLayout1x);
+    assert.equal(sp.elements.rateBadge.textContent, "豆瓣 8.6");
+    assert.ok(sp.elements.rateBadge.className.includes("is-db"));
+    assert.equal(sp.elements.epBadge.textContent, "更至12集");
+    assert.equal(sp.elements.meta.textContent, "• 今日更新 · 悬疑 · 犯罪");
+    assert.ok(sp.elements.meta.className.includes("is-fresh"));
+    assert.equal(sp.elements.rule.style.display, "block");
+    assertZeroVerticalClipping(sp, ipadLayout1x, "iPad 1x Douban ongoing");
+
+    // Seasoned ongoing (S2 更至12集 -> S2·12集 on iOS) + TMDB rating (T 7.8 / TMDB 7.8, .is-tmdb)
+    sp.triggerLayout(iosLayout1x);
+    sp.triggerContent([{
+      id: 98002,
+      type: "tmdb",
+      mediaType: "tv",
+      title: "第二季热播剧",
+      posterPath: "https://img.test/p98002.jpg",
+      releaseDate: YEST,
+      rating: 7.8,
+      genreTitle: "S2 更至12集 · 昨日更新 · 剧情"
+    }]);
+    assert.equal(sp.elements.rateBadge.textContent, "T 7.8");
+    assert.ok(sp.elements.rateBadge.className.includes("is-tmdb"));
+    assert.equal(sp.elements.epBadge.textContent, "S2·12集");
+    assert.ok(!sp.elements.epBadge.className.includes("is-done"));
+    assert.equal(sp.elements.meta.textContent, "• 昨日更新 · 剧情");
+    assert.ok(sp.elements.meta.className.includes("is-fresh"));
+    assertZeroVerticalClipping(sp, iosLayout1x, "iOS 1x S2 TMDB");
+
+    sp.triggerLayout(iosLayout13x);
+    assertZeroVerticalClipping(sp, iosLayout13x, "iOS 1.3x S2 TMDB");
+    sp.triggerLayout(ipadLayout1x);
+    assert.equal(sp.elements.rateBadge.textContent, "TMDB 7.8");
+    assert.ok(sp.elements.rateBadge.className.includes("is-tmdb"));
+    assert.equal(sp.elements.epBadge.textContent, "S2 更至12集");
+    assertZeroVerticalClipping(sp, ipadLayout1x, "iPad 1x S2 TMDB");
+
+    // Completed episode (全24集, .is-done)
+    sp.triggerLayout(iosLayout1x);
+    sp.triggerContent([{
+      id: 98003,
+      type: "tmdb",
+      mediaType: "tv",
+      title: "完结剧集",
+      posterPath: "https://img.test/p98003.jpg",
+      releaseDate: "2024-05-01",
+      genreTitle: "全24集 · 豆瓣 9.1 · 犯罪"
+    }]);
+    assert.equal(sp.elements.epBadge.textContent, "全24集");
+    assert.ok(sp.elements.epBadge.className.includes("is-done"));
+    assert.equal(sp.elements.posterShade.style.display, "block");
+    assert.equal(sp.elements.rateBadge.textContent, "豆 9.1");
+    assertZeroVerticalClipping(sp, iosLayout1x, "iOS 1x completed show");
+
+    // Movie: hidden episode + past-year compact date (2014 · 科幻)
+    sp.triggerContent([{
+      id: 98004,
+      type: "tmdb",
+      mediaType: "movie",
+      title: "星际穿越：经典",
+      posterPath: "https://img.test/p98004.jpg",
+      releaseDate: "2014-11-07",
+      rating: 8.7,
+      genreTitle: "2014.11.07上映 · 豆瓣 9.4 · 科幻/剧情"
+    }]);
+    assert.equal(sp.elements.epBadge.style.display, "none");
+    assert.equal(sp.elements.epBadge.textContent, "");
+    assert.equal(sp.elements.posterShade.style.display, "none");
+    assert.equal(sp.elements.rateBadge.textContent, "豆 9.4");
+    assert.equal(sp.elements.meta.textContent, "2014 · 科幻");
+    assert.ok(!sp.elements.meta.className.includes("is-fresh"));
+    assertZeroVerticalClipping(sp, iosLayout1x, "iOS 1x movie compact year");
+    sp.triggerLayout(iosLayout13x);
+    assertZeroVerticalClipping(sp, iosLayout13x, "iOS 1.3x movie compact year");
+    sp.triggerLayout(ipadLayout1x);
+    assert.equal(sp.elements.epBadge.style.display, "none");
+    assert.equal(sp.elements.meta.textContent, "2014.11.07 上映 · 科幻 · 剧情");
+    assertZeroVerticalClipping(sp, ipadLayout1x, "iPad 1x movie");
+
+    // Upcoming: hidden rating & episode
+    sp.triggerLayout(iosLayout1x);
+    sp.triggerContent([{
+      id: "tv.98005",
+      type: "tmdb",
+      mediaType: "tv",
+      title: "定档新剧",
+      posterPath: "https://img.test/p98005.jpg",
+      releaseDate: TOMORROW,
+      rating: 8.8,
+      genreTitle: "明日开播 · TMDB 8.8 · 科幻"
+    }]);
+    assert.equal(sp.elements.rateBadge.style.display, "none");
+    assert.equal(sp.elements.rateBadge.textContent, "");
+    assert.equal(sp.elements.epBadge.style.display, "none");
+    assert.equal(sp.elements.meta.textContent, "• 明日开播 · 科幻");
+    assert.ok(sp.elements.meta.className.includes("is-fresh"));
+    assertZeroVerticalClipping(sp, iosLayout1x, "iOS 1x upcoming");
+
+    // Cover fallback (posterPath missing -> backdropPath) & art error failover
+    sp.triggerContent([{
+      id: 98006,
+      type: "tmdb",
+      mediaType: "movie",
+      title: "缺竖图回退",
+      posterPath: "",
+      backdropPath: "https://img.test/b98006.jpg",
+      genreTitle: "动作"
+    }]);
+    assert.equal(sp.elements.art.getAttribute("src"), "https://img.test/b98006.jpg");
+    assert.equal(sp.elements.art.style.display, "block");
+    sp.elements.art.onerror();
+    assert.equal(sp.elements.art.getAttribute("src"), undefined);
+    assert.equal(sp.elements.art.style.display, "none");
+    sp.triggerArtwork();
+    assert.equal(sp.elements.art.getAttribute("src"), "https://img.test/b98006.jpg");
+
+    // api.open click lock: pending suppresses duplicate click, async reject displays notice, item switch unlocks, 10s timer unlocks, missing id disables button
+    const baseOpen = sp.openCalls.length;
+    sp.setOpenMode("async-pending");
+    sp.elements.open._listeners.click();
+    sp.elements.open._listeners.click();
+    assert.equal(sp.openCalls.length, baseOpen + 1, "standard-poster must lock duplicate clicks while open is pending");
+    assert.equal(sp.activeTimerCount(), 1, "standard-poster must arm 10s fallback timer");
+    sp.triggerContent([{
+      id: 98007,
+      type: "tmdb",
+      mediaType: "movie",
+      title: "切换新卡",
+      posterPath: "https://img.test/p98007.jpg"
+    }]);
+    sp.rejectPendingOpen(0);
+    await delay(5);
+    assert.equal(sp.elements.notice.style.display, "none", "stale reject must not leak notice onto new card");
+    sp.setOpenMode("async-reject");
+    sp.elements.open._listeners.click();
+    await delay(5);
+    assert.equal(sp.openCalls.length, baseOpen + 2, "switching card must release previous pending lock");
+    assert.equal(sp.elements.notice.textContent, "暂时无法打开");
+    assert.equal(sp.elements.notice.style.display, "block");
+    sp.setOpenMode("async-pending");
+    sp.elements.open._listeners.click();
+    assert.equal(sp.openCalls.length, baseOpen + 3);
+    sp.flushTimers(10000);
+    assert.equal(sp.activeTimerCount(), 0);
+    sp.setOpenMode("resolve");
+    sp.elements.open._listeners.click();
+    await delay(5);
+    assert.equal(sp.openCalls.length, baseOpen + 4, "10s fallback timer must unlock click");
+    sp.triggerContent([{ type: "tmdb", mediaType: "movie", title: "无ID卡片" }]);
+    assert.equal(sp.elements.open.disabled, true, "missing item.id must disable #open");
   }
 
   // --------------------------------------------------------------------------

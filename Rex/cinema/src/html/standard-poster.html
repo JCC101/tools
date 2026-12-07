@@ -1,0 +1,522 @@
+<!doctype html>
+<!-- 私人影院 · 猫兔子版鎏金 (标准 3 列竖版海报卡) -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="JCC101">
+<meta name="rex-widget" content="type=poster-full">
+<title>私人影院 · 鎏金标准海报卡</title>
+<style>
+:root{
+  --label:#141821;
+  --meta-gold:#8f6b20;
+  --meta-fresh:#b45309;
+  --rule-gold:rgba(180,132,38,.52);
+  --poster-border:rgba(180,132,38,.22);
+  --image-placeholder:rgba(120,120,128,.16);
+  --empty:#64748b;
+  --notice:#b45309;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --label:#fcfcfd;
+    --meta-gold:#eed08c;
+    --meta-fresh:#fde7ac;
+    --rule-gold:rgba(245,214,138,.58);
+    --poster-border:rgba(243,210,133,.22);
+    --image-placeholder:rgba(20,24,33,.65);
+    --empty:#b4bccb;
+    --notice:#fde7ac;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:transparent;color:var(--label);font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:12.5px;line-height:1.25;overflow:hidden}
+.frame{position:relative;width:100%;height:206.5px;overflow:hidden;background:transparent}
+.poster-box{position:relative;width:100%;height:161px;border-radius:12px;overflow:hidden;background:var(--image-placeholder);border:1px solid var(--poster-border)}
+.art{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none}
+.poster-shade{position:absolute;left:0;right:0;bottom:0;height:32px;background:linear-gradient(180deg,transparent 0%,rgba(6,8,12,.72) 100%);display:none;pointer-events:none}
+.pill{position:absolute;display:none;padding:2px 6px;border-radius:999px;font-size:9.5px;font-weight:600;letter-spacing:.25px;line-height:1.22;white-space:nowrap;pointer-events:none;background:rgba(10,12,18,.78);border:1px solid rgba(243,210,133,.42);color:#f3d285;z-index:5}
+.pill-rate{top:5px;right:5px}
+.pill-rate.is-db{background:rgba(22,17,8,.84);border-color:rgba(247,219,148,.70);color:#fde7ac}
+.pill-rate.is-tmdb{background:rgba(10,12,18,.78);border-color:rgba(243,210,133,.44);color:#f3d285}
+.pill-ep{bottom:5px;left:5px;background:rgba(10,12,18,.78);border-color:rgba(243,210,133,.42);color:#f3d285}
+.pill-ep.is-done{background:rgba(22,17,8,.84);border-color:rgba(247,219,148,.68);color:#fde7ac}
+.rail-copy{position:absolute;left:2px;right:2px;top:166px;bottom:0;text-align:center;overflow:hidden;pointer-events:none}
+.rule{width:14px;height:1.5px;margin:0 auto 3px;border-radius:2px;background:var(--rule-gold);display:none}
+.title{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:12.5px;line-height:1.25;font-weight:600;letter-spacing:.15px;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{margin:2px 0 0;font-size:10px;font-weight:500;line-height:1.22;letter-spacing:.2px;color:var(--meta-gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none}
+.meta.is-fresh{color:var(--meta-fresh);font-weight:600}
+.empty{position:absolute;left:8px;right:8px;top:14px;text-align:center;font-size:11px;line-height:1.3;color:var(--empty);pointer-events:none}
+.notice{margin:2px 0 0;font-size:10px;line-height:1.2;color:var(--notice);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none}
+.focus-ring{position:absolute;left:0;top:0;right:0;bottom:0;border:2.5px solid #f5d68a;background:rgba(245,214,138,.09);border-radius:12px;display:none;pointer-events:none;z-index:15}
+.frame.is-focused .focus-ring{display:block}
+.open{position:absolute;left:0;top:0;right:0;bottom:0;width:100%;height:100%;z-index:20;margin:0;padding:0;border:2.5px solid transparent;border-radius:12px;background:transparent;color:transparent;cursor:pointer}
+.open:focus{outline:2.5px solid #f5d68a;outline-offset:-2.5px;border:2.5px solid #f5d68a;background:rgba(245,214,138,.09)}
+.open:focus-visible{outline:2.5px solid #f5d68a;outline-offset:-2.5px;border:2.5px solid #f5d68a;background:rgba(245,214,138,.09)}
+.open:disabled{cursor:default}
+</style>
+</head>
+<body>
+<div class="frame" id="frame">
+  <div class="poster-box" id="posterBox">
+    <img class="art" id="art" alt="">
+    <div class="poster-shade" id="posterShade"></div>
+    <span class="pill pill-rate" id="rateBadge"></span>
+    <span class="pill pill-ep" id="epBadge"></span>
+    <div class="empty" id="empty">等待内容</div>
+  </div>
+  <div class="rail-copy" id="railCopy">
+    <div class="rule" id="rule"></div>
+    <h1 class="title" id="title"></h1>
+    <p class="meta" id="meta"></p>
+    <p class="notice" id="notice"></p>
+  </div>
+  <div class="focus-ring" id="focusRing"></div>
+  <button type="button" class="open" id="open" aria-label="打开详情"></button>
+</div>
+<script>
+(function(){
+  var DEFAULT_W=107, DEFAULT_H=206.5;
+  var api=window.RexWidget, selected=null, pending=false, pendingItemId=null, pendingTimer=null, openToken=0;
+  var hasMeta=false, curWidth=DEFAULT_W, curHeight=DEFAULT_H, curScale=1, curBaseBadgeSz=9.5, curInset=5, curInfo=null;
+  var domFocused=false, renderSeq=0, coverCandidates=[], coverIdx=0, failedUrls={}, artworkExhaustedRetries=0;
+
+  function el(id){return document.getElementById(id);}
+  function clearPendingOpen(){
+    pending=false;
+    pendingItemId=null;
+    if(pendingTimer){
+      if(typeof clearTimeout==='function')clearTimeout(pendingTimer);
+      pendingTimer=null;
+    }
+  }
+  function pad2(n){return n<10?'0'+n:String(n);}
+  function dateShiftISO(offset){
+    var d=new Date(Date.now()+8*3600*1000+(offset||0)*86400*1000);
+    return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate());
+  }
+  function parseCardMeta(item){
+    var out={ep:'',isDone:false,ratingScore:'',ratingSource:'',genres:[],dateText:'',isFresh:false,isUpcoming:false};
+    if(!item)return out;
+    var ratingRank=0, bareYear='';
+    var epRe=/^(?:(S\d+\s*)?(?:更至|全|共)\d+(?:集|期))$/;
+    var dateRe=/^(今日更新|昨日更新|今日上映|明日上映|明日开播|\d{2}\.\d{2}(?:更新|上映|开播)|\d{4}\.\d{2}\.\d{2}(?:更新|上映|开播))$/;
+    var dbRe=/^豆瓣\s*(\d+(?:\.\d+)?)$/;
+    var tmRe=/^TMDB\s*(\d+(?:\.\d+)?)$/i;
+    var rawG=item.genreTitle?String(item.genreTitle):'';
+    var tokens=rawG?rawG.split(/\s*·\s*/):[];
+    for(var i=0;i<tokens.length;i++){
+      var t=tokens[i].trim();
+      if(!t)continue;
+      if(epRe.test(t)){
+        if(!out.ep){
+          out.ep=t;
+          if(/全\d+(集|期)$/.test(t))out.isDone=true;
+        }
+      }else if(dateRe.test(t)){
+        if(!out.dateText){
+          out.dateText=t.replace(/(\d)(更新|上映|开播)$/,'$1 $2');
+          if(t==='今日更新' || t==='昨日更新' || t==='今日上映' || t==='明日上映' || t==='明日开播')out.isFresh=true;
+        }
+      }else if(/^(?:19|20)\d{2}$/.test(t)){
+        if(!bareYear)bareYear=t;
+      }else if(dbRe.test(t)){
+        var mDb=t.match(dbRe);
+        var vDb=parseFloat(mDb[1]);
+        if(!isNaN(vDb) && vDb>0 && vDb<=10 && parseFloat(vDb.toFixed(1))>0 && ratingRank<3){
+          ratingRank=3;
+          out.ratingScore=mDb[1];
+          out.ratingSource='db';
+        }
+      }else if(tmRe.test(t)){
+        var mTm=t.match(tmRe);
+        var vTm=parseFloat(mTm[1]);
+        if(!isNaN(vTm) && vTm>0 && vTm<=10 && parseFloat(vTm.toFixed(1))>0 && ratingRank<2){
+          ratingRank=2;
+          out.ratingScore=mTm[1];
+          out.ratingSource='tmdb';
+        }
+      }else if(!/^(豆瓣|TMDB)(?:\s|$)/i.test(t)){
+        var gParts=t.split('/');
+        for(var gi=0;gi<gParts.length;gi++){
+          var g=gParts[gi].trim();
+          if(g && out.genres.indexOf(g)===-1)out.genres.push(g);
+        }
+      }
+    }
+    if(!out.ep){
+      if(item.durationText && epRe.test(String(item.durationText).trim())){
+        out.ep=String(item.durationText).trim();
+        if(/全\d+(集|期)$/.test(out.ep))out.isDone=true;
+      }else if(typeof item.episode==='number' && item.episode>0){
+        out.ep=(typeof item.season==='number' && item.season>1?'S'+item.season+' ':'')+'更至'+item.episode+'集';
+      }
+    }
+    if(!out.ratingScore && typeof item.rating==='number' && isFinite(item.rating) && item.rating>0 && item.rating<=10){
+      var fixedRate=item.rating.toFixed(1);
+      if(parseFloat(fixedRate)>0){
+        out.ratingScore=fixedRate;
+        out.ratingSource='tmdb';
+      }
+    }
+    var rawDate=item.releaseDate?String(item.releaseDate).slice(0,10):'';
+    var todayISO=dateShiftISO(0);
+    var hasIsoDate=/^\d{4}-\d{2}-\d{2}$/.test(rawDate);
+    var isFutureDate=hasIsoDate && rawDate>todayISO;
+    var isNotPastDate=!hasIsoDate || rawDate>=todayISO;
+    if(!out.dateText && hasIsoDate){
+      var yest=dateShiftISO(-1), curYear=todayISO.slice(0,4);
+      var isTv=(item.mediaType==='tv' || !!out.ep);
+      if(isTv){
+        if(rawDate===todayISO){out.dateText='今日更新';out.isFresh=true;}
+        else if(rawDate===yest){out.dateText='昨日更新';out.isFresh=true;}
+        else if(rawDate.slice(0,4)===curYear){out.dateText=rawDate.slice(5,10).replace('-','.')+' 更新';}
+        else{out.dateText=rawDate.replace(/-/g,'.')+' 更新';}
+      }else{
+        if(rawDate===todayISO){out.dateText='今日上映';out.isFresh=true;}
+        else if(rawDate.slice(0,4)===curYear){out.dateText=rawDate.slice(5,10).replace('-','.')+' 上映';}
+        else{out.dateText=rawDate.replace(/-/g,'.')+' 上映';}
+      }
+    }else if(!out.dateText && bareYear){
+      out.dateText=bareYear;
+    }else if(!out.dateText && rawDate){
+      out.dateText=rawDate;
+    }
+    var upcomingFlag=(item.isUpcoming===true) || !!(out.dateText && !out.ep && (isFutureDate || (isNotPastDate && (/^(?:明日上映|明日开播)$/.test(out.dateText) || /开播$/.test(out.dateText)))));
+    if(upcomingFlag){
+      out.isUpcoming=true;
+      out.ratingScore='';
+      out.ratingSource='';
+    }
+    return out;
+  }
+  function estimatePillPx(text, sz, inset){
+    if(!text)return 0;
+    var w=(inset>=6?16:14);
+    for(var i=0;i<text.length;i++){
+      var c=text.charCodeAt(i);
+      w+=(c>255?sz*1.05:sz*0.62)+0.25;
+    }
+    return w;
+  }
+  function compactStandardEp(ep){
+    if(!ep)return '';
+    return String(ep)
+      .replace(/^(S\d+)\s+更至(\d+[集期])$/,'$1·$2')
+      .replace(/^(S\d+)\s+((?:全|共)\d+[集期])$/,'$1·$2');
+  }
+  function formatDateForWidth(info, w){
+    if(!info || !info.dateText)return '';
+    var d=info.dateText;
+    var curYear=dateShiftISO(0).slice(0,4);
+    if(w<140){
+      var m=d.match(/^(\d{4})\.\d{2}\.\d{2}(?:\s*(更新|上映|开播))?$/);
+      if(m && m[1]<curYear)return m[1];
+    }
+    if(w<130){
+      d=d.replace(/(\d)\s+(更新|上映|开播)$/,'$1$2');
+    }else{
+      d=d.replace(/(\d)(更新|上映|开播)$/,'$1 $2');
+    }
+    return d;
+  }
+  function syncMetaText(){
+    var metaEl=el('meta');
+    if(!curInfo){
+      hasMeta=false;
+      metaEl.textContent='';
+      metaEl.className='meta';
+      return;
+    }
+    var parts=[];
+    var dateStr=formatDateForWidth(curInfo, curWidth);
+    if(dateStr)parts.push(curInfo.isFresh?('• '+dateStr):dateStr);
+    var maxGenres=(curWidth>=140)?2:1;
+    var gLimit=Math.min(maxGenres, curInfo.genres.length);
+    for(var i=0;i<gLimit;i++)parts.push(curInfo.genres[i]);
+    metaEl.textContent=parts.join(' · ').slice(0,90);
+    metaEl.className=curInfo.isFresh?'meta is-fresh':'meta';
+    hasMeta=parts.length>0;
+  }
+  function applyBadges(){
+    var epEl=el('epBadge'), rateEl=el('rateBadge'), shadeEl=el('posterShade');
+    var padStr=(curInset>=6)?'3px 7px':'2px 6px';
+    rateEl.style.top=curInset+'px';
+    rateEl.style.right=curInset+'px';
+    rateEl.style.padding=padStr;
+    epEl.style.bottom=curInset+'px';
+    epEl.style.left=curInset+'px';
+    epEl.style.padding=padStr;
+    if(!curInfo){
+      epEl.style.display='none'; epEl.textContent=''; epEl.className='pill pill-ep';
+      rateEl.style.display='none'; rateEl.textContent=''; rateEl.className='pill pill-rate';
+      shadeEl.style.display='none';
+      epEl.style.fontSize=curBaseBadgeSz+'px';
+      rateEl.style.fontSize=curBaseBadgeSz+'px';
+      return;
+    }
+    var availW=Math.max(40, curWidth-(curInset*2));
+    var rateText='';
+    if(curInfo.ratingScore && !curInfo.isUpcoming){
+      if(curInfo.ratingSource==='db'){
+        rateText=(curWidth<140?'豆 ':'豆瓣 ')+curInfo.ratingScore;
+      }else{
+        rateText=(curWidth<140?'T ':'TMDB ')+curInfo.ratingScore;
+      }
+    }
+    var rateSz=curBaseBadgeSz;
+    while(rateText && rateSz>8.5 && estimatePillPx(rateText, rateSz, curInset)>availW){
+      rateSz=Math.max(8.5, Math.round((rateSz-0.5)*2)/2);
+    }
+    rateEl.style.fontSize=rateSz+'px';
+    if(rateText){
+      rateEl.textContent=rateText;
+      rateEl.className=(curInfo.ratingSource==='db')?'pill pill-rate is-db':'pill pill-rate is-tmdb';
+      rateEl.style.display='block';
+    }else{
+      rateEl.style.display='none';
+      rateEl.textContent='';
+      rateEl.className='pill pill-rate';
+    }
+
+    var epText=curInfo.ep || '';
+    var epSz=curBaseBadgeSz;
+    if(epText){
+      if(curWidth<130 || estimatePillPx(epText, epSz, curInset)>availW){
+        epText=compactStandardEp(epText);
+      }
+      while(epSz>8.5 && estimatePillPx(epText, epSz, curInset)>availW){
+        epSz=Math.max(8.5, Math.round((epSz-0.5)*2)/2);
+      }
+    }
+    epEl.style.fontSize=epSz+'px';
+    if(epText){
+      epEl.textContent=epText;
+      epEl.className=curInfo.isDone?'pill pill-ep is-done':'pill pill-ep';
+      epEl.style.display='block';
+      shadeEl.style.display='block';
+    }else{
+      epEl.style.display='none';
+      epEl.textContent='';
+      epEl.className='pill pill-ep';
+      shadeEl.style.display='none';
+    }
+  }
+  function applyLayout(){
+    var rawL=(api && api.layout && typeof api.layout==='object')?api.layout:{};
+    var w=(typeof rawL.width==='number' && isFinite(rawL.width) && rawL.width>0)?rawL.width:DEFAULT_W;
+    var h=(typeof rawL.height==='number' && isFinite(rawL.height) && rawL.height>0)?rawL.height:DEFAULT_H;
+    var tv=String(rawL.platform||'').toLowerCase()==='tvos';
+    var rawScale=(typeof rawL.fontScale==='number' && isFinite(rawL.fontScale) && rawL.fontScale>0)?rawL.fontScale:1;
+    var scale=Math.min(Math.max(rawScale,0.8),1.35);
+    var titleSz=tv?Math.round(24*scale):(Math.round(Math.min(14.5,Math.max(12,w*0.115))*scale*2)/2);
+    var metaSz=tv?Math.round(18*scale):(Math.round(Math.min(12,Math.max(10,w*0.094))*scale*2)/2);
+    var badgeSz=tv?Math.round(17*scale):(Math.round(Math.min(11.5,Math.max(9.5,w*0.088))*Math.min(scale,1.2)*2)/2);
+    var copyGap=tv?8:Math.max(5,Math.round(h*0.025));
+    var inset=(w>=140)?6:5;
+    var radius=(typeof rawL.cornerRadius==='number' && isFinite(rawL.cornerRadius) && rawL.cornerRadius>=0)?rawL.cornerRadius:12;
+
+    curWidth=w;
+    curHeight=h;
+    curScale=scale;
+    curBaseBadgeSz=badgeSz;
+    curInset=inset;
+
+    syncMetaText();
+    var showRule=hasMeta && h>=170 && scale<=1.2;
+    var copyNeed=Math.ceil(titleSz*1.28+(hasMeta?metaSz*1.25+2:0)+(showRule?5:0)+copyGap+3);
+    var posterH=Math.max(60,Math.min(h-copyNeed,Math.round(w*1.5)));
+
+    el('frame').style.height=h+'px';
+    el('posterBox').style.height=posterH+'px';
+    el('posterBox').style.borderRadius=radius+'px';
+    el('railCopy').style.top=(posterH+copyGap)+'px';
+    el('title').style.fontSize=titleSz+'px';
+    el('meta').style.fontSize=metaSz+'px';
+    el('meta').style.display=hasMeta?'block':'none';
+    el('rule').style.display=showRule?'block':'none';
+    el('focusRing').style.borderRadius=radius+'px';
+    el('open').style.borderRadius=radius+'px';
+
+    applyBadges();
+  }
+  function hasValidItemId(item){
+    return !!(item && item.id!=null && String(item.id).trim()!=='');
+  }
+  function itemLockKey(item){
+    if(!hasValidItemId(item))return null;
+    var kind=(item.mediaType || item.type || '').toString().trim();
+    return kind+':'+String(item.id).trim();
+  }
+  function canOpenItem(item){
+    if(!hasValidItemId(item))return false;
+    if(!api || typeof api.open!=='function')return false;
+    if(typeof api.canOpen==='boolean')return api.canOpen;
+    if(typeof api.canOpen==='function'){
+      var target=(item.type==='person' || item.mediaType==='person')?'person':'item';
+      try{
+        return !!api.canOpen(target,item.id);
+      }catch(e){
+        return false;
+      }
+    }
+    return true;
+  }
+  function syncOpenButton(btn, item){
+    if(!canOpenItem(item)){
+      btn.disabled=true;
+      btn.setAttribute('disabled','');
+      btn.setAttribute('aria-label','打开详情');
+      return;
+    }
+    btn.disabled=false;
+    btn.removeAttribute('disabled');
+    btn.setAttribute('aria-label','打开 '+(item.title || '详情'));
+  }
+  function syncFocusState(nextState){
+    var st=(nextState && typeof nextState==='object')?nextState:(api && api.state && typeof api.state==='object'?api.state:null);
+    var hostFocused=!!(st && (st.focused || st.isFocused));
+    el('frame').className=(domFocused || hostFocused)?'frame is-focused':'frame';
+  }
+  function handleStateChanged(nextState){
+    syncFocusState(nextState);
+    syncOpenButton(el('open'), selected);
+  }
+  function pickCoverCandidates(item){
+    if(!item)return [];
+    var rawList=[item.posterPath,item.detailPoster,item.coverUrl,item.backdropPath];
+    if(Array.isArray(item.backdropPaths)){
+      for(var b=0;b<item.backdropPaths.length;b++){
+        rawList.push(item.backdropPaths[b]);
+      }
+    }
+    var out=[];
+    for(var i=0;i<rawList.length;i++){
+      var u=typeof rawList[i]==='string'?rawList[i].trim():'';
+      if(u && out.indexOf(u)===-1)out.push(u);
+    }
+    return out;
+  }
+  function applyCover(idx, mySeq){
+    if(mySeq!==renderSeq)return;
+    var artEl=el('art');
+    while(idx<coverCandidates.length && failedUrls[coverCandidates[idx]])idx++;
+    if(idx>=coverCandidates.length){
+      coverIdx=coverCandidates.length;
+      artEl.onerror=null;
+      artEl.removeAttribute('src');
+      artEl.style.display='none';
+      return;
+    }
+    coverIdx=idx;
+    var src=coverCandidates[idx];
+    artEl.onerror=function(){
+      if(mySeq!==renderSeq)return;
+      failedUrls[src]=true;
+      applyCover(idx+1, mySeq);
+    };
+    if(artEl.getAttribute('src')!==src || artEl.style.display!=='block'){
+      artEl.setAttribute('src',src);
+      artEl.style.display='block';
+    }
+  }
+  function refreshArtwork(){
+    if(!selected || !coverCandidates.length)return;
+    if(coverIdx>=coverCandidates.length){
+      if(artworkExhaustedRetries>=2)return;
+      artworkExhaustedRetries++;
+      failedUrls={};
+      applyCover(0, renderSeq);
+      return;
+    }
+    applyCover(coverIdx, renderSeq);
+  }
+  function render(){
+    var mySeq=++renderSeq;
+    var page=api && api.content;
+    selected=page && page.items && page.items[0];
+    var nextId=itemLockKey(selected);
+    if(!nextId || nextId!==pendingItemId){
+      openToken++;
+      clearPendingOpen();
+    }
+    var artEl=el('art'), noticeEl=el('notice'), openEl=el('open');
+    artEl.onerror=null;
+    artEl.removeAttribute('src');
+    artEl.style.display='none';
+    noticeEl.style.display='none';
+    noticeEl.textContent='';
+    curInfo=null;
+    hasMeta=false;
+    coverCandidates=[]; coverIdx=0; failedUrls={}; artworkExhaustedRetries=0;
+
+    el('railCopy').style.display=selected?'block':'none';
+    el('empty').style.display=selected?'none':'block';
+    el('empty').textContent=page?'暂无内容':'等待内容';
+    el('title').textContent='';
+    syncOpenButton(openEl, selected);
+    syncFocusState();
+
+    if(selected){
+      coverCandidates=pickCoverCandidates(selected);
+      applyCover(0, mySeq);
+      curInfo=parseCardMeta(selected);
+      var safeTitle=(selected.title!=null && String(selected.title).trim())?String(selected.title).trim().slice(0,120):'未提供标题';
+      el('title').textContent=safeTitle;
+    }
+    applyLayout();
+  }
+  function resize(){
+    applyLayout();
+  }
+
+  var openBtn=el('open');
+  openBtn.addEventListener('focus',function(){domFocused=true;syncFocusState();});
+  openBtn.addEventListener('blur',function(){domFocused=false;syncFocusState();});
+  openBtn.addEventListener('click',function(){
+    if(!canOpenItem(selected) || pending)return;
+    var myOpenToken=++openToken;
+    pending=true;
+    pendingItemId=itemLockKey(selected);
+    if(typeof setTimeout==='function'){
+      pendingTimer=setTimeout(function(){
+        if(myOpenToken!==openToken)return;
+        clearPendingOpen();
+      },10000);
+    }
+    el('notice').style.display='none';
+    var target=(selected.type==='person' || selected.mediaType==='person')?'person':'item';
+    try{
+      Promise.resolve(api.open(target,selected.id)).then(function(){
+        if(myOpenToken!==openToken)return;
+        clearPendingOpen();
+      },function(){
+        if(myOpenToken!==openToken)return;
+        clearPendingOpen();
+        el('notice').textContent='暂时无法打开';
+        el('notice').style.display='block';
+      });
+    }catch(e){
+      if(myOpenToken!==openToken)return;
+      clearPendingOpen();
+      el('notice').textContent='暂时无法打开';
+      el('notice').style.display='block';
+    }
+  });
+  if(!api){
+    applyLayout();
+    syncOpenButton(openBtn,null);
+    el('empty').textContent='请用 Rex 宿主或配套预览器打开';
+    return;
+  }
+  api.onContentChanged(render);
+  api.onLayoutChanged(resize);
+  if(typeof api.onArtworkChanged==='function')api.onArtworkChanged(refreshArtwork);
+  if(typeof api.onStateChanged==='function')api.onStateChanged(handleStateChanged);
+  resize();
+  render();
+})();
+</script>
+</body>
+</html>

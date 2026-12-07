@@ -30,6 +30,7 @@ BASE_DIR = Path(__file__).resolve().parent
 SRC_DIR = BASE_DIR / "src"
 HTML_DIR = SRC_DIR / "html"
 HTML_BASE_TEMPLATE = HTML_DIR / "card-template.html"
+HTML_STANDARD_TEMPLATE = HTML_DIR / "standard-poster.html"
 DIST_DIR = BASE_DIR / "dist"
 CUSTOM_ICON_PATH = SRC_DIR / "icon.png"
 
@@ -53,15 +54,15 @@ _COVER_BACKDROP_FIRST_JS = (
 
 HTML_TEMPLATE_SPECS = {
     "template-1.html": {
-        "__COMMENT_LABEL__": "私人影院 · 暗夜影院极简风 (2:3 竖版海报卡)",
+        "__COMMENT_LABEL__": "私人影院 · 暗夜鎏金极简风 (2:3 竖版海报卡)",
         "__WIDGET_META__": "type=rail; height=336; item-ratio=2:3",
         "__TITLE__": "私人影院 · 竖版海报卡",
-        "__BG_COLOR__": "#0e1117",
+        "__BG_COLOR__": "#141821",
         "__DEFAULT_W__": "224",
         "__DEFAULT_H__": "336",
         "__PILL_INSET__": "10",
         "__SHADE_BG__": "linear-gradient(180deg,rgba(6,8,12,.42) 0%,transparent 22%,transparent 48%,rgba(6,8,12,.28) 68%,rgba(6,8,12,.92) 100%)",
-        "__TITLE_CSS__": 'margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#f8fafc;text-shadow:0 2px 12px rgba(0,0,0,.72);max-height:48px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;word-break:break-word',
+        "__TITLE_CSS__": 'margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#fcfcfd;text-shadow:0 2px 12px rgba(0,0,0,.72);max-height:48px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;word-break:break-word',
         "__COVER_LIST_JS__": _COVER_POSTER_FIRST_JS,
         "__PAD_RATIO__": "0.068",
         "__TITLE_SIZE_EXPR__": "Math.min(23,Math.max(15,w*0.086))",
@@ -69,15 +70,15 @@ HTML_TEMPLATE_SPECS = {
         "__LOGO_H_RATIO__": "0.14",
     },
     "template-2.html": {
-        "__COMMENT_LABEL__": "私人影院 · 暗夜影院极简风 (16:9 宽幅剧照卡)",
+        "__COMMENT_LABEL__": "私人影院 · 暗夜鎏金极简风 (16:9 宽幅剧照卡)",
         "__WIDGET_META__": "type=rail; height=216; item-ratio=16:9",
         "__TITLE__": "私人影院 · 宽幅剧照卡",
-        "__BG_COLOR__": "#0d1016",
+        "__BG_COLOR__": "#13171f",
         "__DEFAULT_W__": "384",
         "__DEFAULT_H__": "216",
         "__PILL_INSET__": "12",
         "__SHADE_BG__": "linear-gradient(180deg,rgba(6,8,12,.42) 0%,transparent 24%,transparent 42%,rgba(6,8,12,.28) 65%,rgba(6,8,12,.92) 100%)",
-        "__TITLE_CSS__": 'margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#f8fafc;text-shadow:0 2px 12px rgba(0,0,0,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis',
+        "__TITLE_CSS__": 'margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#fcfcfd;text-shadow:0 2px 12px rgba(0,0,0,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis',
         "__COVER_LIST_JS__": _COVER_BACKDROP_FIRST_JS,
         "__PAD_RATIO__": "0.045",
         "__TITLE_SIZE_EXPR__": "Math.min(25,Math.max(16,h*0.105))",
@@ -85,15 +86,15 @@ HTML_TEMPLATE_SPECS = {
         "__LOGO_H_RATIO__": "0.2",
     },
     "template-3.html": {
-        "__COMMENT_LABEL__": "私人影院 · 暗夜影院极简风 (4:3 影院画廊卡)",
+        "__COMMENT_LABEL__": "私人影院 · 暗夜鎏金极简风 (4:3 影院画廊卡)",
         "__WIDGET_META__": "type=rail; height=256; item-ratio=4:3",
         "__TITLE__": "私人影院 · 影院画廊卡",
-        "__BG_COLOR__": "#0c0f15",
+        "__BG_COLOR__": "#12161e",
         "__DEFAULT_W__": "341",
         "__DEFAULT_H__": "256",
         "__PILL_INSET__": "12",
         "__SHADE_BG__": "linear-gradient(180deg,rgba(6,8,12,.42) 0%,transparent 24%,transparent 42%,rgba(6,8,12,.28) 65%,rgba(6,8,12,.92) 100%)",
-        "__TITLE_CSS__": 'margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#f8fafc;text-shadow:0 2px 12px rgba(0,0,0,.72);max-height:52px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;word-break:break-word',
+        "__TITLE_CSS__": 'margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:19px;line-height:1.18;font-weight:600;letter-spacing:.4px;color:#fcfcfd;text-shadow:0 2px 12px rgba(0,0,0,.72);max-height:52px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;word-break:break-word',
         "__COVER_LIST_JS__": _COVER_BACKDROP_FIRST_JS,
         "__PAD_RATIO__": "0.05",
         "__TITLE_SIZE_EXPR__": "Math.min(25,Math.max(16,h*0.095))",
@@ -800,9 +801,21 @@ def validate_rex_package(
     expected_script_name: str,
     expected_icon_bytes: bytes | None = None,
     expect_html: bool | None = None,
+    expected_html_names: set[str] | None = None,
     expected_base_url: str = RAW_DIST_BASE,
 ) -> dict:
     expected_base = _normalize_base_url(expected_base_url)
+    if expect_html is True:
+        target_html_names: set[str] | None = (
+            set(HTML_TEMPLATE_SPECS.keys()) if expected_html_names is None else set(expected_html_names)
+        )
+        _require(bool(target_html_names), f"{rex_path.name}: expect_html=True requires non-empty expected_html_names")
+    elif expect_html is False:
+        _require(not expected_html_names, f"{rex_path.name}: expect_html=False forbids expected_html_names")
+        target_html_names = set()
+    else:
+        target_html_names = set(expected_html_names) if expected_html_names is not None else None
+
     with zipfile.ZipFile(rex_path, "r") as zf:
         _require(zf.testzip() is None, f"{rex_path.name}: corrupted ZIP CRC")
         raw_names = zf.namelist()
@@ -816,7 +829,19 @@ def validate_rex_package(
         _require(manifest.get("version") == expected_manifest_ver, f"manifest version mismatch: {manifest}")
 
         home = json.loads(zf.read("rex-home.json").decode("utf-8"))
-        _require(isinstance(home.get("title"), str) and bool(home["title"]), "missing rex-home title")
+        _require(isinstance(home.get("title"), str) and bool(home["title"].strip()), "missing rex-home title")
+        _require(
+            home.get("isIndependent") is False,
+            f"{rex_path.name}: rex-home isIndependent must be False, got {home.get('isIndependent')!r}",
+        )
+        _require(
+            home.get("avatar") == "avatar-22",
+            f"{rex_path.name}: rex-home avatar must be 'avatar-22', got {home.get('avatar')!r}",
+        )
+        _require(
+            isinstance(home.get("description"), str) and bool(home["description"].strip()),
+            f"{rex_path.name}: missing rex-home description",
+        )
         png_bytes = base64.b64decode(home["avatarData"])
         _validate_png_bytes(png_bytes, (256, 256))
         if expected_icon_bytes is not None:
@@ -897,7 +922,10 @@ def validate_rex_package(
         seen_section_ids: set[str] = set()
         seen_item_ids: set[str] = set()
         referenced_fns: set[str] = set()
+        banner_count = 0
         native_continue_count = 0
+        content_row_count = 0
+        valid_content_styles = {"fullWidthPoster", "backdropFeature", "fullWidthBackdrop"}
 
         for section in layout:
             sec_id = section.get("id")
@@ -915,10 +943,22 @@ def validate_rex_package(
                 _require(item_id not in seen_item_ids, f"{rex_path.name}: duplicate item id {item_id}")
                 seen_item_ids.add(item_id)
 
-                is_native_continue = sec_id == "home-continue" and item.get("style") == "fullWidthWatchProgress"
-                if is_native_continue:
+                if sec_id == "home-continue":
                     native_continue_count += 1
-                    for empty_field in ("functionId", "widgetId", "widgetBundleId", "widgetURL", "htmlTemplate"):
+                    _require(
+                        item.get("style") == "fullWidthWatchProgress",
+                        f"{rex_path.name}: home-continue invalid style {item.get('style')!r}",
+                    )
+                    _require(
+                        item.get("gridSize") == [-1, 2],
+                        f"{rex_path.name}: home-continue invalid gridSize {item.get('gridSize')!r}",
+                    )
+                    _require(
+                        item.get("params") == [{"key": "type", "value": "history"}],
+                        f"{rex_path.name}: home-continue invalid params {item.get('params')!r}",
+                    )
+                    _require("htmlTemplate" not in item, f"{rex_path.name}: native home-continue must not contain htmlTemplate")
+                    for empty_field in ("functionId", "widgetId", "widgetBundleId", "widgetURL"):
                         _require(not item.get(empty_field), f"{rex_path.name}: native home-continue must not set {empty_field}")
                     continue
 
@@ -945,37 +985,114 @@ def validate_rex_package(
                         valid_vals = {opt.get("value") for opt in spec.get("enumOptions", [])}
                         _require(pval in valid_vals, f"{rex_path.name}: {fn} param {pkey}={pval!r} not in {valid_vals}")
 
-                tpl = item.get("htmlTemplate")
-                if expect_html is True and fn != "homeBanner":
-                    _require(isinstance(tpl, str) and bool(tpl), f"{rex_path.name}: missing htmlTemplate on {fn}")
-                elif expect_html is False:
-                    _require(not tpl, f"{rex_path.name}: unexpected htmlTemplate {tpl!r} in native layout")
-                if tpl:
-                    _require(f"rex-html/{tpl}" in names, f"{rex_path.name}: missing rex-html/{tpl}")
+                style = item.get("style")
+                grid_size = item.get("gridSize")
+                if sec_id == "home-banner":
+                    banner_count += 1
+                    _require(fn == "homeBanner", f"{rex_path.name}: home-banner must use homeBanner, got {fn!r}")
+                    _require(style == "banner", f"{rex_path.name}: home-banner invalid style {style!r}")
+                    _require(grid_size == [-1, 3], f"{rex_path.name}: home-banner invalid gridSize {grid_size!r}")
+                    _require("htmlTemplate" not in item, f"{rex_path.name}: home-banner must not contain htmlTemplate")
+                    continue
 
+                content_row_count += 1
+                _require(style in valid_content_styles, f"{rex_path.name}: invalid content style {style!r} on {sec_id}")
+                _require(
+                    isinstance(grid_size, list)
+                    and len(grid_size) == 2
+                    and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in grid_size)
+                    and grid_size[0] == -1
+                    and grid_size[1] > 0,
+                    f"{rex_path.name}: invalid content gridSize {grid_size!r} on {sec_id}",
+                )
+
+                if expect_html is False:
+                    _require("htmlTemplate" not in item, f"{rex_path.name}: native layout {sec_id} must not contain htmlTemplate")
+                else:
+                    tpl = item.get("htmlTemplate")
+                    if expect_html is True:
+                        _require(isinstance(tpl, str) and bool(tpl), f"{rex_path.name}: missing htmlTemplate on {fn}")
+                        _require(
+                            tpl in target_html_names,
+                            f"{rex_path.name}: htmlTemplate {tpl!r} on {fn} not in {sorted(target_html_names)}",
+                        )
+                    elif "htmlTemplate" in item:
+                        _require(isinstance(tpl, str) and bool(tpl), f"{rex_path.name}: invalid htmlTemplate {tpl!r} on {fn}")
+                        if target_html_names is not None:
+                            _require(
+                                tpl in target_html_names,
+                                f"{rex_path.name}: htmlTemplate {tpl!r} on {fn} not in {sorted(target_html_names)}",
+                            )
+                    if isinstance(tpl, str) and tpl:
+                        _require(f"rex-html/{tpl}" in names, f"{rex_path.name}: missing rex-html/{tpl}")
+                        if tpl == "standard-poster.html":
+                            _require(
+                                style == "fullWidthPoster",
+                                f"{rex_path.name}: {sec_id} with standard-poster.html must use style 'fullWidthPoster', got {style!r}",
+                            )
+                            _require(
+                                grid_size == [-1, 2.3],
+                                f"{rex_path.name}: {sec_id} with standard-poster.html must use gridSize [-1, 2.3], got {grid_size!r}",
+                            )
+
+        _require(banner_count == 1, f"{rex_path.name}: expected 1 home-banner item, got {banner_count}")
         _require(native_continue_count == 1, f"{rex_path.name}: expected 1 native home-continue item, got {native_continue_count}")
+        _require(content_row_count == 16, f"{rex_path.name}: expected 16 content rows, got {content_row_count}")
         _require(
             referenced_fns == set(modules_by_fn.keys()),
             f"{rex_path.name}: layout must cover all 17 modules, missing={set(modules_by_fn.keys()) - referenced_fns}",
         )
         html_members = sorted(n for n in names if n.startswith("rex-html/"))
-        if expect_html is True:
-            _require(len(html_members) == 3, f"{rex_path.name}: expected 3 rex-html templates, got {html_members}")
-            has_node = bool(shutil.which("node"))
-            for hm in html_members:
-                html_text = zf.read(hm).decode("utf-8")
-                leftover = re.findall(r"__[A-Z0-9_]+__", html_text)
-                _require(not leftover, f"{rex_path.name}:{hm} unresolved placeholders: {leftover}")
-                m_js = re.search(r"<script>([\s\S]*?)</script>", html_text)
-                _require(bool(m_js), f"{rex_path.name}:{hm} missing inline <script>")
-                if has_node:
-                    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tmp_tpl_js:
-                        tmp_tpl_js.write(m_js.group(1))
-                        tmp_tpl_js.flush()
-                        proc = subprocess.run(["node", "--check", tmp_tpl_js.name], capture_output=True, text=True)
-                        _require(proc.returncode == 0, f"{rex_path.name}:{hm} JS syntax check failed: {proc.stderr.strip()}")
+        if expect_html is True or target_html_names is not None:
+            expected_member_paths = sorted(f"rex-html/{name}" for name in target_html_names)
+            _require(
+                html_members == expected_member_paths,
+                f"{rex_path.name}: expected rex-html entries {expected_member_paths}, got {html_members}",
+            )
         elif expect_html is False:
             _require(len(html_members) == 0, f"{rex_path.name}: unexpected rex-html templates in native package: {html_members}")
+
+        has_node = bool(shutil.which("node"))
+        for hm in html_members:
+            html_bytes = zf.read(hm)
+            _require(
+                len(html_bytes) <= 32768,
+                f"{rex_path.name}:{hm} exceeds 32768 UTF-8 bytes ({len(html_bytes)})",
+            )
+            html_text = html_bytes.decode("utf-8")
+            leftover = re.findall(r"__[A-Z0-9_]+__", html_text)
+            _require(not leftover, f"{rex_path.name}:{hm} unresolved placeholders: {leftover}")
+            _require("backdrop-filter" not in html_text.lower(), f"{rex_path.name}:{hm} must not use backdrop-filter")
+            _require("calc(" not in html_text.lower(), f"{rex_path.name}:{hm} must not use CSS calc()")
+            m_widget = re.search(
+                r'<meta\b(?=[^>]*\bname=["\']rex-widget["\'])(?=[^>]*\bcontent=["\']([^"\']*)["\'])[^>]*>',
+                html_text,
+                re.IGNORECASE,
+            )
+            _require(
+                bool(m_widget) and bool(m_widget.group(1).strip()),
+                f"{rex_path.name}:{hm} missing valid <meta name=\"rex-widget\">",
+            )
+            if hm == "rex-html/standard-poster.html":
+                _require(
+                    m_widget.group(1).strip() == "type=poster-full",
+                    f"{rex_path.name}:{hm} rex-widget content must be 'type=poster-full', got {m_widget.group(1)!r}",
+                )
+            m_style = re.search(r"<style>([\s\S]*?)</style>", html_text, re.IGNORECASE)
+            _require(bool(m_style), f"{rex_path.name}:{hm} missing <style> block")
+            for pill_body in re.findall(r"\.pill[^{]*\{([^}]*)\}", m_style.group(1)):
+                _require(
+                    not re.search(r"text-overflow\s*:\s*ellipsis", pill_body, re.IGNORECASE),
+                    f"{rex_path.name}:{hm} .pill rule must not use text-overflow:ellipsis",
+                )
+            m_js = re.search(r"<script>([\s\S]*?)</script>", html_text)
+            _require(bool(m_js), f"{rex_path.name}:{hm} missing inline <script>")
+            if has_node:
+                with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tmp_tpl_js:
+                    tmp_tpl_js.write(m_js.group(1))
+                    tmp_tpl_js.flush()
+                    proc = subprocess.run(["node", "--check", tmp_tpl_js.name], capture_output=True, text=True)
+                    _require(proc.returncode == 0, f"{rex_path.name}:{hm} JS syntax check failed: {proc.stderr.strip()}")
 
         return meta_obj
 
@@ -1066,7 +1183,7 @@ def _rewrite_layout_widget_urls(layout_obj: list, script_url: str) -> list:
 
 
 def _make_ios_standard_layout(layout_obj: list) -> list:
-    """Derive native standard-size vertical-poster iOS layout (no htmlTemplate, gridSize [-1, 2]) from layout-ios.json."""
+    """Derive standard-size vertical-poster HTML card iOS layout (standard-poster.html, gridSize [-1, 2.3]) from layout-ios.json."""
     for section in layout_obj:
         sec_id = section.get("id")
         for item in section.get("items", []):
@@ -1078,9 +1195,9 @@ def _make_ios_standard_layout(layout_obj: list) -> list:
                 item.pop("htmlTemplate", None)
                 item["gridSize"] = [-1, 2]
                 continue
-            item.pop("htmlTemplate", None)
             item["style"] = "fullWidthPoster"
-            item["gridSize"] = [-1, 2]
+            item["gridSize"] = [-1, 2.3]
+            item["htmlTemplate"] = "standard-poster.html"
     return layout_obj
 
 
@@ -1111,6 +1228,7 @@ def main(argv: list[str] | None = None) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     engine_core = (SRC_DIR / "engine-core.js").read_text(encoding="utf-8")
     base_card_html = HTML_BASE_TEMPLATE.read_text(encoding="utf-8")
+    standard_card_html = HTML_STANDARD_TEMPLATE.read_bytes()
     if CUSTOM_ICON_PATH.exists():
         icon_bytes = CUSTOM_ICON_PATH.read_bytes()
         _validate_png_bytes(icon_bytes, (256, 256))
@@ -1126,19 +1244,26 @@ def main(argv: list[str] | None = None) -> None:
             "rex_name": "jcc-private-cinema-iOS.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
             "home_title": "私人影院 (iOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜极简版：16大精品分类 + 防403豆瓣高命中 + 双源全集判定",
-            "include_html": True,
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜鎏金版：16大精品分类 + 防403豆瓣高命中 + 双源全集判定",
+            "expect_html": True,
+            "expected_html_names": set(HTML_TEMPLATE_SPECS.keys()),
+            "html_files": {
+                tpl_name: render_html_template(tpl_name, base_card_html)
+                for tpl_name in ("template-1.html", "template-2.html", "template-3.html")
+            },
         },
         {
             "platform": "ios",
-            "manifest_version": 1,
+            "manifest_version": 2,
             "script_name": "jcc.private.cinema.js",
             "rex_name": "jcc-private-cinema-iOS-standard.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
             "layout_transform": _make_ios_standard_layout,
             "home_title": "私人影院 (iOS 常规版)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 原生常规卡片版：16大精品分类 + 标准竖版海报 + 防403豆瓣高命中",
-            "include_html": False,
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 鎏金标准卡版：常规3列竖版海报 + 豆瓣/TMDB评分、集数与日期题材 + 16大精品分类",
+            "expect_html": True,
+            "expected_html_names": {"standard-poster.html"},
+            "html_files": {"standard-poster.html": standard_card_html},
         },
         {
             "platform": "tvos",
@@ -1148,13 +1273,15 @@ def main(argv: list[str] | None = None) -> None:
             "layout_file": SRC_DIR / "layout-tvos.json",
             "home_title": "私人影院 (tvOS)",
             "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：16大精品分类 + 防403豆瓣高命中 + 双源全集判定",
-            "include_html": False,
+            "expect_html": False,
+            "expected_html_names": set(),
+            "html_files": {},
         },
     ]
 
     with _out_dir_lock(out_dir), tempfile.TemporaryDirectory(prefix=".rex_stage_", dir=out_dir) as tmp:
         stage_dir = Path(tmp)
-        generated_scripts: dict[str, tuple[str, dict, Path]] = {}
+        generated_scripts: dict[str, tuple[str, str, dict, Path]] = {}
         script_swaps: list[tuple[Path, Path]] = []
         rex_swaps: list[tuple[Path, Path]] = []
         rex_report: list[tuple[Path, Path]] = []
@@ -1171,7 +1298,7 @@ def main(argv: list[str] | None = None) -> None:
                 script_code, meta = generate_script(spec["platform"], engine_core, base_url=base_url)
                 script_stage = stage_dir / script_name
                 script_stage.write_text(script_code, encoding="utf-8")
-                generated_scripts[script_name] = (script_code, meta, script_stage)
+                generated_scripts[script_name] = (spec["platform"], script_code, meta, script_stage)
                 script_swaps.append((script_stage, out_dir / script_name))
                 fwd_widgets.append(
                     {
@@ -1185,7 +1312,11 @@ def main(argv: list[str] | None = None) -> None:
                     }
                 )
             else:
-                script_code, meta, script_stage = generated_scripts[script_name]
+                cached_platform, script_code, meta, script_stage = generated_scripts[script_name]
+                _require(
+                    cached_platform == spec["platform"],
+                    f"{spec['rex_name']}: script {script_name} platform mismatch ({spec['platform']} != {cached_platform})",
+                )
 
             manifest_bytes = json.dumps(
                 {"format": "video.fika.rex.home-package", "version": spec["manifest_version"]},
@@ -1215,17 +1346,16 @@ def main(argv: list[str] | None = None) -> None:
                 _zip_write_deterministic(zf, "rex-layout.json", layout_bytes)
                 _zip_write_deterministic(zf, "rex-home.json", home_bytes)
                 _zip_write_deterministic(zf, f"rex-scripts/{script_name}", script_code.encode("utf-8"))
-                if spec["include_html"]:
-                    for tpl_name in ("template-1.html", "template-2.html", "template-3.html"):
-                        tpl_bytes = render_html_template(tpl_name, base_card_html)
-                        _zip_write_deterministic(zf, f"rex-html/{tpl_name}", tpl_bytes)
+                for html_name, html_bytes in spec["html_files"].items():
+                    _zip_write_deterministic(zf, f"rex-html/{html_name}", html_bytes)
 
             meta_obj = validate_rex_package(
                 rex_stage,
                 spec["manifest_version"],
                 script_name,
                 expected_icon_bytes=icon_bytes,
-                expect_html=spec["include_html"],
+                expect_html=spec["expect_html"],
+                expected_html_names=spec["expected_html_names"],
                 expected_base_url=base_url,
             )
             expected_metas[meta_obj["id"]] = meta_obj
