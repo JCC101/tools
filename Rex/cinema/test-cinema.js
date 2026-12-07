@@ -4048,6 +4048,7 @@ function runStandardPosterCheck(item, opts = {}) {
     assert.equal(sp.elements.epBadge.style.display, "block");
     assert.equal(sp.elements.posterShade.style.display, "block");
     assert.equal(sp.elements.meta.textContent, "• 今日更新 · 悬疑");
+    assert.equal(sp.elements.meta.style.fontSize, "9.5px");
     assert.ok(sp.elements.meta.className.includes("is-fresh"));
     assert.equal(sp.elements.rule.style.display, "block");
     assertZeroVerticalClipping(sp, iosLayout1x, "iOS 1x Douban ongoing");
@@ -4055,7 +4056,8 @@ function runStandardPosterCheck(item, opts = {}) {
     sp.triggerLayout(iosLayout13x);
     assert.equal(sp.elements.rateBadge.textContent, "豆 8.6");
     assert.equal(sp.elements.epBadge.textContent, "更至12集");
-    assert.equal(sp.elements.meta.textContent, "• 今日更新 · 悬疑");
+    assert.equal(sp.elements.meta.textContent, "• 今日更新", "fontScale 1.3 must drop overflowing genre cleanly on narrow 107pt card");
+    assert.equal(sp.elements.meta.style.fontSize, "12.5px");
     assert.equal(sp.elements.rule.style.display, "none", "fontScale 1.3 must hide .rule to preserve vertical headroom");
     assertZeroVerticalClipping(sp, iosLayout13x, "iOS 1.3x Douban ongoing");
 
@@ -4064,6 +4066,7 @@ function runStandardPosterCheck(item, opts = {}) {
     assert.ok(sp.elements.rateBadge.className.includes("is-db"));
     assert.equal(sp.elements.epBadge.textContent, "更至12集");
     assert.equal(sp.elements.meta.textContent, "• 今日更新 · 悬疑 · 犯罪");
+    assert.equal(sp.elements.meta.style.fontSize, "11px");
     assert.ok(sp.elements.meta.className.includes("is-fresh"));
     assert.equal(sp.elements.rule.style.display, "block");
     assertZeroVerticalClipping(sp, ipadLayout1x, "iPad 1x Douban ongoing");
@@ -4135,7 +4138,7 @@ function runStandardPosterCheck(item, opts = {}) {
     assertZeroVerticalClipping(sp, iosLayout13x, "iOS 1.3x movie compact year");
     sp.triggerLayout(ipadLayout1x);
     assert.equal(sp.elements.epBadge.style.display, "none");
-    assert.equal(sp.elements.meta.textContent, "2014.11.07 上映 · 科幻 · 剧情");
+    assert.equal(sp.elements.meta.textContent, "2014.11.07 上映 · 科幻");
     assertZeroVerticalClipping(sp, ipadLayout1x, "iPad 1x movie");
 
     // Upcoming: hidden rating & episode
@@ -4156,6 +4159,51 @@ function runStandardPosterCheck(item, opts = {}) {
     assert.equal(sp.elements.meta.textContent, "• 明日开播 · 科幻");
     assert.ok(sp.elements.meta.className.includes("is-fresh"));
     assertZeroVerticalClipping(sp, iosLayout1x, "iOS 1x upcoming");
+
+    // IMG_1470.jpeg regressions: digit-CJK spacing, compact cross-year date, width-budget genre pruning
+    sp.triggerContent([{
+      id: "tv.98008",
+      type: "tmdb",
+      mediaType: "tv",
+      title: "菜鸟老警",
+      posterPath: "https://img.test/p98008.jpg",
+      releaseDate: `${NEXT_1_YEAR}-01-06`,
+      genreTitle: `${NEXT_1_YEAR}.01.06开播 · 剧情`
+    }]);
+    assert.equal(sp.elements.rateBadge.style.display, "none");
+    assert.equal(sp.elements.meta.textContent, `${NEXT_1_YEAR.slice(2)}.01.06 开播`);
+    assertZeroVerticalClipping(sp, iosLayout1x, "iOS 1x cross-year upcoming");
+    sp.triggerLayout(iosLayout13x);
+    assert.equal(sp.elements.meta.textContent, "01.06 开播");
+    assertZeroVerticalClipping(sp, iosLayout13x, "iOS 1.3x cross-year upcoming");
+    sp.triggerLayout(ipadLayout1x);
+    assert.equal(sp.elements.meta.textContent, `${NEXT_1_YEAR}.01.06 开播 · 剧情`);
+    assertZeroVerticalClipping(sp, ipadLayout1x, "iPad 1x cross-year upcoming");
+
+    sp.triggerLayout(iosLayout1x);
+    sp.triggerContent([{
+      id: 98009,
+      type: "tmdb",
+      mediaType: "movie",
+      title: "复仇者联盟5",
+      posterPath: "https://img.test/p98009.jpg",
+      releaseDate: `${CUR_YEAR}-12-16`,
+      genreTitle: "12.16上映 · 科幻"
+    }]);
+    assert.equal(sp.elements.meta.textContent, "12.16 上映 · 科幻");
+    assertZeroVerticalClipping(sp, iosLayout1x, "iOS 1x current-year upcoming with 2-char genre");
+
+    sp.triggerContent([{
+      id: 98010,
+      type: "tmdb",
+      mediaType: "movie",
+      title: "长类型电影",
+      posterPath: "https://img.test/p98010.jpg",
+      releaseDate: `${CUR_YEAR}-12-16`,
+      genreTitle: "12.16上映 · 儿童动画"
+    }]);
+    assert.equal(sp.elements.meta.textContent, "12.16 上映");
+    assertZeroVerticalClipping(sp, iosLayout1x, "iOS 1x upcoming drops overflowing 4-char genre");
 
     // Cover fallback (posterPath missing -> backdropPath) & art error failover
     sp.triggerContent([{

@@ -42,10 +42,10 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
 .pill-rate.is-tmdb{background:rgba(10,12,18,.78);border-color:rgba(243,210,133,.44);color:#f3d285}
 .pill-ep{bottom:5px;left:5px;background:rgba(10,12,18,.78);border-color:rgba(243,210,133,.42);color:#f3d285}
 .pill-ep.is-done{background:rgba(22,17,8,.84);border-color:rgba(247,219,148,.68);color:#fde7ac}
-.rail-copy{position:absolute;left:2px;right:2px;top:166px;bottom:0;text-align:center;overflow:hidden;pointer-events:none}
+.rail-copy{position:absolute;left:4px;right:4px;top:166px;bottom:0;text-align:center;overflow:hidden;pointer-events:none}
 .rule{width:14px;height:1.5px;margin:0 auto 3px;border-radius:2px;background:var(--rule-gold);display:none}
 .title{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;font-size:12.5px;line-height:1.25;font-weight:600;letter-spacing:.15px;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.meta{margin:2px 0 0;font-size:10px;font-weight:500;line-height:1.22;letter-spacing:.2px;color:var(--meta-gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none}
+.meta{margin:2px 0 0;font-size:9.5px;font-weight:500;line-height:1.22;letter-spacing:.15px;color:var(--meta-gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none}
 .meta.is-fresh{color:var(--meta-fresh);font-weight:600}
 .empty{position:absolute;left:8px;right:8px;top:14px;text-align:center;font-size:11px;line-height:1.3;color:var(--empty);pointer-events:none}
 .notice{margin:2px 0 0;font-size:10px;line-height:1.2;color:var(--notice);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none}
@@ -79,7 +79,7 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
 (function(){
   var DEFAULT_W=107, DEFAULT_H=206.5;
   var api=window.RexWidget, selected=null, pending=false, pendingItemId=null, pendingTimer=null, openToken=0;
-  var hasMeta=false, curWidth=DEFAULT_W, curHeight=DEFAULT_H, curScale=1, curBaseBadgeSz=9.5, curInset=5, curInfo=null;
+  var hasMeta=false, curWidth=DEFAULT_W, curHeight=DEFAULT_H, curScale=1, curBaseBadgeSz=9.5, curMetaSz=9.5, curInset=5, curInfo=null;
   var domFocused=false, renderSeq=0, coverCandidates=[], coverIdx=0, failedUrls={}, artworkExhaustedRetries=0;
 
   function el(id){return document.getElementById(id);}
@@ -206,19 +206,38 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
       .replace(/^(S\d+)\s+更至(\d+[集期])$/,'$1·$2')
       .replace(/^(S\d+)\s+((?:全|共)\d+[集期])$/,'$1·$2');
   }
-  function formatDateForWidth(info, w){
+  function estimateMetaPx(text, sz){
+    if(!text)return 0;
+    var w=0;
+    for(var i=0;i<text.length;i++){
+      var ch=text.charAt(i);
+      var c=text.charCodeAt(i);
+      if(ch===' ' || ch==='.' || ch==='·' || ch==='•'){
+        w+=sz*0.42;
+      }else if(c>255){
+        w+=sz*1.08;
+      }else{
+        w+=sz*0.64;
+      }
+      w+=0.15;
+    }
+    return w;
+  }
+  function formatDateForWidth(info, w, shortFuture){
     if(!info || !info.dateText)return '';
     var d=info.dateText;
     var curYear=dateShiftISO(0).slice(0,4);
     if(w<140){
-      var m=d.match(/^(\d{4})\.\d{2}\.\d{2}(?:\s*(更新|上映|开播))?$/);
-      if(m && m[1]<curYear)return m[1];
+      var m=d.match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\s*(更新|上映|开播))?$/);
+      if(m){
+        if(m[1]<curYear)return m[1];
+        if(m[1]>curYear){
+          if(shortFuture)return m[2]+'.'+m[3]+(m[4]?(' '+m[4]):'');
+          return m[1].slice(2)+'.'+m[2]+'.'+m[3]+(m[4]?(' '+m[4]):'');
+        }
+      }
     }
-    if(w<130){
-      d=d.replace(/(\d)\s+(更新|上映|开播)$/,'$1$2');
-    }else{
-      d=d.replace(/(\d)(更新|上映|开播)$/,'$1 $2');
-    }
+    d=d.replace(/(\d)\s*(更新|上映|开播)$/,'$1 $2');
     return d;
   }
   function syncMetaText(){
@@ -229,12 +248,31 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
       metaEl.className='meta';
       return;
     }
+    var budgetW=Math.max(36, (curWidth-8)*0.92);
     var parts=[];
-    var dateStr=formatDateForWidth(curInfo, curWidth);
-    if(dateStr)parts.push(curInfo.isFresh?('• '+dateStr):dateStr);
+    var dateStr=formatDateForWidth(curInfo, curWidth, false);
+    if(dateStr){
+      var baseDate=curInfo.isFresh?('• '+dateStr):dateStr;
+      if(estimateMetaPx(baseDate, curMetaSz)>budgetW){
+        var shorter=formatDateForWidth(curInfo, curWidth, true);
+        baseDate=curInfo.isFresh?('• '+shorter):shorter;
+        if(estimateMetaPx(baseDate, curMetaSz)>budgetW && curInfo.isFresh){
+          baseDate=shorter;
+        }
+      }
+      parts.push(baseDate);
+    }
     var maxGenres=(curWidth>=140)?2:1;
     var gLimit=Math.min(maxGenres, curInfo.genres.length);
-    for(var i=0;i<gLimit;i++)parts.push(curInfo.genres[i]);
+    for(var i=0;i<gLimit;i++){
+      var g=curInfo.genres[i];
+      var candidate=parts.length?(parts.join(' · ')+' · '+g):g;
+      if(!parts.length || estimateMetaPx(candidate, curMetaSz)<=budgetW){
+        parts.push(g);
+      }else{
+        break;
+      }
+    }
     metaEl.textContent=parts.join(' · ').slice(0,90);
     metaEl.className=curInfo.isFresh?'meta is-fresh':'meta';
     hasMeta=parts.length>0;
@@ -311,7 +349,7 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     var rawScale=(typeof rawL.fontScale==='number' && isFinite(rawL.fontScale) && rawL.fontScale>0)?rawL.fontScale:1;
     var scale=Math.min(Math.max(rawScale,0.8),1.35);
     var titleSz=tv?Math.round(24*scale):(Math.round(Math.min(14.5,Math.max(12,w*0.115))*scale*2)/2);
-    var metaSz=tv?Math.round(18*scale):(Math.round(Math.min(12,Math.max(10,w*0.094))*scale*2)/2);
+    var metaSz=tv?Math.round(18*scale):(Math.round(Math.min(11,Math.max(9.5,w*0.088))*scale*2)/2);
     var badgeSz=tv?Math.round(17*scale):(Math.round(Math.min(11.5,Math.max(9.5,w*0.088))*Math.min(scale,1.2)*2)/2);
     var copyGap=tv?8:Math.max(5,Math.round(h*0.025));
     var inset=(w>=140)?6:5;
@@ -321,6 +359,7 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     curHeight=h;
     curScale=scale;
     curBaseBadgeSz=badgeSz;
+    curMetaSz=metaSz;
     curInset=inset;
 
     syncMetaText();
