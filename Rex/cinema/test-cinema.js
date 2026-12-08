@@ -1307,7 +1307,7 @@ function runStandardPosterCheck(item, opts = {}) {
   const t1Tmdb = runHtmlTemplateCheck("template-1.html", changAnIos);
   assert.equal(t1Tmdb.elements.epBadge.textContent, "更至6集");
   assert.ok(!t1Tmdb.elements.epBadge.className.includes("is-done"));
-  assert.equal(t1Tmdb.elements.rateBadge.textContent, "TMDB 7.8");
+  assert.equal(t1Tmdb.elements.rateBadge.textContent, "7.8");
   assert.ok(t1Tmdb.elements.rateBadge.className.includes("is-tmdb"), "TMDB rating pill should have is-tmdb");
   assert.ok(t1Tmdb.elements.meta.className.includes("is-fresh"), "today update should highlight is-fresh");
   assert.ok(t1Tmdb.elements.meta.textContent.startsWith("• 今日更新"), `expected • 今日更新 prefix, got ${t1Tmdb.elements.meta.textContent}`);
@@ -4147,7 +4147,7 @@ function runStandardPosterCheck(item, opts = {}) {
     assert.equal(sp.elements.rule.style.display, "block");
     assertZeroVerticalClipping(sp, ipadLayout1x, "iPad 1x Douban ongoing");
 
-    // Seasoned ongoing (S2 更至12集 -> S2·12集 on iOS) + TMDB rating (T 7.8 / TMDB 7.8, .is-tmdb)
+    // Seasoned ongoing (S2 更至12集 -> S2·12集 on iOS) + TMDB rating (pure gilded 7.8, .is-tmdb)
     sp.triggerLayout(iosLayout1x);
     sp.triggerContent([{
       id: 98002,
@@ -4159,7 +4159,7 @@ function runStandardPosterCheck(item, opts = {}) {
       rating: 7.8,
       genreTitle: "S2 更至12集 · 昨日更新 · 剧情"
     }]);
-    assert.equal(sp.elements.rateBadge.textContent, "T 7.8");
+    assert.equal(sp.elements.rateBadge.textContent, "7.8");
     assert.ok(sp.elements.rateBadge.className.includes("is-tmdb"));
     assert.equal(sp.elements.epBadge.textContent, "S2·12集");
     assert.ok(!sp.elements.epBadge.className.includes("is-done"));
@@ -4170,7 +4170,7 @@ function runStandardPosterCheck(item, opts = {}) {
     sp.triggerLayout(iosLayout13x);
     assertZeroVerticalClipping(sp, iosLayout13x, "iOS 1.3x S2 TMDB");
     sp.triggerLayout(ipadLayout1x);
-    assert.equal(sp.elements.rateBadge.textContent, "TMDB 7.8");
+    assert.equal(sp.elements.rateBadge.textContent, "7.8");
     assert.ok(sp.elements.rateBadge.className.includes("is-tmdb"));
     assert.equal(sp.elements.epBadge.textContent, "S2 更至12集");
     assertZeroVerticalClipping(sp, ipadLayout1x, "iPad 1x S2 TMDB");

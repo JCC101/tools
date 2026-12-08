@@ -109,7 +109,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
         var vTm=parseFloat(mTm[1]);
         if(!isNaN(vTm) && vTm>0 && vTm<=10 && ratingRank<2){
           ratingRank=2;
-          out.ratingText='TMDB '+mTm[1];
+          out.ratingText=mTm[1];
           out.isDouban=false;
         }
       }else if(!/^(豆瓣|TMDB)(?:\s|$)/i.test(t)){
@@ -126,7 +126,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     }
     if(!out.ratingText && typeof item.rating==='number' && isFinite(item.rating) && item.rating>0 && item.rating<=10){
       var fixedRate=item.rating.toFixed(1);
-      if(parseFloat(fixedRate)>0)out.ratingText='TMDB '+fixedRate;
+      if(parseFloat(fixedRate)>0)out.ratingText=fixedRate;
     }
     var rawDate=item.releaseDate?String(item.releaseDate).slice(0,10):'';
     var todayISO=dateShiftISO(0);
@@ -170,7 +170,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
   }
   function compactRate(rate){
     if(!rate)return '';
-    return String(rate).replace(/^豆瓣\s+/,'豆 ').replace(/^TMDB\s+/i,'T ');
+    return String(rate).replace(/^豆瓣\s+/,'豆 ').replace(/^TMDB\s+/i,'');
   }
   function syncMetaText(){
     var metaEl=el('meta'), ruleEl=el('rule');
