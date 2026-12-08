@@ -1307,7 +1307,7 @@ function runStandardPosterCheck(item, opts = {}) {
   const t1Tmdb = runHtmlTemplateCheck("template-1.html", changAnIos);
   assert.equal(t1Tmdb.elements.epBadge.textContent, "更至6集");
   assert.ok(!t1Tmdb.elements.epBadge.className.includes("is-done"));
-  assert.equal(t1Tmdb.elements.rateBadge.textContent, "7.8");
+  assert.equal(t1Tmdb.elements.rateBadge.textContent, "TMDB 7.8");
   assert.ok(t1Tmdb.elements.rateBadge.className.includes("is-tmdb"), "TMDB rating pill should have is-tmdb");
   assert.ok(t1Tmdb.elements.meta.className.includes("is-fresh"), "today update should highlight is-fresh");
   assert.ok(t1Tmdb.elements.meta.textContent.startsWith("• 今日更新"), `expected • 今日更新 prefix, got ${t1Tmdb.elements.meta.textContent}`);
