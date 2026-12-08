@@ -99,17 +99,19 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
       }else if(dbRe.test(t)){
         var mDb=t.match(dbRe);
         var vDb=parseFloat(mDb[1]);
-        if(!isNaN(vDb) && vDb>0 && vDb<=10 && ratingRank<3){
+        var fixedDb=(!isNaN(vDb) && vDb>0 && vDb<=10)?vDb.toFixed(1):'';
+        if(fixedDb && parseFloat(fixedDb)>0 && ratingRank<3){
           ratingRank=3;
-          out.ratingText='豆瓣 '+mDb[1];
+          out.ratingText='豆瓣 '+fixedDb;
           out.isDouban=true;
         }
       }else if(tmRe.test(t)){
         var mTm=t.match(tmRe);
         var vTm=parseFloat(mTm[1]);
-        if(!isNaN(vTm) && vTm>0 && vTm<=10 && ratingRank<2){
+        var fixedTm=(!isNaN(vTm) && vTm>0 && vTm<=10)?vTm.toFixed(1):'';
+        if(fixedTm && parseFloat(fixedTm)>0 && ratingRank<2){
           ratingRank=2;
-          out.ratingText='TMDB '+mTm[1];
+          out.ratingText='TMDB '+fixedTm;
           out.isDouban=false;
         }
       }else if(!/^(豆瓣|TMDB)(?:\s|$)/i.test(t)){

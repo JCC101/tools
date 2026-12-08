@@ -1417,11 +1417,17 @@ function runStandardPosterCheck(item, opts = {}) {
     t.triggerContent([{ type: "tmdb", mediaType: "movie", title: "NoId" }]);
     assert.equal(t.elements.open.disabled, true, `${tpl} missing item.id must disable #open`);
 
-    // 2) Rating bounds & tiny positive rounding guard
+    // 2) Rating bounds & tiny positive rounding guard + over-precise genreTitle score normalization
     for (const badRate of [0, -3, NaN, Infinity, 10.01, 0.01]) {
       t.triggerContent([{ id: 1, type: "tmdb", mediaType: "movie", title: "BadRate", rating: badRate, posterPath: "https://img.test/x.jpg", genreTitle: "2026" }]);
       assert.equal(t.elements.rateBadge.textContent, "", `${tpl} rating ${badRate} must not render badge`);
     }
+    t.triggerContent([{ id: 1, type: "tmdb", mediaType: "movie", title: "TinyTag", posterPath: "https://img.test/x.jpg", genreTitle: "TMDB 0.01 · 剧情" }]);
+    assert.equal(t.elements.rateBadge.textContent, "", `${tpl} sub-0.05 genreTitle TMDB 0.01 must not render badge`);
+    t.triggerContent([{ id: 1, type: "tmdb", mediaType: "movie", title: "LongTmdb", posterPath: "https://img.test/x.jpg", genreTitle: `TMDB 7.8${"0".repeat(30)} · 剧情` }]);
+    assert.equal(t.elements.rateBadge.textContent, "TMDB 7.8", `${tpl} over-precise TMDB tag must normalize to 1 decimal`);
+    t.triggerContent([{ id: 1, type: "tmdb", mediaType: "movie", title: "LongDouban", posterPath: "https://img.test/x.jpg", genreTitle: `豆瓣 8.6${"0".repeat(30)} · 剧情` }]);
+    assert.equal(t.elements.rateBadge.textContent, "豆瓣 8.6", `${tpl} over-precise Douban tag must normalize to 1 decimal`);
 
     // 3) backdropPaths multi-entry fallback, background reset, & late onArtworkChanged retry cap
     t.setCustomArtwork((src) => (src.includes("c1") ? { background: "#abcdef", bottomBlur: src + "?blur=1" } : null));
@@ -4174,6 +4180,43 @@ function runStandardPosterCheck(item, opts = {}) {
     assert.ok(sp.elements.rateBadge.className.includes("is-tmdb"));
     assert.equal(sp.elements.epBadge.textContent, "S2 更至12集");
     assertZeroVerticalClipping(sp, ipadLayout1x, "iPad 1x S2 TMDB");
+
+    // Over-precise genreTitle ratings normalize to 1 decimal & sub-0.05 tags are suppressed
+    sp.triggerLayout(iosLayout1x);
+    sp.triggerContent([{
+      id: 980021,
+      type: "tmdb",
+      mediaType: "movie",
+      title: "过长精度拦截",
+      posterPath: "https://img.test/p980021.jpg",
+      releaseDate: YEST,
+      genreTitle: `TMDB 7.8${"0".repeat(30)} · 剧情`
+    }]);
+    assert.equal(sp.elements.rateBadge.textContent, "7.8");
+    assert.ok(sp.elements.rateBadge.className.includes("is-tmdb"));
+    assertZeroVerticalClipping(sp, iosLayout1x, "iOS 1x over-precise TMDB tag");
+    sp.triggerContent([{
+      id: 980022,
+      type: "tmdb",
+      mediaType: "movie",
+      title: "豆瓣过长精度拦截",
+      posterPath: "https://img.test/p980022.jpg",
+      releaseDate: YEST,
+      genreTitle: `豆瓣 8.6${"0".repeat(30)} · 剧情`
+    }]);
+    assert.equal(sp.elements.rateBadge.textContent, "豆 8.6");
+    assert.ok(sp.elements.rateBadge.className.includes("is-db"));
+    sp.triggerContent([{
+      id: 980023,
+      type: "tmdb",
+      mediaType: "movie",
+      title: "极小分值屏蔽",
+      posterPath: "https://img.test/p980023.jpg",
+      releaseDate: YEST,
+      genreTitle: "TMDB 0.01 · 剧情"
+    }]);
+    assert.equal(sp.elements.rateBadge.style.display, "none");
+    assert.equal(sp.elements.rateBadge.textContent, "");
 
     // Completed episode (全24集, .is-done)
     sp.triggerLayout(iosLayout1x);
