@@ -1,14 +1,14 @@
-// 私人影院数据模块 (jcc.private.cinema) v1.4.3 · iOS 暗夜极简版
+// 私人影院数据模块 (jcc.private.cinema) v1.4.4 · iOS 暗夜极简版
 // 作者：JCC101
 
 WidgetMetadata = {
   "id": "jcc.private.cinema",
   "title": "私人影院 (iOS)",
-  "description": "作者：JCC101｜v1.4.3 iOS 暗夜极简版：16大精品分类 + 国内五大流媒体平台热榜 + 全局防403豆瓣高命中引擎",
+  "description": "作者：JCC101｜v1.4.4 iOS 暗夜极简版：16大精品分类 + 国内五大流媒体平台热榜 + 全局防403豆瓣高命中引擎",
   "author": "JCC101",
   "site": "https://www.themoviedb.org",
   "icon": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/icon.png",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "requiredVersion": "0.0.1",
   "modules": [
     {
@@ -16,6 +16,7 @@ WidgetMetadata = {
       "title": "首页轮播 · 自选分类",
       "description": "自由选择 17 大片单栏目中的任意一个作为首页顶部轮播图",
       "requiresWebView": false,
+      "cacheDuration": 600,
       "functionName": "homeBanner",
       "params": [
         {
@@ -174,6 +175,7 @@ WidgetMetadata = {
       "title": "本周追更 · 正在热播",
       "description": "过去7天更新与今日/昨日正在热播的新季剧集及番剧（按更新日与开播新鲜度排序）",
       "requiresWebView": false,
+      "cacheDuration": 600,
       "functionName": "weeklyOnAir",
       "params": [
         {
@@ -214,6 +216,7 @@ WidgetMetadata = {
       "title": "高分口碑 · 近期必看",
       "description": "近1年高分必看佳作（严格限定近365天窗口+豆瓣/TMDB高分精选，与轮播共享缓存）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "recentTopRated",
       "params": [
         {
@@ -254,6 +257,7 @@ WidgetMetadata = {
       "title": "海外电影 · 近期热门",
       "description": "全球排除中国大陆的电影（近3月热门 + 最新双轨，IMDb直查破除译名差异）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "overseasMovieLatest",
       "params": [
         {
@@ -290,6 +294,7 @@ WidgetMetadata = {
       "title": "海外剧集 · 近期热门",
       "description": "海外剧集精选（默认全部海外，首页布局限定欧美剧；支持欧美/日韩/日/韩切换，IMDb直查+多季豆瓣评分）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "overseasDramaLatest",
       "params": [
         {
@@ -354,6 +359,7 @@ WidgetMetadata = {
       "title": "日韩剧 · 近期热门",
       "description": "日本与韩国电视剧精选（近3月热门 + 最新双轨，IMDb直查 + 豆瓣当季高覆盖）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "jpKrDramaLatest",
       "params": [
         {
@@ -410,6 +416,7 @@ WidgetMetadata = {
       "title": "国产剧 · 近期热门",
       "description": "中国大陆电视剧（近3月热门 + 最新双轨并行，豆瓣高覆盖 + 双源集数校准）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "cnDramaLatest",
       "params": [
         {
@@ -446,6 +453,7 @@ WidgetMetadata = {
       "title": "国产电影 · 近期热门",
       "description": "中国大陆电影（近3月热门 + 最新上映双轨并行，豆瓣/TMDB明确评分）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "cnMovieLatest",
       "params": [
         {
@@ -482,6 +490,7 @@ WidgetMetadata = {
       "title": "港台影视 · 近期热门",
       "description": "香港与台湾高热度电影及剧集精选（近6月热门 + 最新双轨，豆瓣高覆盖）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "hkTwLatest",
       "params": [
         {
@@ -538,6 +547,7 @@ WidgetMetadata = {
       "title": "海外动漫 · 近期热门",
       "description": "全球排除中国大陆的动画番剧（近3月热门 + 最新双轨，IMDb直查+多季豆瓣评分）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "overseasAnimeLatest",
       "params": [
         {
@@ -590,6 +600,7 @@ WidgetMetadata = {
       "title": "国产动漫 · 近期热门",
       "description": "中国大陆动画番剧（近3月热门 + 最新双轨并行，多季豆瓣评分 + 双源集数）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "cnAnimeLatest",
       "params": [
         {
@@ -626,6 +637,7 @@ WidgetMetadata = {
       "title": "纪录片 · 高分精选",
       "description": "全球高分纪录片与纪实剧集（支持剧集/电影筛选及高分排序）",
       "requiresWebView": false,
+      "cacheDuration": 1800,
       "functionName": "documentaryLatest",
       "params": [
         {
@@ -686,6 +698,7 @@ WidgetMetadata = {
       "title": "国产综艺 · 近期热门",
       "description": "中国大陆真人秀与脱口秀（近3月热门 + 最新双轨并行，多季豆瓣评分 + 最新期数）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "cnVarietyLatest",
       "params": [
         {
@@ -722,6 +735,7 @@ WidgetMetadata = {
       "title": "海外综艺 · 近期热门",
       "description": "韩国/欧美/日本高口碑真人秀与访谈节目（近4月热门 + 最新双轨，完整期数标识）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "overseasVarietyLatest",
       "params": [
         {
@@ -782,6 +796,7 @@ WidgetMetadata = {
       "title": "儿童动画 · 近期热门",
       "description": "全球儿童动画（近3月热门 + 最新双轨并行，多季豆瓣评分与完整集数）",
       "requiresWebView": false,
+      "cacheDuration": 900,
       "functionName": "kidsAnimationLatest",
       "params": [
         {
@@ -818,6 +833,7 @@ WidgetMetadata = {
       "title": "高分经典 · 片荒必看",
       "description": "豆瓣/IMDb/TMDB 高赞历年高分神作（支持按题材筛选与按日轮换片单）",
       "requiresWebView": false,
+      "cacheDuration": 3600,
       "functionName": "classicMasterpieces",
       "params": [
         {
@@ -900,6 +916,7 @@ WidgetMetadata = {
       "title": "即将上线 · 近期定档",
       "description": "未来 30~90 天即将上映的电影与定档开播/回归剧集（按热度与临近定档时间综合排序）",
       "requiresWebView": false,
+      "cacheDuration": 1800,
       "functionName": "upcomingReleases",
       "params": [
         {
@@ -954,6 +971,7 @@ WidgetMetadata = {
       "title": "国内流媒体 · 平台热榜",
       "description": "腾讯视频 / 爱奇艺 / 优酷 / 芒果 TV / 哔哩哔哩实时平台热榜（直连零 Cookie 榜单 + TMDB 同平台热播自动兜底）",
       "requiresWebView": false,
+      "cacheDuration": 600,
       "functionName": "cnPlatformCharts",
       "params": [
         {
@@ -1046,6 +1064,7 @@ const PERSIST_ITEM_PREFIX = "jcc_cinema_db_v2:";
 const PERSIST_BAK_PREFIX = "jcc_cinema_db_v2_bak:";
 const PERSIST_BAK2_PREFIX = "jcc_cinema_db_v2_bak2:";
 const PERSIST_INDEX_KEY = "jcc_cinema_db_v2_idx";
+const PERSIST_PAGE_SEEN_PREFIX = "jcc_cinema_pseen_v1:";
 const PERSIST_VM_SALT = Math.floor(Math.random() * 900) + 1;
 const PERSIST_TTL_MS = 24 * 60 * 60 * 1000;
 const PERSIST_MAX_ENTRIES = 300;
@@ -1061,6 +1080,7 @@ const DOUBAN_POOL_INDEX = new Map();
 const DOUBAN_BATCH_LOADED = new Map();
 const CATEGORY_CACHE = new Map();
 const CATEGORY_PAGE_SEEN = new Map();
+const PERSIST_PAGE_SEEN_SAVE_CHAINS = new Map();
 const IN_FLIGHT = new Map();
 const PERSIST_SCORE_MAP = new Map();
 const PERSIST_PENDING_WRITES = new Map();
@@ -1261,8 +1281,8 @@ function createSemaphore(maxConcurrent, hardLeakCapMs = 30000, defaultQueueWaitM
 // 全局跨分类共享并发闸门：豆瓣全局最多 5 并发（杜绝 48 并发触发 403），TMDB 详情全局最多 14 并发
 const DOUBAN_GATE = createSemaphore(5, 30000, 120000);
 const TMDB_GATE = createSemaphore(14, 30000, 90000);
-// 依赖宿主 reqOpts.timeout (5500ms) 做单请求超时，9s 泄漏上限 + 18s 排队等待适配多平台冷启动并发
-const CN_PLATFORM_SEM = createSemaphore(3, 9000, 18000);
+// 优先由宿主 Widget.http.request 按秒级 timeout 控制单请求超时，30s 泄漏上限 + 18s 排队等待适配多平台冷启动并发
+const CN_PLATFORM_SEM = createSemaphore(3, 30000, 18000);
 
 const EXPLORE_HEADERS = {
   Referer: "https://movie.douban.com/explore",
@@ -1394,6 +1414,51 @@ function promoteJoinedInnerFlights(ownerChildSet) {
   }
 }
 
+const CATEGORY_FLIGHT_STATE = new Map();
+
+function acquireCategoryFlight(flightKey, catTier) {
+  const existingFlight = IN_FLIGHT.has(flightKey);
+  let flightState = CATEGORY_FLIGHT_STATE.get(flightKey);
+  if (flightState && existingFlight) {
+    if (catTier < flightState.tier) {
+      flightState.tier = catTier;
+      if (typeof TMDB_GATE.promote === "function") {
+        TMDB_GATE.promote(flightState.discTag, catTier);
+      }
+      if (typeof DOUBAN_GATE.promote === "function") {
+        DOUBAN_GATE.promote(flightState.warmTag, catTier * 10);
+      }
+      promoteJoinedInnerFlights(flightState.childFlights);
+    }
+    return flightState;
+  }
+  if (!existingFlight) {
+    flightState = {
+      tier: catTier,
+      childFlights: new Set(),
+      discTag: `disc:${flightKey}`,
+      warmTag: `warm:${flightKey}`
+    };
+    CATEGORY_FLIGHT_STATE.set(flightKey, flightState);
+    return flightState;
+  }
+  return {
+    tier: catTier,
+    childFlights: new Set(),
+    discTag: `disc:${flightKey}`,
+    warmTag: `warm:${flightKey}`
+  };
+}
+
+function releaseCategoryFlight(flightKey, flightState) {
+  if (flightState && flightState.childFlights) {
+    flightState.childFlights.clear();
+  }
+  if (CATEGORY_FLIGHT_STATE.get(flightKey) === flightState) {
+    CATEGORY_FLIGHT_STATE.delete(flightKey);
+  }
+}
+
 function dedupeFlight(key, factory) {
   if (IN_FLIGHT.has(key)) return IN_FLIGHT.get(key);
   const p = Promise.resolve().then(factory).finally(() => {
@@ -1415,77 +1480,166 @@ function parseJsonSafe(resp) {
   return (raw && typeof raw === "object") ? raw : null;
 }
 
+function extractHttpStatusFromResp(resp) {
+  if (!resp || typeof resp !== "object") return 0;
+  if (typeof resp.statusCode === "number" && isFinite(resp.statusCode)) return resp.statusCode;
+  if (typeof resp.status === "number" && isFinite(resp.status)) return resp.status;
+  return 0;
+}
+
+function extractHttpStatusFromError(err) {
+  if (!err) return 0;
+  if (typeof err === "object") {
+    const cands = [
+      err.statusCode,
+      err.status,
+      err.response && err.response.statusCode,
+      err.response && err.response.status
+    ];
+    for (const cand of cands) {
+      if (typeof cand === "number" && isFinite(cand) && cand >= 100 && cand <= 599) return cand;
+    }
+  }
+  const msg = (typeof err === "string") ? err : (err && err.message ? String(err.message) : String(err));
+  const m = msg.match(/\bHTTP\s+(\d{3})\b/i);
+  if (m) {
+    const code = parseInt(m[1], 10);
+    if (code >= 100 && code <= 599) return code;
+  }
+  return 0;
+}
+
+function widgetHttpRequest(method, url, body, opts, timeoutMs) {
+  const o = (opts && typeof opts === "object") ? opts : {};
+  const hdrs = o.headers || {};
+  const ms = (typeof timeoutMs === "number" && isFinite(timeoutMs) && timeoutMs > 0) ? timeoutMs : 5500;
+  if (typeof Widget !== "undefined" && Widget.http && typeof Widget.http.request === "function") {
+    const timeoutSec = Math.min(40, Math.max(3, Math.ceil(ms / 1000)));
+    const req = {
+      url,
+      method,
+      headers: hdrs,
+      timeout: timeoutSec,
+      decodable: o.responseType !== "text"
+    };
+    if (o.params && typeof o.params === "object") {
+      req.params = o.params;
+    }
+    if (method === "POST" && body !== undefined && body !== null) {
+      req.data = body;
+    }
+    return Widget.http.request(req);
+  }
+  if (method === "POST") {
+    return Widget.http.post(url, body, { headers: hdrs, timeout: ms });
+  }
+  const getOpts = { headers: hdrs, timeout: ms };
+  if (o.params && typeof o.params === "object") {
+    getOpts.params = o.params;
+  }
+  return Widget.http.get(url, getOpts);
+}
+
 async function doubanRequestRaw(method, url, body, headers, timeoutMs, priority, tag) {
   if (typeof Widget === "undefined" || !Widget.http) {
     return { ok: false, status: 0, data: null, rateLimited: false };
   }
+  const hasReqApi = typeof Widget.http.request === "function";
   if (method === "GET") {
-    if (typeof Widget.http.get !== "function") {
+    if (!hasReqApi && typeof Widget.http.get !== "function") {
       return { ok: false, status: 0, data: null, rateLimited: false };
     }
     if (Date.now() < DOUBAN_GET_BACKOFF_UNTIL) {
       return { ok: false, status: 429, data: null, rateLimited: true };
     }
-  } else if (typeof Widget.http.post !== "function") {
+  } else if (!hasReqApi && typeof Widget.http.post !== "function") {
     return { ok: false, status: 0, data: null, rateLimited: false };
   }
 
-  const ms = timeoutMs || (method === "POST" ? 2200 : 2600);
+  const ms = timeoutMs || (method === "POST" ? 3000 : 2600);
+  const effectiveMs = hasReqApi ? Math.min(40, Math.max(3, Math.ceil(ms / 1000))) * 1000 : ms;
+  const recordRateLimit = (status) => {
+    if (method === "GET") {
+      const now = Date.now();
+      if (now >= DOUBAN_GET_BACKOFF_UNTIL) {
+        DOUBAN_GET_LIMIT_STREAK += 1;
+        DOUBAN_GET_BACKOFF_UNTIL = now + Math.min(120000, 15000 * DOUBAN_GET_LIMIT_STREAK);
+      }
+    }
+    return { ok: false, status, data: null, rateLimited: true };
+  };
   try {
-    const resp = await DOUBAN_GATE(
-      () => {
+    const gateRes = await DOUBAN_GATE(
+      async () => {
         if (method === "GET" && Date.now() < DOUBAN_GET_BACKOFF_UNTIL) {
-          return { __backoffSkipped: true };
+          return { ok: false, status: 429, data: null, rateLimited: true };
         }
-        return method === "POST"
-          ? Widget.http.post(url, body, { headers: headers || FORM_HEADERS, timeout: ms })
-          : Widget.http.get(url, { headers: headers || EXPLORE_HEADERS, timeout: ms });
+        try {
+          const resp = await widgetHttpRequest(
+            method,
+            url,
+            body,
+            { headers: headers || (method === "POST" ? FORM_HEADERS : EXPLORE_HEADERS) },
+            ms
+          );
+          if (!resp) {
+            return { ok: false, status: 0, data: null, rateLimited: false };
+          }
+          const status = extractHttpStatusFromResp(resp);
+          if (status === 403 || status === 429) {
+            return recordRateLimit(status);
+          }
+          const parsed = parseJsonSafe(resp);
+          if (status === 400 || status === 404) {
+            return { ok: false, status, data: parsed, rateLimited: false };
+          }
+          if (status >= 400 || parsed === null) {
+            return { ok: false, status, data: null, rateLimited: false };
+          }
+          if (method === "GET") {
+            DOUBAN_GET_LIMIT_STREAK = 0;
+          }
+          return { ok: true, status, data: parsed, rateLimited: false };
+        } catch (err) {
+          const errStatus = extractHttpStatusFromError(err);
+          if (errStatus === 403 || errStatus === 429) {
+            return recordRateLimit(errStatus);
+          }
+          if (errStatus === 400 || errStatus === 404) {
+            return { ok: false, status: errStatus, data: null, rateLimited: false };
+          }
+          return { ok: false, status: errStatus, data: null, rateLimited: false };
+        }
       },
-      ms + 300,
+      effectiveMs + 500,
       null,
       priority,
       tag
     );
-    if (resp && resp.__backoffSkipped) {
-      return { ok: false, status: 429, data: null, rateLimited: true };
-    }
-    if (!resp) {
+    if (!gateRes) {
       return { ok: false, status: 0, data: null, rateLimited: false };
     }
-    const status = typeof resp.status === "number" ? resp.status : 0;
-    if (status === 403 || status === 429) {
-      if (method === "GET") {
-        const now = Date.now();
-        if (now >= DOUBAN_GET_BACKOFF_UNTIL) {
-          DOUBAN_GET_LIMIT_STREAK += 1;
-          DOUBAN_GET_BACKOFF_UNTIL = now + Math.min(120000, 15000 * DOUBAN_GET_LIMIT_STREAK);
-        }
-      }
-      return { ok: false, status, data: null, rateLimited: true };
-    }
-    const parsed = parseJsonSafe(resp);
-    if (status === 400 || status === 404) {
-      return { ok: false, status, data: parsed, rateLimited: false };
-    }
-    if (status >= 400 || parsed === null) {
-      return { ok: false, status, data: null, rateLimited: false };
-    }
-    if (method === "GET") {
-      DOUBAN_GET_LIMIT_STREAK = 0;
-    }
-    return { ok: true, status, data: parsed, rateLimited: false };
+    return gateRes;
   } catch (e) {
     return { ok: false, status: 0, data: null, rateLimited: false };
   }
 }
 
-async function doubanGetJson(url, headers, timeoutMs, priority) {
-  const res = await doubanRequestRaw("GET", url, null, headers, timeoutMs, priority);
+async function doubanGetJson(url, headers, timeoutMs, priority, tag) {
+  const res = await doubanRequestRaw("GET", url, null, headers, timeoutMs, priority, tag);
   return res.ok ? res.data : null;
 }
 
 const IS_TVOS = (typeof PLATFORM_TARGET !== "undefined" && PLATFORM_TARGET === "tvos");
 const LOG_PREFIX = IS_TVOS ? "[jcc.private.cinema.tv]" : "[jcc.private.cinema]";
+let LAST_TMDB_ERROR = { msg: "", ts: 0 };
+
+function formatUpstreamFailMessage(prefix) {
+  if (LAST_TMDB_ERROR.msg && (Date.now() - LAST_TMDB_ERROR.ts) < 15000) {
+    return `${prefix}: ${LAST_TMDB_ERROR.msg}`;
+  }
+  return prefix;
+}
 
 async function tmdbGetSafe(path, params, timeoutMs, priority, tag) {
   const ms = timeoutMs || 3800;
@@ -1493,6 +1647,7 @@ async function tmdbGetSafe(path, params, timeoutMs, priority, tag) {
   try {
     return await TMDB_GATE(() => Widget.tmdb.get(cleanPath, { params }), ms, null, priority, tag);
   } catch (e) {
+    LAST_TMDB_ERROR = { msg: (e && e.message) ? String(e.message) : String(e || "unknown"), ts: Date.now() };
     return null;
   }
 }
@@ -1808,6 +1963,22 @@ function hasConflictingPartOrSequel(candTitle, queryTitle) {
   return false;
 }
 
+function hasMultiEpisodeMarker(rawEpVal, extraText) {
+  if (rawEpVal !== undefined && rawEpVal !== null && rawEpVal !== "") {
+    const s = String(rawEpVal).trim();
+    if (/^\d+$/.test(s)) {
+      const n = parseInt(s, 10);
+      if (!isNaN(n) && n > 1) return true;
+    }
+  }
+  const txt = [rawEpVal, extraText].filter((x) => x !== undefined && x !== null && x !== "").join(" ");
+  if (!txt) return false;
+  const mUnit = txt.match(/(\d+)\s*[集期]/);
+  if (mUnit && parseInt(mUnit[1], 10) > 1) return true;
+  const ep = parseDoubanEpisodesText(txt);
+  return !!((ep.totalEp && ep.totalEp > 1) || (ep.airedEp && ep.airedEp > 1));
+}
+
 function hasSeasonMarker(str) {
   return extractTitleSeasonNums(str).length > 0;
 }
@@ -1903,7 +2074,8 @@ async function mapWithConcurrency(list, limit, worker) {
 
 async function fetchDiscoverTracked(mediaType, queryParams, priority, tag) {
   const endpoint = mediaType === "tv" ? "discover/tv" : "discover/movie";
-  const prio = (typeof priority === "number" && isFinite(priority)) ? priority : 0;
+  const prioVal = typeof priority === "function" ? priority() : priority;
+  const prio = (typeof prioVal === "number" && isFinite(prioVal)) ? prioVal : 0;
   const resp = await tmdbGetSafe(endpoint, queryParams, 4200, prio, tag);
   if (!resp || !Array.isArray(resp.results)) {
     return { ok: false, results: [] };
@@ -1924,6 +2096,7 @@ function parseDoubanEpisodesText(text) {
   if (!text) return out;
   const s = String(text);
 
+  const hasNegFinish = /(?:未|尚未|暂未|还未|没|没有|非|不)\s*完结|连载中|更新中/.test(s);
   const mUpd = s.match(/(?:更新至|更至)\s*第?\s*(\d+)\s*(?:集|期)/);
   if (mUpd) out.airedEp = parseInt(mUpd[1], 10);
 
@@ -1931,12 +2104,17 @@ function parseDoubanEpisodesText(text) {
   if (mFull) {
     const n = parseInt(mFull[1], 10);
     out.totalEp = n;
-    out.airedEp = Math.max(out.airedEp || 0, n);
-    out.isFinished = true;
+    if (!hasNegFinish && !(out.airedEp && out.airedEp < n)) {
+      out.airedEp = Math.max(out.airedEp || 0, n);
+      out.isFinished = true;
+    }
   }
   const mTotal = s.match(/共\s*(\d+)\s*(?:集|期)/);
   if (mTotal && !out.totalEp) out.totalEp = parseInt(mTotal[1], 10);
-  if (/已完结|完结/.test(s)) out.isFinished = true;
+  const sWithoutNeg = s.replace(/(?:未|尚未|暂未|还未|没|没有|非|不)\s*完结/g, "");
+  if (!hasNegFinish && /(?:已)?完结/.test(sWithoutNeg) && !(out.airedEp && out.totalEp && out.airedEp < out.totalEp)) {
+    out.isFinished = true;
+  }
   return out;
 }
 
@@ -1966,6 +2144,22 @@ function isOrigTitleCompatible(aNorm, bNorm, aRaw, bRaw, mediaType) {
   const bBase = normalizeBase(bSrc);
   if (aBase && bBase && aBase === bBase) return true;
   return false;
+}
+
+function hasMultiEpisodeMarker(rawEpVal, extraText) {
+  if (rawEpVal !== undefined && rawEpVal !== null && rawEpVal !== "") {
+    const s = String(rawEpVal).trim();
+    if (/^\d+$/.test(s)) {
+      const n = parseInt(s, 10);
+      if (!isNaN(n) && n > 1) return true;
+    }
+  }
+  const txt = [rawEpVal, extraText].filter((x) => x !== undefined && x !== null && x !== "").join(" ");
+  if (!txt) return false;
+  const mUnit = txt.match(/(\d+)\s*[集期]/);
+  if (mUnit && parseInt(mUnit[1], 10) > 1) return true;
+  const ep = parseDoubanEpisodesText(txt);
+  return !!((ep.totalEp && ep.totalEp > 1) || (ep.airedEp && ep.airedEp > 1));
 }
 
 function upsertDoubanPool(title, origTitle, mediaType, record, opts) {
@@ -2328,11 +2522,11 @@ async function fetchDoubanExploreBatch(mediaType, tag, sortCode, opts) {
   const ts = DOUBAN_BATCH_LOADED.get(batchKey);
   if (ts && (Date.now() - ts) < CACHE_TTL_MS) return;
 
-  const reqPrio = (opts && typeof opts.priority === "number") ? opts.priority : undefined;
   const isCnPool = !!(opts && opts.isCnPool);
+  registerFlightCaller(batchKey, opts && opts.priority, DOUBAN_GATE, opts && opts.childFlights);
   return dedupeFlight(batchKey, async () => {
     const url = `https://m.douban.com/rexxar/api/v2/${kind}/recommend?refresh=0&start=0&count=50&selected_categories=%7B%7D&uncollect=false&tags=${encodeURIComponent(tag)}&sort=${encodeURIComponent(sort)}`;
-    const data = await doubanGetJson(url, EXPLORE_HEADERS, 2500, reqPrio);
+    const data = await doubanGetJson(url, EXPLORE_HEADERS, 2500, readFlightPriority(batchKey, 30), batchKey);
     const list = (data && Array.isArray(data.items)) ? data.items : [];
     if (list.length > 0) {
       DOUBAN_BATCH_LOADED.set(batchKey, Date.now());
@@ -2362,11 +2556,11 @@ async function fetchDoubanCollectionBatch(collectionId, mediaType, opts) {
   const ts = DOUBAN_BATCH_LOADED.get(batchKey);
   if (ts && (Date.now() - ts) < CACHE_TTL_MS) return;
 
-  const reqPrio = (opts && typeof opts.priority === "number") ? opts.priority : undefined;
   const isCnPool = !!(opts && opts.isCnPool);
+  registerFlightCaller(batchKey, opts && opts.priority, DOUBAN_GATE, opts && opts.childFlights);
   return dedupeFlight(batchKey, async () => {
     const url = `https://m.douban.com/rexxar/api/v2/subject_collection/${encodeURIComponent(collectionId)}/items?start=0&count=50`;
-    const data = await doubanGetJson(url, MOBILE_HEADERS, 2500, reqPrio);
+    const data = await doubanGetJson(url, MOBILE_HEADERS, 2500, readFlightPriority(batchKey, 30), batchKey);
     const list = (data && Array.isArray(data.subject_collection_items)) ? data.subject_collection_items : [];
     if (list.length > 0) {
       DOUBAN_BATCH_LOADED.set(batchKey, Date.now());
@@ -2397,11 +2591,11 @@ async function fetchDoubanSearchSubjectsBatch(mediaType, tag, opts) {
   const ts = DOUBAN_BATCH_LOADED.get(batchKey);
   if (ts && (Date.now() - ts) < CACHE_TTL_MS) return;
 
-  const reqPrio = (opts && typeof opts.priority === "number") ? opts.priority : undefined;
   const isCnPool = !!(opts && opts.isCnPool);
+  registerFlightCaller(batchKey, opts && opts.priority, DOUBAN_GATE, opts && opts.childFlights);
   return dedupeFlight(batchKey, async () => {
     const url = `https://movie.douban.com/j/search_subjects?type=${type}&tag=${encodeURIComponent(tag)}&sort=recommend&page_limit=50&page_start=0`;
-    const data = await doubanGetJson(url, EXPLORE_HEADERS, 2500, reqPrio);
+    const data = await doubanGetJson(url, EXPLORE_HEADERS, 2500, readFlightPriority(batchKey, 30), batchKey);
     const list = (data && Array.isArray(data.subjects)) ? data.subjects : [];
     if (list.length > 0) {
       DOUBAN_BATCH_LOADED.set(batchKey, Date.now());
@@ -2424,172 +2618,178 @@ async function fetchDoubanSearchSubjectsBatch(mediaType, tag, opts) {
   });
 }
 
-async function warmDoubanPoolForCategory(catKey, region, warmPriority) {
-  const prio = (typeof warmPriority === "number" && isFinite(warmPriority)) ? warmPriority : 30;
+async function warmDoubanPoolForCategory(catKey, region, warmPriority, childFlights) {
+  const prio = (typeof warmPriority === "function" || (typeof warmPriority === "number" && isFinite(warmPriority)))
+    ? warmPriority
+    : 30;
+  const cSet = childFlights || null;
+  const wExp = (mt, tag, sortCode, extra) => fetchDoubanExploreBatch(mt, tag, sortCode, Object.assign({ priority: prio, childFlights: cSet }, extra));
+  const wCol = (cid, mt, extra) => fetchDoubanCollectionBatch(cid, mt, Object.assign({ priority: prio, childFlights: cSet }, extra));
+  const wSs = (mt, tag, extra) => fetchDoubanSearchSubjectsBatch(mt, tag, Object.assign({ priority: prio, childFlights: cSet }, extra));
   const tasks = [];
   switch (catKey) {
     case "cnDrama":
       tasks.push(
-        fetchDoubanExploreBatch("tv", "华语", "T", { priority: prio, isCnPool: true }),
-        fetchDoubanCollectionBatch("tv_domestic", "tv", { priority: prio, isCnPool: true }),
-        fetchDoubanCollectionBatch("tv_hot", "tv", { priority: prio })
+        wExp("tv", "华语", "T", { isCnPool: true }),
+        wCol("tv_domestic", "tv", { isCnPool: true }),
+        wCol("tv_hot", "tv")
       );
       break;
     case "cnVariety":
       tasks.push(
-        fetchDoubanExploreBatch("tv", "综艺,华语", "T", { priority: prio, isCnPool: true }),
-        fetchDoubanCollectionBatch("tv_variety_show", "tv", { priority: prio }),
-        fetchDoubanCollectionBatch("show_domestic", "tv", { priority: prio, isCnPool: true }),
-        fetchDoubanSearchSubjectsBatch("tv", "综艺", { priority: prio })
+        wExp("tv", "综艺,华语", "T", { isCnPool: true }),
+        wCol("tv_variety_show", "tv"),
+        wCol("show_domestic", "tv", { isCnPool: true }),
+        wSs("tv", "综艺")
       );
       break;
     case "cnAnime":
       tasks.push(
-        fetchDoubanExploreBatch("tv", "动画,华语", "T", { priority: prio, isCnPool: true }),
-        fetchDoubanExploreBatch("tv", "动画,华语", "U", { priority: prio, isCnPool: true }),
-        fetchDoubanCollectionBatch("tv_animation", "tv", { priority: prio })
+        wExp("tv", "动画,华语", "T", { isCnPool: true }),
+        wExp("tv", "动画,华语", "U", { isCnPool: true }),
+        wCol("tv_animation", "tv")
       );
       break;
     case "kidsAnimation":
       tasks.push(
-        fetchDoubanExploreBatch("tv", "动画", "T", { priority: prio }),
-        fetchDoubanExploreBatch("tv", "动画,欧美", "U", { priority: prio }),
-        fetchDoubanCollectionBatch("tv_animation", "tv", { priority: prio })
+        wExp("tv", "动画", "T"),
+        wExp("tv", "动画,欧美", "U"),
+        wCol("tv_animation", "tv")
       );
       break;
     case "cnMovie":
       tasks.push(
-        fetchDoubanExploreBatch("movie", "华语", "T", { priority: prio, isCnPool: true }),
-        fetchDoubanCollectionBatch("movie_showing", "movie", { priority: prio }),
-        fetchDoubanCollectionBatch("movie_hot_gaia", "movie", { priority: prio }),
-        fetchDoubanSearchSubjectsBatch("movie", "华语", { priority: prio, isCnPool: true })
+        wExp("movie", "华语", "T", { isCnPool: true }),
+        wCol("movie_showing", "movie"),
+        wCol("movie_hot_gaia", "movie"),
+        wSs("movie", "华语", { isCnPool: true })
       );
       break;
     case "overseasDrama":
       if (region === "western") {
         tasks.push(
-          fetchDoubanExploreBatch("tv", "欧美", "T", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_american", "tv", { priority: prio })
+          wExp("tv", "欧美", "T"),
+          wCol("tv_american", "tv")
         );
       } else if (region === "jpkr") {
         tasks.push(
-          fetchDoubanCollectionBatch("tv_korean", "tv", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_japanese", "tv", { priority: prio })
+          wCol("tv_korean", "tv"),
+          wCol("tv_japanese", "tv")
         );
       } else if (region === "jp") {
         tasks.push(
-          fetchDoubanExploreBatch("tv", "日本", "T", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_japanese", "tv", { priority: prio })
+          wExp("tv", "日本", "T"),
+          wCol("tv_japanese", "tv")
         );
       } else if (region === "kr") {
         tasks.push(
-          fetchDoubanExploreBatch("tv", "韩国", "T", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_korean", "tv", { priority: prio })
+          wExp("tv", "韩国", "T"),
+          wCol("tv_korean", "tv")
         );
       } else {
         tasks.push(
-          fetchDoubanExploreBatch("tv", "欧美", "T", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_american", "tv", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_korean", "tv", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_japanese", "tv", { priority: prio })
+          wExp("tv", "欧美", "T"),
+          wCol("tv_american", "tv"),
+          wCol("tv_korean", "tv"),
+          wCol("tv_japanese", "tv")
         );
       }
       break;
     case "jpKrDrama":
       if (region === "jp") {
         tasks.push(
-          fetchDoubanExploreBatch("tv", "日本", "T", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_japanese", "tv", { priority: prio })
+          wExp("tv", "日本", "T"),
+          wCol("tv_japanese", "tv")
         );
       } else if (region === "kr") {
         tasks.push(
-          fetchDoubanExploreBatch("tv", "韩国", "T", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_korean", "tv", { priority: prio })
+          wExp("tv", "韩国", "T"),
+          wCol("tv_korean", "tv")
         );
       } else {
         tasks.push(
-          fetchDoubanCollectionBatch("tv_korean", "tv", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_japanese", "tv", { priority: prio })
+          wCol("tv_korean", "tv"),
+          wCol("tv_japanese", "tv")
         );
       }
       break;
     case "weeklyOnAir":
       tasks.push(
-        fetchDoubanCollectionBatch("tv_hot", "tv", { priority: prio }),
-        fetchDoubanCollectionBatch("tv_domestic", "tv", { priority: prio, isCnPool: true }),
-        fetchDoubanCollectionBatch("tv_american", "tv", { priority: prio }),
-        fetchDoubanCollectionBatch("tv_animation", "tv", { priority: prio })
+        wCol("tv_hot", "tv"),
+        wCol("tv_domestic", "tv", { isCnPool: true }),
+        wCol("tv_american", "tv"),
+        wCol("tv_animation", "tv")
       );
       break;
     case "recentTopRated":
       tasks.push(
-        fetchDoubanCollectionBatch("movie_hot_gaia", "movie", { priority: prio }),
-        fetchDoubanCollectionBatch("tv_hot", "tv", { priority: prio }),
-        fetchDoubanCollectionBatch("movie_latest", "movie", { priority: prio })
+        wCol("movie_hot_gaia", "movie"),
+        wCol("tv_hot", "tv"),
+        wCol("movie_latest", "movie")
       );
       break;
     case "hkTw":
       tasks.push(
-        fetchDoubanExploreBatch("movie", "香港", "T", { priority: prio }),
-        fetchDoubanExploreBatch("movie", "台湾", "T", { priority: prio }),
-        fetchDoubanExploreBatch("tv", "台湾", "T", { priority: prio })
+        wExp("movie", "香港", "T"),
+        wExp("movie", "台湾", "T"),
+        wExp("tv", "台湾", "T")
       );
       break;
     case "overseasVariety":
       if (region === "western") {
         tasks.push(
-          fetchDoubanExploreBatch("tv", "综艺,欧美", "T", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_variety_show", "tv", { priority: prio })
+          wExp("tv", "综艺,欧美", "T"),
+          wCol("tv_variety_show", "tv")
         );
       } else if (region === "jp") {
         tasks.push(
-          fetchDoubanExploreBatch("tv", "综艺,日本", "T", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_variety_show", "tv", { priority: prio })
+          wExp("tv", "综艺,日本", "T"),
+          wCol("tv_variety_show", "tv")
         );
       } else if (region === "kr") {
         tasks.push(
-          fetchDoubanExploreBatch("tv", "综艺,韩国", "T", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_variety_show", "tv", { priority: prio })
+          wExp("tv", "综艺,韩国", "T"),
+          wCol("tv_variety_show", "tv")
         );
       } else {
         tasks.push(
-          fetchDoubanExploreBatch("tv", "综艺,韩国", "T", { priority: prio }),
-          fetchDoubanExploreBatch("tv", "综艺,欧美", "T", { priority: prio }),
-          fetchDoubanCollectionBatch("tv_variety_show", "tv", { priority: prio })
+          wExp("tv", "综艺,韩国", "T"),
+          wExp("tv", "综艺,欧美", "T"),
+          wCol("tv_variety_show", "tv")
         );
       }
       break;
     case "classicMasterpieces":
       tasks.push(
-        fetchDoubanCollectionBatch("movie_top250", "movie", { priority: prio }),
-        fetchDoubanCollectionBatch("tv_hot", "tv", { priority: prio })
+        wCol("movie_top250", "movie"),
+        wCol("tv_hot", "tv")
       );
       break;
     case "upcoming":
       break;
     case "overseasMovie":
       tasks.push(
-        fetchDoubanExploreBatch("movie", "欧美", "T", { priority: prio }),
-        fetchDoubanExploreBatch("movie", "韩国", "T", { priority: prio }),
-        fetchDoubanExploreBatch("movie", "日本", "T", { priority: prio }),
-        fetchDoubanCollectionBatch("movie_latest", "movie", { priority: prio }),
-        fetchDoubanCollectionBatch("movie_hot_gaia", "movie", { priority: prio })
+        wExp("movie", "欧美", "T"),
+        wExp("movie", "韩国", "T"),
+        wExp("movie", "日本", "T"),
+        wCol("movie_latest", "movie"),
+        wCol("movie_hot_gaia", "movie")
       );
       break;
     case "overseasAnime":
       tasks.push(
-        fetchDoubanExploreBatch("tv", "动画,日本", "T", { priority: prio }),
-        fetchDoubanExploreBatch("tv", "动画,日本", "U", { priority: prio }),
-        fetchDoubanCollectionBatch("tv_animation", "tv", { priority: prio }),
-        fetchDoubanSearchSubjectsBatch("tv", "日本动画", { priority: prio })
+        wExp("tv", "动画,日本", "T"),
+        wExp("tv", "动画,日本", "U"),
+        wCol("tv_animation", "tv"),
+        wSs("tv", "日本动画")
       );
       break;
     case "documentary":
       tasks.push(
-        fetchDoubanExploreBatch("tv", "纪录片", "T", { priority: prio }),
-        fetchDoubanExploreBatch("movie", "纪录片", "T", { priority: prio }),
-        fetchDoubanCollectionBatch("tv_documentary", "tv", { priority: prio }),
-        fetchDoubanSearchSubjectsBatch("movie", "纪录片", { priority: prio })
+        wExp("tv", "纪录片", "T"),
+        wExp("movie", "纪录片", "T"),
+        wCol("tv_documentary", "tv"),
+        wSs("movie", "纪录片")
       );
       break;
     default:
@@ -2632,6 +2832,13 @@ async function fetchDoubanDetailBySubjectId(subjectId, mediaType, opts) {
   let hadSubError = false;
   let subjectTitle = "";
   let subjectOrigTitle = "";
+  let subjectSubTitle = "";
+  const subjectOrigTitles = [];
+  const subjectSubTitles = [];
+  const pushUniqueStr = (arr, val) => {
+    const s = safeTrimString(val);
+    if (s && arr.indexOf(s) === -1) arr.push(s);
+  };
   const epParsed = { airedEp: null, totalEp: null, isFinished: false };
 
   const absRaw = await doubanRequestRaw(
@@ -2651,7 +2858,10 @@ async function fetchDoubanDetailBySubjectId(subjectId, mediaType, opts) {
   if (sub) {
     hadValidResp = true;
     if (sub.title) subjectTitle = String(sub.title);
-    if (sub.original_title) subjectOrigTitle = String(sub.original_title);
+    pushUniqueStr(subjectOrigTitles, sub.original_title);
+    pushUniqueStr(subjectSubTitles, sub.sub_title);
+    subjectOrigTitle = subjectOrigTitles[0] || "";
+    subjectSubTitle = subjectSubTitles[0] || "";
     const rNum = sub.rate ? parseFloat(sub.rate) : NaN;
     if (!isNaN(rNum) && isFinite(rNum) && rNum > 0 && rNum <= 10) score = Number(rNum.toFixed(1));
     if (sub.episodes_count) {
@@ -2698,7 +2908,10 @@ async function fetchDoubanDetailBySubjectId(subjectId, mediaType, opts) {
     } else {
       hadValidResp = true;
       if (!subjectTitle && dData.title) subjectTitle = String(dData.title);
-      if (!subjectOrigTitle && dData.original_title) subjectOrigTitle = String(dData.original_title);
+      pushUniqueStr(subjectOrigTitles, dData.original_title);
+      pushUniqueStr(subjectSubTitles, dData.sub_title);
+      if (!subjectOrigTitle && subjectOrigTitles.length > 0) subjectOrigTitle = subjectOrigTitles[0];
+      if (!subjectSubTitle && subjectSubTitles.length > 0) subjectSubTitle = subjectSubTitles[0];
       if (!score && dData.rating && typeof dData.rating.value === "number" && isFinite(dData.rating.value) && dData.rating.value > 0 && dData.rating.value <= 10) {
         if (isReliableDoubanCount(dData.rating.count)) score = Number(dData.rating.value.toFixed(1));
       }
@@ -2715,17 +2928,39 @@ async function fetchDoubanDetailBySubjectId(subjectId, mediaType, opts) {
   }
 
   if (!score && !epParsed.airedEp && !epParsed.totalEp && !epParsed.isFinished) {
-    if (hadSubError) return null;
-    return hadValidResp ? { title: subjectTitle, origTitle: subjectOrigTitle, score: null, airedEp: null, totalEp: null, isFinished: false, confirmedEmpty: true } : null;
+    if (hadSubError) {
+      if ((opts && opts.preserveEvidence) && hadValidResp && (subjectTitle || subjectOrigTitles.length > 0 || subjectSubTitles.length > 0)) {
+        return {
+          title: subjectTitle,
+          origTitle: subjectOrigTitle,
+          subTitle: subjectSubTitle,
+          origTitles: subjectOrigTitles,
+          subTitles: subjectSubTitles,
+          score: null,
+          airedEp: null,
+          totalEp: null,
+          isFinished: false,
+          confirmedEmpty: false,
+          partialError: true,
+          hadSubError: true
+        };
+      }
+      return null;
+    }
+    return hadValidResp ? { title: subjectTitle, origTitle: subjectOrigTitle, subTitle: subjectSubTitle, origTitles: subjectOrigTitles, subTitles: subjectSubTitles, score: null, airedEp: null, totalEp: null, isFinished: false, confirmedEmpty: true, hadSubError: false } : null;
   }
   return {
     title: subjectTitle,
     origTitle: subjectOrigTitle,
+    subTitle: subjectSubTitle,
+    origTitles: subjectOrigTitles,
+    subTitles: subjectSubTitles,
     score: score,
     airedEp: epParsed.airedEp,
     totalEp: epParsed.totalEp,
     isFinished: epParsed.isFinished,
-    confirmedEmpty: false
+    confirmedEmpty: false,
+    hadSubError: hadSubError
   };
 }
 
@@ -2742,13 +2977,29 @@ async function fetchDoubanByImdbDirect(imdbId, mediaType, seasonNum, tmdbTitle, 
     : ((mediaType === "movie")
         ? (extractTitlePartNums(tmdbTitle).length > 0 || extractTitleSeasonNums(tmdbTitle).length > 0)
         : (extractTitlePartNums(tmdbTitle).length > 0));
-  const detailOpts = needOrigTitle ? Object.assign({}, opts, { needOrigTitle: true }) : opts;
+  const targetTitle = safeTrimString(opts && opts.targetTitle);
+  const targetOrig = safeTrimString(opts && opts.targetOrig);
+  const rejectedIds = (opts && opts.rejectedIds instanceof Set) ? opts.rejectedIds : null;
+  const hasDistinctTargetOrig = !!(targetOrig && normalizeStrict(targetOrig) && normalizeStrict(targetOrig) !== normalizeStrict(targetTitle));
+  const qTargetOrigNorm = targetOrig ? normalizeStrict(targetOrig) : "";
+  const isTargetOrigVerified = (origVal, subVal) => {
+    if (!hasDistinctTargetOrig) return true;
+    for (const cf of [origVal, subVal]) {
+      const cfRaw = safeTrimString(cf);
+      const cfNorm = normalizeStrict(cfRaw);
+      if (cfNorm && isOrigTitleCompatible(cfNorm, qTargetOrigNorm, cfRaw, targetOrig, mediaType)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  const detailOpts = Object.assign({}, opts, needOrigTitle ? { needOrigTitle: true, preserveEvidence: true } : { preserveEvidence: true });
   let hadPostError = false;
   let hadRejectedPost = false;
 
   if (Date.now() >= IMDB_POST_CIRCUIT_UNTIL) {
     const url = `https://api.douban.com/v2/movie/imdb/${encodeURIComponent(imdbId)}?apikey=${DOUBAN_API_KEY}`;
-    const raw = await doubanRequestRaw("POST", url, `apikey=${DOUBAN_API_KEY}`, FORM_HEADERS, 2200, readPrio(), tag);
+    const raw = await doubanRequestRaw("POST", url, `apikey=${DOUBAN_API_KEY}`, FORM_HEADERS, 3000, readPrio(), tag);
     const data = raw.data;
     const isNotFound = raw.status === 404 || (data && (data.code === 5000 || /not_found/i.test(String(data.msg || ""))));
     const isAuthOrRateErr = !!(data && (data.code === 104 || data.code === 112 || data.code === 1998));
@@ -2770,9 +3021,14 @@ async function fetchDoubanByImdbDirect(imdbId, mediaType, seasonNum, tmdbTitle, 
         const ec = parseInt(String(data.attrs.episodes[0]), 10);
         if (!isNaN(ec) && ec > 0) totalEp = ec;
       }
+      const idStr = String(data.id || data.alt || "");
+      const mId = idStr.match(/(\d{6,10})/);
       const postTitle = [data.title, data.original_title, data.alt_title, data.sub_title].filter(Boolean).join(" ");
       const postEv = evalImdbCandidate(mediaType, seasonNum, postTitle, tmdbTitle, true);
-      if (postEv.reject) {
+      const postOrigConflict = hasConflictingDoubanOrigTitle(data.title, data.original_title, data.sub_title, targetTitle, targetOrig, mediaType);
+      const postEpConflict = (mediaType === "movie" && hasMultiEpisodeMarker(totalEp));
+      if (postEv.reject || postOrigConflict || postEpConflict) {
+        if (rejectedIds && mId) rejectedIds.add(String(mId[1]));
         hadRejectedPost = true;
       } else if (score) {
         return {
@@ -2784,17 +3040,27 @@ async function fetchDoubanByImdbDirect(imdbId, mediaType, seasonNum, tmdbTitle, 
           scoreExactSeason: postEv.exact
         };
       } else {
-        const idStr = String(data.id || data.alt || "");
-        const mId = idStr.match(/(\d{6,10})/);
         if (mId) {
-          const detail = await fetchDoubanDetailBySubjectId(mId[1], mediaType, detailOpts);
+          const postNeedOrig = needOrigTitle || (hasDistinctTargetOrig && !isTargetOrigVerified(data.original_title, data.sub_title) && (mediaType === "movie" || normalizeStrict(targetTitle).length <= 4));
+          const postDetailOpts = postNeedOrig ? Object.assign({}, detailOpts, { needOrigTitle: true }) : detailOpts;
+          const detail = await fetchDoubanDetailBySubjectId(mId[1], mediaType, postDetailOpts);
           if (!detail) {
             hadPostError = true;
-          } else if (detail.score) {
+          } else {
+            const postDetOrigs = [data.original_title].concat(detail.origTitles || (detail.origTitle ? [detail.origTitle] : [])).filter(Boolean);
+            const postDetSubs = [data.sub_title].concat(detail.subTitles || (detail.subTitle ? [detail.subTitle] : [])).filter(Boolean);
             const detTitle = detail.title || data.title || data.alt_title || "";
-            const detEvalTitle = [detail.title, detail.origTitle, postTitle].filter(Boolean).join(" ");
+            const detEvalTitle = [detail.title, postTitle].concat(postDetOrigs, postDetSubs).filter(Boolean).join(" ");
             const detEv = evalImdbCandidate(mediaType, seasonNum, detEvalTitle, tmdbTitle, true);
-            if (!detEv.reject) {
+            const detOrigConflict = hasConflictingDoubanOrigTitle(detTitle, postDetOrigs, postDetSubs, targetTitle, targetOrig, mediaType);
+            const detEpConflict = (mediaType === "movie" && (hasMultiEpisodeMarker(detail.totalEp) || hasMultiEpisodeMarker(detail.airedEp)));
+            if (detail.partialError || detail.hadSubError) {
+              hadPostError = true;
+            }
+            if (detEv.reject || detOrigConflict || detEpConflict) {
+              if (rejectedIds) rejectedIds.add(String(mId[1]));
+              hadRejectedPost = true;
+            } else if (!detail.partialError && detail.score) {
               return {
                 title: detTitle,
                 origTitle: detail.origTitle || "",
@@ -2807,7 +3073,6 @@ async function fetchDoubanByImdbDirect(imdbId, mediaType, seasonNum, tmdbTitle, 
                 confirmedEmpty: false
               };
             }
-            hadRejectedPost = true;
           }
         }
       }
@@ -2834,27 +3099,70 @@ async function fetchDoubanByImdbDirect(imdbId, mediaType, seasonNum, tmdbTitle, 
   const suggestList = suggestRaw.ok && Array.isArray(suggestRaw.data) ? suggestRaw.data : null;
   if (suggestList && suggestList.length > 0) {
     const validSuggests = [];
+    const seenSuggestIds = new Set();
+    const localRejectedIds = new Set(rejectedIds ? Array.from(rejectedIds, String) : []);
     let sawConfirmedReject = hadRejectedPost;
+    let sawConfirmedEmpty = false;
+    let hadSuggestDetailErr = false;
+    for (const s of suggestList) {
+      if (!s || !s.id) continue;
+      const sid = String(s.id);
+      const sugEvalTitle = [s.title, s.original_title, s.sub_title].filter(Boolean).join(" ");
+      const ev = evalImdbCandidate(mediaType, seasonNum, sugEvalTitle, tmdbTitle, true);
+      const sugOrigConflict = hasConflictingDoubanOrigTitle(s.title || "", s.original_title, s.sub_title, targetTitle, targetOrig, mediaType);
+      const sugEpConflict = (mediaType === "movie" && hasMultiEpisodeMarker(s.episode));
+      if (ev.reject || sugOrigConflict || sugEpConflict) {
+        localRejectedIds.add(sid);
+        if (rejectedIds) rejectedIds.add(sid);
+        sawConfirmedReject = true;
+      }
+    }
     for (let i = 0; i < Math.min(suggestList.length, 3); i++) {
       const s = suggestList[i];
       if (!s || !s.id) continue;
-      const sugEvalTitle = [s.title, s.sub_title].filter(Boolean).join(" ");
-      const ev = evalImdbCandidate(mediaType, seasonNum, sugEvalTitle, tmdbTitle, true);
-      if (ev.reject) {
+      const sid = String(s.id);
+      if (localRejectedIds.has(sid) || (rejectedIds && rejectedIds.has(sid))) {
         sawConfirmedReject = true;
         continue;
       }
-      validSuggests.push({ s, exact: ev.exact });
+      if (seenSuggestIds.has(sid)) continue;
+      seenSuggestIds.add(sid);
+      const sugEvalTitle = [s.title, s.original_title, s.sub_title].filter(Boolean).join(" ");
+      const ev = evalImdbCandidate(mediaType, seasonNum, sugEvalTitle, tmdbTitle, true);
+      validSuggests.push({ s, exact: ev.exact, origVerified: isTargetOrigVerified(s.original_title, s.sub_title) });
     }
     validSuggests.sort((a, b) => (a.exact === b.exact ? 0 : (a.exact ? -1 : 1)));
     for (let vi = 0; vi < Math.min(validSuggests.length, 2); vi++) {
-      const cand = validSuggests[vi].s;
-      const detail = await fetchDoubanDetailBySubjectId(String(cand.id), mediaType, detailOpts);
-      if (!detail) continue;
-      const finalEvalTitle = [detail.title, detail.origTitle, cand.title, cand.sub_title].filter(Boolean).join(" ");
-      const finalEv = evalImdbCandidate(mediaType, seasonNum, finalEvalTitle, tmdbTitle, true);
-      if (finalEv.reject) {
+      const entry = validSuggests[vi];
+      const cand = entry.s;
+      const cid = String(cand.id);
+      if (localRejectedIds.has(cid) || (rejectedIds && rejectedIds.has(cid))) {
         sawConfirmedReject = true;
+        continue;
+      }
+      const candNeedOrig = needOrigTitle || (hasDistinctTargetOrig && !entry.origVerified && (mediaType === "movie" || normalizeStrict(targetTitle).length <= 4));
+      const candDetailOpts = candNeedOrig ? Object.assign({}, detailOpts, { needOrigTitle: true }) : detailOpts;
+      const detail = await fetchDoubanDetailBySubjectId(cid, mediaType, candDetailOpts);
+      if (!detail) {
+        hadSuggestDetailErr = true;
+        continue;
+      }
+      const candOrigs = [cand.original_title].concat(detail.origTitles || (detail.origTitle ? [detail.origTitle] : [])).filter(Boolean);
+      const candSubs = [cand.sub_title].concat(detail.subTitles || (detail.subTitle ? [detail.subTitle] : [])).filter(Boolean);
+      const finalEvalTitle = [detail.title, cand.title].concat(candOrigs, candSubs).filter(Boolean).join(" ");
+      const finalEv = evalImdbCandidate(mediaType, seasonNum, finalEvalTitle, tmdbTitle, true);
+      const detOrigConflict = hasConflictingDoubanOrigTitle(detail.title || cand.title, candOrigs, candSubs, targetTitle, targetOrig, mediaType);
+      const detEpConflict = (mediaType === "movie" && (hasMultiEpisodeMarker(detail.totalEp) || hasMultiEpisodeMarker(detail.airedEp) || hasMultiEpisodeMarker(cand.episode)));
+      if (detail.partialError || detail.hadSubError) {
+        hadSuggestDetailErr = true;
+      }
+      if (finalEv.reject || detOrigConflict || detEpConflict) {
+        localRejectedIds.add(cid);
+        if (rejectedIds) rejectedIds.add(cid);
+        sawConfirmedReject = true;
+        continue;
+      }
+      if (detail.partialError) {
         continue;
       }
       if (!finalEv.exact) {
@@ -2865,17 +3173,72 @@ async function fetchDoubanByImdbDirect(imdbId, mediaType, seasonNum, tmdbTitle, 
         const ec = parseInt(String(cand.episode), 10);
         if (!isNaN(ec) && ec > 0) detail.totalEp = ec;
       }
+      const hasUsefulData = !!(detail.score || detail.airedEp || detail.totalEp || detail.isFinished);
+      if (!hasUsefulData) {
+        if (detail.confirmedEmpty) sawConfirmedEmpty = true;
+        continue;
+      }
       detail.exactSeasonMatch = finalEv.exact;
       detail.scoreExactSeason = !!(detail.score && finalEv.exact);
       return detail;
     }
-    if (sawConfirmedReject && !hadPostError) {
+    if ((sawConfirmedReject || sawConfirmedEmpty) && !hadPostError && !hadSuggestDetailErr) {
       return { score: null, airedEp: null, totalEp: null, isFinished: false, exactSeasonMatch: false, scoreExactSeason: false, confirmedEmpty: true };
     }
   } else if (suggestList && suggestList.length === 0 && !hadPostError) {
     return { score: null, airedEp: null, totalEp: null, isFinished: false, exactSeasonMatch: false, scoreExactSeason: false, confirmedEmpty: true };
   }
   return null;
+}
+
+function hasConflictingDoubanOrigTitle(candTitle, candOrig, candSub, targetTitle, targetOrig, mediaType) {
+  if (!targetOrig || !normalizeStrict(targetOrig)) return false;
+  const qOrigNorm = normalizeStrict(targetOrig);
+  const qTitleNorm = normalizeStrict(targetTitle || "");
+  const hasDistinctOrig = !!(qOrigNorm && qOrigNorm !== qTitleNorm);
+  const origList = Array.isArray(candOrig) ? candOrig : [candOrig];
+  for (const co of origList) {
+    if (!co) continue;
+    const oRaw = safeTrimString(co);
+    const oNorm = normalizeStrict(oRaw);
+    if (oNorm && !isOrigTitleCompatible(oNorm, qOrigNorm, oRaw, targetOrig, mediaType)) {
+      return true;
+    }
+  }
+  if (hasDistinctOrig) {
+    const candTitleNorm = normalizeStrict(candTitle || "");
+    const subList = Array.isArray(candSub) ? candSub : [candSub];
+    for (const cs of subList) {
+      if (!cs) continue;
+      const sRaw = safeTrimString(cs);
+      const sNorm = normalizeStrict(sRaw);
+      if (
+        sNorm &&
+        sNorm !== candTitleNorm &&
+        titleMatchStrength(sRaw, targetTitle || "", "") === 0 &&
+        !isOrigTitleCompatible(sNorm, qOrigNorm, sRaw, targetOrig, mediaType)
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function hasMultiEpisodeMarker(rawEpVal, extraText) {
+  if (rawEpVal !== undefined && rawEpVal !== null && rawEpVal !== "") {
+    const s = String(rawEpVal).trim();
+    if (/^\d+$/.test(s)) {
+      const n = parseInt(s, 10);
+      if (!isNaN(n) && n > 1) return true;
+    }
+  }
+  const txt = [rawEpVal, extraText].filter((x) => x !== undefined && x !== null && x !== "").join(" ");
+  if (!txt) return false;
+  const mUnit = txt.match(/(\d+)\s*[集期]/);
+  if (mUnit && parseInt(mUnit[1], 10) > 1) return true;
+  const ep = parseDoubanEpisodesText(txt);
+  return !!((ep.totalEp && ep.totalEp > 1) || (ep.airedEp && ep.airedEp > 1));
 }
 
 // 多候选匹配：返回按「S2+ 当季优先 -> 标题贴合度 -> 年份接近度」排序的前 3 个候选词条
@@ -2901,10 +3264,48 @@ async function queryDoubanSuggestCandidates(queryText, title, origTitle, firstYe
     : null;
   const matched = [];
   const qTitleCombined = [title, origTitle].filter(Boolean).join(" ");
+  const qOrigNorm = origTitle ? normalizeStrict(origTitle) : "";
+  const qTitleNorm = title ? normalizeStrict(title) : "";
+  const hasDistinctOrig = !!(qOrigNorm && qOrigNorm !== qTitleNorm);
 
+  const rejectedSet = new Set();
+  for (const s of list) {
+    if (!s || !s.id) continue;
+    const preFull = [s.title, s.original_title, s.sub_title].filter(Boolean).join(" ");
+    let seasonOrPartConflict = false;
+    if (preFull) {
+      if (mediaType === "tv") {
+        const clsPre = classifyTitleSeason(preFull, knownSeason, qTitleCombined);
+        seasonOrPartConflict = (clsPre === "non_regular" || clsPre === "wrong_season" || clsPre === "ambiguous");
+      } else {
+        seasonOrPartConflict = hasConflictingPartOrSequel(preFull, qTitleCombined);
+      }
+    }
+    const epTypeConflict = (mediaType === "movie" && hasMultiEpisodeMarker(s.episode));
+    if (
+      hasConflictingDoubanOrigTitle(s.title || "", s.original_title, s.sub_title, title, origTitle, mediaType) ||
+      seasonOrPartConflict ||
+      epTypeConflict
+    ) {
+      rejectedSet.add(String(s.id));
+    }
+  }
   for (const s of list) {
     if (!s || !s.id || !s.title) continue;
-    const candTitle = [s.title, s.sub_title].filter(Boolean).join(" ");
+    if (rejectedSet.has(String(s.id))) continue;
+    let origVerified = false;
+    if (hasDistinctOrig) {
+      for (const cf of [s.original_title, s.sub_title]) {
+        if (!cf) continue;
+        const cfRaw = safeTrimString(cf);
+        const cfNorm = normalizeStrict(cfRaw);
+        if (cfNorm && isOrigTitleCompatible(cfNorm, qOrigNorm, cfRaw, origTitle, mediaType)) {
+          origVerified = true;
+          break;
+        }
+      }
+    }
+    const candTitle = [s.title, s.original_title, s.sub_title].filter(Boolean).join(" ");
     let seasonExact = true;
     if (mediaType === "tv") {
       const cls = classifyTitleSeason(candTitle, knownSeason, qTitleCombined);
@@ -2919,7 +3320,7 @@ async function queryDoubanSuggestCandidates(queryText, title, origTitle, firstYe
     if (strength <= 0) continue;
 
     const epCount = s.episode ? parseInt(String(s.episode), 10) : 0;
-    if (mediaType === "movie" && epCount > 1) continue;
+    if (mediaType === "movie" && hasMultiEpisodeMarker(s.episode)) continue;
     if (!isYearCompatible(s.year, mediaType, firstYear, latestYear, strength)) continue;
 
     const sy = s.year ? parseInt(String(s.year), 10) : NaN;
@@ -2931,7 +3332,8 @@ async function queryDoubanSuggestCandidates(queryText, title, origTitle, firstYe
       strength: strength,
       yearDist: yearDist,
       year: isNaN(sy) ? 0 : sy,
-      seasonExact: seasonExact
+      seasonExact: seasonExact,
+      origVerified: origVerified
     });
   }
 
@@ -2953,12 +3355,12 @@ async function queryDoubanSuggestCandidates(queryText, title, origTitle, firstYe
       if (out.length >= 3) break;
     }
   }
-  return { ok: true, list: out };
+  return { ok: true, list: out, rejectedIds: Array.from(rejectedSet) };
 }
 
 // 单次 rexxar 搜索直接扫描所有匹配季（1 次请求就能从多季结果里直接挑出有豆瓣分的最新一季！）
-async function queryDoubanRexxarSearch(queryText, title, origTitle, firstYear, latestYear, mediaType, seasonNum, priority, tag) {
-  if (!queryText) return { ok: false, result: null };
+async function queryDoubanRexxarSearch(queryText, title, origTitle, firstYear, latestYear, mediaType, seasonNum, priority, tag, rejectedIds) {
+  if (!queryText) return { ok: false, result: null, rejectedIds: [] };
   const raw = await doubanRequestRaw(
     "GET",
     `https://m.douban.com/rexxar/api/v2/search/weixin?q=${encodeURIComponent(queryText)}`,
@@ -2968,10 +3370,10 @@ async function queryDoubanRexxarSearch(queryText, title, origTitle, firstYear, l
     priority,
     tag
   );
-  if (!raw.ok) return { ok: false, result: null };
+  if (!raw.ok) return { ok: false, result: null, rejectedIds: [] };
   const wxData = raw.data;
   const items = (wxData && wxData.subjects && Array.isArray(wxData.subjects.items)) ? wxData.subjects.items : [];
-  if (!items.length) return { ok: true, result: null };
+  if (!items.length) return { ok: true, result: null, rejectedIds: [] };
 
   const fallbackYear = new Date().getUTCFullYear();
   const targetYear = parseInt(String(latestYear || firstYear || fallbackYear), 10) || fallbackYear;
@@ -2979,12 +3381,43 @@ async function queryDoubanRexxarSearch(queryText, title, origTitle, firstYear, l
     ? Math.floor(seasonNum)
     : null;
   const ratedHits = [];
+  const localRejectedSet = new Set(rejectedIds instanceof Set ? Array.from(rejectedIds, String) : []);
+  const nextRejectedSet = new Set();
   let unratedEpHit = null;
   const qTitleCombined = [title, origTitle].filter(Boolean).join(" ");
+  const qOrigNorm = origTitle ? normalizeStrict(origTitle) : "";
+  const qTitleNorm = title ? normalizeStrict(title) : "";
+  const hasDistinctOrig = !!(qOrigNorm && qOrigNorm !== qTitleNorm);
 
   for (const entry of items) {
     const t = entry && entry.target;
     if (!t || !t.id) continue;
+    const preFull = [t.title, t.original_title, t.sub_title].filter(Boolean).join(" ");
+    let seasonOrPartConflict = false;
+    if (preFull) {
+      if (mediaType === "tv") {
+        const clsPre = classifyTitleSeason(preFull, knownSeason, qTitleCombined);
+        seasonOrPartConflict = (clsPre === "non_regular" || clsPre === "wrong_season" || clsPre === "ambiguous");
+      } else {
+        seasonOrPartConflict = hasConflictingPartOrSequel(preFull, qTitleCombined);
+      }
+    }
+    const epTypeConflict = (mediaType === "movie" && hasMultiEpisodeMarker(t.episodes_count, [t.episodes_info, t.card_subtitle, t.abstract].filter(Boolean).join(" ")));
+    if (
+      hasConflictingDoubanOrigTitle(t.title || "", t.original_title, t.sub_title, title, origTitle, mediaType) ||
+      seasonOrPartConflict ||
+      epTypeConflict
+    ) {
+      const rid = String(t.id);
+      localRejectedSet.add(rid);
+      nextRejectedSet.add(rid);
+    }
+  }
+
+  for (const entry of items) {
+    const t = entry && entry.target;
+    if (!t || !t.id) continue;
+    if (localRejectedSet.has(String(t.id))) continue;
     if (t.type === "movie" && mediaType === "tv") continue;
     if (t.type === "tv" && mediaType === "movie") continue;
 
@@ -3050,11 +3483,12 @@ async function queryDoubanRexxarSearch(queryText, title, origTitle, firstYear, l
         isFinished: top.seasonExact ? top.ep.isFinished : (hasUnratedSeasonEp ? unratedEpHit.isFinished : false),
         exactSeasonMatch: !!(top.seasonExact || hasUnratedSeasonEp),
         scoreExactSeason: top.seasonExact
-      }
+      },
+      rejectedIds: Array.from(nextRejectedSet)
     };
   }
 
-  return { ok: true, result: unratedEpHit };
+  return { ok: true, result: unratedEpHit, rejectedIds: Array.from(nextRejectedSet) };
 }
 
 function nextPersistWriteSeq() {
@@ -3245,26 +3679,46 @@ function parsePersistIndexBundle(raw, now) {
     if (typeof raw === "string" && raw.trim()) obj = JSON.parse(raw);
     else if (raw && typeof raw === "object" && !Array.isArray(raw)) obj = raw;
   } catch (e) {
-    return { entries: {}, snapshots: {} };
+    return { entries: {}, snapshots: {}, expiredMap: new Map() };
   }
   const rawEntries = (obj && obj.entries && typeof obj.entries === "object" && !Array.isArray(obj.entries)) ? obj.entries : {};
   const rawSnapshots = (obj && obj.snapshots && typeof obj.snapshots === "object" && !Array.isArray(obj.snapshots)) ? obj.snapshots : {};
   const entries = {};
   const snapshots = {};
+  const expiredMap = new Map();
+  const recordExpired = (k, wVal) => {
+    const prevW = expiredMap.get(k) || 0;
+    const nw = (typeof wVal === "number" && isFinite(wVal) && wVal > 0) ? wVal : 0;
+    if (!expiredMap.has(k) || nw > prevW) expiredMap.set(k, nw);
+  };
   for (const k of Object.keys(rawEntries)) {
     const ts = rawEntries[k];
     if (typeof ts === "number" && isFinite(ts) && ts > 0 && ts <= now + 60 * 1000 && (now - ts) < PERSIST_TTL_MS) {
       entries[k] = ts;
+    } else {
+      recordExpired(k, 0);
     }
   }
   for (const k of Object.keys(rawSnapshots)) {
-    const parsedSnap = parsePersistEntry(rawSnapshots[k], now);
+    const rawSnap = rawSnapshots[k];
+    const parsedSnap = parsePersistEntry(rawSnap, now);
     if (parsedSnap.valid && Object.prototype.hasOwnProperty.call(entries, k)) {
       snapshots[k] = parsedSnap.entry;
       entries[k] = Math.max(entries[k] || 0, parsedSnap.entry.t);
+    } else if (!Object.prototype.hasOwnProperty.call(entries, k)) {
+      let snapW = 0;
+      if (rawSnap && typeof rawSnap === "object" && typeof rawSnap.w === "number" && isFinite(rawSnap.w)) {
+        snapW = rawSnap.w;
+      } else if (typeof rawSnap === "string" && rawSnap.trim()) {
+        try {
+          const tmpObj = JSON.parse(rawSnap);
+          if (tmpObj && typeof tmpObj === "object" && typeof tmpObj.w === "number" && isFinite(tmpObj.w)) snapW = tmpObj.w;
+        } catch (e) {}
+      }
+      recordExpired(k, snapW);
     }
   }
-  return { entries, snapshots };
+  return { entries, snapshots, expiredMap };
 }
 
 function sanitizePersistIndex(raw, now) {
@@ -3568,6 +4022,7 @@ function schedulePersistFlush() {
 
         let indexEntries = {};
         let indexSnapshots = {};
+        let expiredFromIndex = new Map();
         let idxReadOk = false;
         let idxTimedOut = false;
         let idxReq = null;
@@ -3609,6 +4064,7 @@ function schedulePersistFlush() {
             const bundle = parsePersistIndexBundle(idxRes.value, Date.now());
             indexEntries = bundle.entries;
             indexSnapshots = bundle.snapshots;
+            expiredFromIndex = bundle.expiredMap || new Map();
             idxReadOk = true;
           }
         }
@@ -3809,6 +4265,11 @@ function schedulePersistFlush() {
             if (deferredRepairKeys.has(ck)) continue;
             if (!cv || !safeRatingNum(cv.s) || (idxNow - cv.t) >= PERSIST_TTL_MS) {
               PERSIST_COMMITTED_SNAPSHOTS.delete(ck);
+              if (!Object.prototype.hasOwnProperty.call(indexEntries, ck)) {
+                const prevEw = expiredFromIndex.get(ck) || 0;
+                const cw = (cv && typeof cv.w === "number" && isFinite(cv.w)) ? cv.w : 0;
+                if (!expiredFromIndex.has(ck) || cw > prevEw) expiredFromIndex.set(ck, cw);
+              }
               continue;
             }
             const evW = PERSIST_EVICTED_W.get(ck) || 0;
@@ -3829,6 +4290,104 @@ function schedulePersistFlush() {
               }
             }
           }
+          const failedCleanupKeys = new Set();
+          const expiredToClean = [];
+          for (const [ek, expW] of expiredFromIndex.entries()) {
+            if (
+              Object.prototype.hasOwnProperty.call(indexEntries, ek) ||
+              PERSIST_PENDING_WRITES.has(ek) ||
+              deferredRepairKeys.has(ek)
+            ) {
+              continue;
+            }
+            const curMem = PERSIST_LATEST_BY_KEY.get(ek) || PERSIST_SCORE_MAP.get(ek);
+            if (curMem && safeRatingNum(curMem.s) && (idxNow - curMem.t) < PERSIST_TTL_MS && curMem.w > expW) {
+              const evW = PERSIST_EVICTED_W.get(ek) || 0;
+              if ((evW === 0 || curMem.w > evW) && !(PERSIST_INFLIGHT_COUNT.get(ek) > 0)) {
+                recordPersistLastW(curMem);
+                persistMemSet(ek, curMem);
+                mapSetBounded(PERSIST_COMMITTED_SNAPSHOTS, ek, curMem, PERSIST_MAX_ENTRIES * 2);
+                indexEntries[ek] = Math.max(indexEntries[ek] || 0, curMem.t);
+                const curIdxSnap = indexSnapshots[ek];
+                if (!curIdxSnap || comparePersistVer(curMem, curIdxSnap) > 0) {
+                  indexSnapshots[ek] = curMem;
+                }
+              }
+              continue;
+            }
+            expiredToClean.push({ ek, expW });
+          }
+          if (expiredToClean.length > 0) {
+            await mapWithConcurrency(expiredToClean, 8, async ({ ek, expW }) => {
+              if (!canReadDisk) {
+                failedCleanupKeys.add(ek);
+                return;
+              }
+              const [pRes, bRes, b2Res] = await Promise.all([
+                storageGetWithTimeout(`${PERSIST_ITEM_PREFIX}${ek}`, PERSIST_READ_TIMEOUT_MS).promise,
+                storageGetWithTimeout(`${PERSIST_BAK_PREFIX}${ek}`, PERSIST_READ_TIMEOUT_MS).promise,
+                storageGetWithTimeout(`${PERSIST_BAK2_PREFIX}${ek}`, PERSIST_READ_TIMEOUT_MS).promise
+              ]);
+              if (!pRes.ok || !bRes.ok || !b2Res.ok) {
+                failedCleanupKeys.add(ek);
+                return;
+              }
+              const slotNow = Date.now();
+              let bestFresh = null;
+              for (const rawSlot of [pRes.value, bRes.value, b2Res.value]) {
+                const parsedSlot = parsePersistEntry(rawSlot, slotNow);
+                if (parsedSlot.valid && (!bestFresh || comparePersistVer(parsedSlot.entry, bestFresh) > 0)) {
+                  bestFresh = parsedSlot.entry;
+                }
+              }
+              const latestRace = PERSIST_LATEST_BY_KEY.get(ek) || PERSIST_SCORE_MAP.get(ek);
+              if (latestRace && safeRatingNum(latestRace.s) && (slotNow - latestRace.t) < PERSIST_TTL_MS && (!bestFresh || comparePersistVer(latestRace, bestFresh) > 0)) {
+                bestFresh = latestRace;
+              }
+              if (bestFresh) {
+                recordPersistLastW(bestFresh);
+                persistMemSet(ek, bestFresh);
+                mapSetBounded(PERSIST_COMMITTED_SNAPSHOTS, ek, bestFresh, PERSIST_MAX_ENTRIES * 2);
+                indexEntries[ek] = Math.max(indexEntries[ek] || 0, bestFresh.t);
+                const curIdxSnap = indexSnapshots[ek];
+                if (!curIdxSnap || comparePersistVer(bestFresh, curIdxSnap) > 0) {
+                  indexSnapshots[ek] = bestFresh;
+                }
+                return;
+              }
+              const evictedW = Math.max(expW || 0, nextPersistWriteSeq());
+              mapSetBounded(PERSIST_EVICTED_W, ek, evictedW, PERSIST_MAX_ENTRIES);
+              PERSIST_SCORE_MAP.delete(ek);
+              PERSIST_COMMITTED_SNAPSHOTS.delete(ek);
+              if (!(PERSIST_INFLIGHT_COUNT.get(ek) > 0)) PERSIST_LATEST_BY_KEY.delete(ek);
+              if (typeof Widget.storage.remove === "function") {
+                const [remRes, remBakRes, remBak2Res] = await Promise.all([
+                  storageRemoveWithTimeout(`${PERSIST_ITEM_PREFIX}${ek}`, PERSIST_SET_TIMEOUT_MS),
+                  storageRemoveWithTimeout(`${PERSIST_BAK_PREFIX}${ek}`, PERSIST_SET_TIMEOUT_MS),
+                  storageRemoveWithTimeout(`${PERSIST_BAK2_PREFIX}${ek}`, PERSIST_SET_TIMEOUT_MS)
+                ]);
+                if (!remRes.ok || !remBakRes.ok || !remBak2Res.ok) {
+                  failedCleanupKeys.add(ek);
+                }
+                const latestImmediate = PERSIST_LATEST_BY_KEY.get(ek) || PERSIST_SCORE_MAP.get(ek);
+                if (latestImmediate && latestImmediate.w > evictedW) {
+                  queuePersistWrite(ek, latestImmediate);
+                }
+                for (const rRes of [remRes, remBakRes, remBak2Res]) {
+                  if (rRes.timedOut && rRes.rawPromise) {
+                    rRes.rawPromise.then(() => {
+                      const latestAfter = PERSIST_LATEST_BY_KEY.get(ek) || PERSIST_SCORE_MAP.get(ek);
+                      if (latestAfter && latestAfter.w > evictedW) {
+                        queuePersistWrite(ek, latestAfter);
+                        schedulePersistFlush();
+                      }
+                    }, () => {});
+                  }
+                }
+              }
+            });
+          }
+
           const sortedKeys = Object.keys(indexEntries).sort((a, b) => indexEntries[a] - indexEntries[b]);
           const overflowCount = Math.max(0, sortedKeys.length - PERSIST_MAX_ENTRIES);
           const evicted = sortedKeys.slice(0, overflowCount);
@@ -3851,6 +4410,9 @@ function schedulePersistFlush() {
                 storageRemoveWithTimeout(`${PERSIST_BAK_PREFIX}${ek}`, PERSIST_SET_TIMEOUT_MS),
                 storageRemoveWithTimeout(`${PERSIST_BAK2_PREFIX}${ek}`, PERSIST_SET_TIMEOUT_MS)
               ]);
+              if (!remRes.ok || !remBakRes.ok || !remBak2Res.ok) {
+                failedCleanupKeys.add(ek);
+              }
               const latestImmediate = PERSIST_LATEST_BY_KEY.get(ek) || PERSIST_SCORE_MAP.get(ek);
               if (latestImmediate && latestImmediate.w > evictedW) {
                 queuePersistWrite(ek, latestImmediate);
@@ -3866,6 +4428,11 @@ function schedulePersistFlush() {
                   }, () => {});
                 }
               }
+            }
+          }
+          for (const fk of failedCleanupKeys) {
+            if (!Object.prototype.hasOwnProperty.call(indexEntries, fk)) {
+              indexEntries[fk] = 1;
             }
           }
           const idxSetRes = await storageSetWithTimeout(
@@ -3992,6 +4559,7 @@ async function fetchDoubanPrecision(ctx) {
     let hadConfirmedResponse = false;
     let hadDetailFailure = false;
     let seasonUpgradeFailed = false;
+    const rejectedSubjectIds = new Set();
     const tmdbTitleRef = title || origTitle || "";
     const tmdbTitleCombined = [title, origTitle].filter(Boolean).join(" ");
     const needOrigTitle = (mediaType === "movie")
@@ -4039,7 +4607,15 @@ async function fetchDoubanPrecision(ctx) {
 
     // 通道 1：优先用 IMDb ID 精准直查（海外影/剧/漫/儿童动画核心通道，100% 穿透译名差异）
     if (imdbId) {
-      const imdbRes = await fetchDoubanByImdbDirect(imdbId, mediaType, knownSeason, tmdbTitleCombined, { needEp, needOrigTitle, priority: readInnerPrio, tag: innerKey });
+      const imdbRes = await fetchDoubanByImdbDirect(imdbId, mediaType, knownSeason, tmdbTitleCombined, {
+        needEp,
+        needOrigTitle,
+        targetTitle: title,
+        targetOrig: origTitle,
+        rejectedIds: rejectedSubjectIds,
+        priority: readInnerPrio,
+        tag: innerKey
+      });
       if (imdbRes) {
         mergeBest(imdbRes, imdbRes.exactSeasonMatch !== false);
       } else {
@@ -4057,7 +4633,10 @@ async function fetchDoubanPrecision(ctx) {
           ? `${cleanBaseQ} 第${NUM_TO_CN[knownSeason]}季`
           : `${cleanBaseQ} 第${knownSeason}季`;
       }
-      const wx = await queryDoubanRexxarSearch(primaryQ, title, origTitle, firstYear, latestYear, mediaType, knownSeason, readInnerPrio(), innerKey);
+      const wx = await queryDoubanRexxarSearch(primaryQ, title, origTitle, firstYear, latestYear, mediaType, knownSeason, readInnerPrio(), innerKey, rejectedSubjectIds);
+      if (wx && Array.isArray(wx.rejectedIds)) {
+        for (const rId of wx.rejectedIds) rejectedSubjectIds.add(String(rId));
+      }
       if (wx.ok) {
         hadConfirmedResponse = true;
         if (wx.result) mergeBest(wx.result, wx.result.exactSeasonMatch !== false);
@@ -4110,23 +4689,38 @@ async function fetchDoubanPrecision(ctx) {
         const found = await queryDoubanSuggestCandidates(queryVariants[qi], title, origTitle, firstYear, latestYear, mediaType, knownSeason, readInnerPrio(), innerKey);
         if (found.ok) hadSuggestOk = true;
         else hadSuggestFail = true;
+        if (found && Array.isArray(found.rejectedIds)) {
+          for (const rId of found.rejectedIds) rejectedSubjectIds.add(String(rId));
+        }
 
         const cands = found.list || [];
         for (const cand of cands) {
           if (totalDetailChecks >= MAX_CH3_DETAILS) break;
-          if (!cand || !cand.id || seenCandIds.has(cand.id)) continue;
+          if (!cand || !cand.id || seenCandIds.has(cand.id) || rejectedSubjectIds.has(String(cand.id))) continue;
           if (isSeasonUpgradeCh3 && cand.seasonExact === false) continue;
           seenCandIds.add(cand.id);
           totalDetailChecks++;
 
-          const det = await fetchDoubanDetailBySubjectId(cand.id, mediaType, { needEp, needOrigTitle, priority: readInnerPrio, tag: innerKey });
+          const hasDistinctOrig = !!(origTitle && normalizeStrict(origTitle) && normalizeStrict(origTitle) !== normalizeStrict(title || ""));
+          const checkDetOrig = needOrigTitle || (hasDistinctOrig && !cand.origVerified && (mediaType === "movie" || normalizeStrict(title || "").length <= 4));
+          const det = await fetchDoubanDetailBySubjectId(cand.id, mediaType, { needEp, needOrigTitle: checkDetOrig, preserveEvidence: true, priority: readInnerPrio, tag: innerKey });
           if (!det) {
             hadDetailFailure = true;
             if (isS2Plus) seasonUpgradeFailed = true;
             continue;
           }
+          const detAllOrigs = det.origTitles || (det.origTitle ? [det.origTitle] : []);
+          const detAllSubs = det.subTitles || (det.subTitle ? [det.subTitle] : []);
+          const detFullTitle = [det.title].concat(detAllOrigs, detAllSubs).filter(Boolean).join(" ");
           let allowEp = true;
-          const detFullTitle = [det.title, det.origTitle].filter(Boolean).join(" ");
+          if (det.partialError || det.hadSubError) {
+            hadDetailFailure = true;
+            if (isS2Plus) seasonUpgradeFailed = true;
+          }
+          if (hasConflictingDoubanOrigTitle(det.title || cand.title, detAllOrigs, detAllSubs, title, origTitle, mediaType)) {
+            rejectedSubjectIds.add(String(cand.id));
+            continue;
+          }
           if (mediaType === "tv") {
             const clsCand = cand.title ? classifyTitleSeason(cand.title, knownSeason, tmdbTitleCombined) : "empty";
             const clsDet = detFullTitle ? classifyTitleSeason(detFullTitle, knownSeason, tmdbTitleCombined) : "empty";
@@ -4134,6 +4728,10 @@ async function fetchDoubanPrecision(ctx) {
               clsCand === "non_regular" || clsCand === "wrong_season" || clsCand === "ambiguous" ||
               clsDet === "non_regular" || clsDet === "wrong_season" || clsDet === "ambiguous"
             ) {
+              rejectedSubjectIds.add(String(cand.id));
+              continue;
+            }
+            if (det.partialError) {
               continue;
             }
             const effCls = (clsDet === "exact" || clsCand === "exact")
@@ -4144,8 +4742,15 @@ async function fetchDoubanPrecision(ctx) {
           } else {
             if (
               hasConflictingPartOrSequel(cand.title, tmdbTitleCombined) ||
-              hasConflictingPartOrSequel(detFullTitle, tmdbTitleCombined)
+              hasConflictingPartOrSequel(detFullTitle, tmdbTitleCombined) ||
+              hasMultiEpisodeMarker(det.totalEp) ||
+              hasMultiEpisodeMarker(det.airedEp) ||
+              hasMultiEpisodeMarker(cand.epCount)
             ) {
+              rejectedSubjectIds.add(String(cand.id));
+              continue;
+            }
+            if (det.partialError) {
               continue;
             }
           }
@@ -4346,10 +4951,11 @@ async function fetchTvDetailInfo(tvId, opts) {
     }
 
     const airAge = (airDate && airDate <= today) ? daysBetweenISO(airDate, today) : -1;
+    const hasPendingNextInShow = !!(nextEp && nextEpDate && nextEpDate > today && nextIsRegular);
     const shouldScanSeason = !!seasonNum && (
       forceScanSeason ||
       (nextEp && nextEpDate && nextEpDate <= today && nextIsRegular) ||
-      (!isEnded && airAge >= 0 && airAge <= 10)
+      ((!isEnded || hasPendingNextInShow) && airAge >= 0 && airAge <= 10)
     );
 
     let seasonScanFailed = false;
@@ -4446,13 +5052,16 @@ async function fetchTvDetailInfo(tvId, opts) {
       imdbId: imdbId,
       isCN: isCN,
       isCanceled: status === "Canceled",
+      networkIds: Array.isArray(d.networks)
+        ? d.networks.map((n) => (n && n.id != null ? String(n.id) : "")).filter(Boolean)
+        : [],
       firstAirDate: firstAirDate,
       airDate: airDate,
       season: seasonNum || undefined,
       episode: epNum || undefined,
       seasonTotal: seasonTotal || undefined,
       totalEps: totalEps || undefined,
-      isEnded: isEnded,
+      isEnded: isEnded && !hasFutureNextEp,
       hasFutureNextEp: hasFutureNextEp,
       nextAirDate: (nextEp && nextIsRegular && nextEpDate) ? nextEpDate : "",
       nextSeason: (nextEp && nextIsRegular) ? nextEp.season_number : undefined,
@@ -4481,8 +5090,10 @@ function buildCalibratedTvStatus(tvInfo, doubanInfo, isVariety) {
   let epNum = tvInfo && tvInfo.episode ? tvInfo.episode : null;
   let seasonTotal = tvInfo && tvInfo.seasonTotal ? tvInfo.seasonTotal : null;
   let totalEps = tvInfo && tvInfo.totalEps ? tvInfo.totalEps : null;
-  let isEnded = !!(tvInfo && tvInfo.isEnded);
   let hasFutureNextEp = !!(tvInfo && tvInfo.hasFutureNextEp);
+  const isCanceled = !!(tvInfo && tvInfo.isCanceled);
+  const isTmdbIncompleteCancel = !!(isCanceled && tvInfo && tvInfo.episode && tvInfo.seasonTotal && tvInfo.episode < tvInfo.seasonTotal);
+  let isEnded = !!(tvInfo && tvInfo.isEnded) && !hasFutureNextEp;
   let airDate = tvInfo && tvInfo.airDate ? tvInfo.airDate : "";
 
   const canTrustDoubanEp = !!doubanInfo && (!seasonNum || seasonNum === 1 || !!doubanInfo.exactSeasonMatch);
@@ -4492,11 +5103,11 @@ function buildCalibratedTvStatus(tvInfo, doubanInfo, isVariety) {
     if (dbTotal && (!seasonTotal || (!seasonNum || seasonNum === 1))) {
       seasonTotal = Math.max(seasonTotal || 0, dbTotal);
     }
-    if (dbAired && dbAired > 0) {
+    if (!isTmdbIncompleteCancel && dbAired && dbAired > 0) {
       const reasonable = !seasonNum || seasonNum === 1 || !seasonTotal || dbAired <= seasonTotal + 2;
       if (reasonable && (!epNum || dbAired > epNum)) epNum = dbAired;
     }
-    if (doubanInfo.isFinished && !hasFutureNextEp && (!seasonNum || seasonNum === 1 || doubanInfo.exactSeasonMatch)) {
+    if (doubanInfo.isFinished && !hasFutureNextEp && !isTmdbIncompleteCancel && (!seasonNum || seasonNum === 1 || doubanInfo.exactSeasonMatch)) {
       isEnded = true;
       if (dbTotal && (!epNum || dbTotal >= epNum)) {
         epNum = dbTotal;
@@ -4508,14 +5119,15 @@ function buildCalibratedTvStatus(tvInfo, doubanInfo, isVariety) {
   let epLabel = "";
   if (epNum) {
     // 修复：即使剧集状态为 Returning Series，只要当季已播满且无后续排期，也正确显示「全X集」
-    const seasonFinished = isEnded || (seasonTotal && epNum >= seasonTotal && !hasFutureNextEp);
+    const isIncompleteCancel = !!(isCanceled && seasonTotal && epNum < seasonTotal);
+    const seasonFinished = !hasFutureNextEp && !isIncompleteCancel && (isEnded || (seasonTotal && epNum >= seasonTotal));
     epLabel = seasonFinished
       ? `${multiSeasonPrefix}全${Math.max(seasonTotal || 0, epNum)}${unit}`
       : `${multiSeasonPrefix}更至${epNum}${unit}`;
   } else if (seasonTotal) {
-    epLabel = isEnded ? `${multiSeasonPrefix}全${seasonTotal}${unit}` : `${multiSeasonPrefix}共${seasonTotal}${unit}`;
+    epLabel = (isEnded && !hasFutureNextEp && !isCanceled) ? `${multiSeasonPrefix}全${seasonTotal}${unit}` : `${multiSeasonPrefix}共${seasonTotal}${unit}`;
   } else if (totalEps) {
-    epLabel = isEnded ? `全${totalEps}${unit}` : `共${totalEps}${unit}`;
+    epLabel = (isEnded && !hasFutureNextEp && !isCanceled) ? `全${totalEps}${unit}` : `共${totalEps}${unit}`;
   }
 
   return {
@@ -4779,6 +5391,80 @@ function getPriorSeenIds(baseKey, page) {
   return out;
 }
 
+function parsePersistedPageSeen(rawVal, nowTs) {
+  const out = {};
+  if (!rawVal || typeof rawVal !== "string") return out;
+  let obj = null;
+  try {
+    obj = JSON.parse(rawVal);
+  } catch (e) {
+    return out;
+  }
+  const pages = obj && obj.pages;
+  if (!pages || typeof pages !== "object") return out;
+  const now = nowTs || Date.now();
+  for (const key of Object.keys(pages)) {
+    const pNum = parseInt(key, 10);
+    if (isNaN(pNum) || pNum < 1) continue;
+    const entry = pages[key];
+    if (!entry || typeof entry.ts !== "number" || !isFinite(entry.ts) || (now - entry.ts) >= CATEGORY_TTL_MS) continue;
+    if (!Array.isArray(entry.ids)) continue;
+    out[String(pNum)] = { ts: entry.ts, ids: entry.ids.map((id) => String(id)).filter(Boolean) };
+  }
+  return out;
+}
+
+async function loadPersistedPriorSeenIds(baseKey, page) {
+  const out = new Set();
+  if (page <= 1 || !baseKey) return out;
+  if (typeof Widget === "undefined" || !Widget.storage || typeof Widget.storage.get !== "function") return out;
+  const storageKey = `${PERSIST_PAGE_SEEN_PREFIX}${baseKey}`;
+  const req = storageGetWithTimeout(storageKey, PERSIST_READ_TIMEOUT_MS);
+  const res = await req.promise;
+  if (!res || !res.ok || !res.value) return out;
+  const parsed = parsePersistedPageSeen(res.value, Date.now());
+  for (const key of Object.keys(parsed)) {
+    const pNum = parseInt(key, 10);
+    if (!isNaN(pNum) && pNum < page) {
+      for (const id of parsed[key].ids) out.add(id);
+    }
+  }
+  return out;
+}
+
+function savePersistedPageSeenIds(baseKey, page, ids, ts) {
+  if (!baseKey || page < 1) return Promise.resolve();
+  if (typeof Widget === "undefined" || !Widget.storage || typeof Widget.storage.set !== "function") return Promise.resolve();
+  const storageKey = `${PERSIST_PAGE_SEEN_PREFIX}${baseKey}`;
+  const prev = PERSIST_PAGE_SEEN_SAVE_CHAINS.get(storageKey) || Promise.resolve();
+  const next = prev.catch(() => {}).then(async () => {
+    const now = ts || Date.now();
+    let existing = {};
+    if (typeof Widget.storage.get === "function") {
+      const gRes = await storageGetWithTimeout(storageKey, PERSIST_READ_TIMEOUT_MS).promise;
+      if (gRes && gRes.ok && gRes.value) {
+        existing = parsePersistedPageSeen(gRes.value, now);
+      }
+    }
+    for (const key of Object.keys(existing)) {
+      const pNum = parseInt(key, 10);
+      if (isNaN(pNum) || pNum > page) delete existing[key];
+    }
+    existing[String(page)] = { ts: now, ids: Array.isArray(ids) ? ids.map((id) => String(id)).filter(Boolean) : [] };
+    const keptKeys = Object.keys(existing).sort((a, b) => parseInt(b, 10) - parseInt(a, 10)).slice(0, 20);
+    const trimmed = {};
+    for (const k of keptKeys) trimmed[k] = existing[k];
+    await storageSetWithTimeout(storageKey, JSON.stringify({ v: 1, pages: trimmed }), PERSIST_SET_TIMEOUT_MS);
+  });
+  PERSIST_PAGE_SEEN_SAVE_CHAINS.set(storageKey, next);
+  next.finally(() => {
+    if (PERSIST_PAGE_SEEN_SAVE_CHAINS.get(storageKey) === next) {
+      PERSIST_PAGE_SEEN_SAVE_CHAINS.delete(storageKey);
+    }
+  });
+  return next;
+}
+
 function getMaxLowerPageSeq(baseKey, page) {
   if (page <= 1) return 0;
   const rec = CATEGORY_PAGE_SEEN.get(baseKey);
@@ -4916,15 +5602,16 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
     : 0;
   const today = todayISO();
   const seenKey = `cat:${catKey}:${mediaType}:r${region}:v${baseMinVotes}:${sortMode}`;
-  const dateScoped = (sortMode === "on_air_recent" || strictWindowDays > 0);
-  const flightKey = dateScoped ? `${seenKey}:${today}:p${page}` : `${seenKey}:p${page}`;
+  const flightKey = `${seenKey}:${today}:p${page}`;
 
   const catCached = CATEGORY_CACHE.get(flightKey);
   if (catCached && (Date.now() - catCached.ts) < (catCached.ttl || CATEGORY_TTL_MS)) {
     return catCached.value;
   }
 
+  const flightState = acquireCategoryFlight(flightKey, catTier);
   return dedupeFlight(flightKey, async () => {
+    try {
     const excludeCN = !!(options && options.excludeCN);
     const isVariety = !!(options && options.isVariety);
     const preferRecentAirTrack = !!(options && options.preferRecentAirTrack);
@@ -5021,28 +5708,28 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
       : null;
 
     const topRatedPromise = topRatedQuery
-      ? fetchDiscoverTracked(mediaType, topRatedQuery, catTier)
+      ? fetchDiscoverTracked(mediaType, topRatedQuery, () => flightState.tier, flightState.discTag)
       : Promise.resolve({ ok: true, results: [] });
 
     const cnTasks = [];
     if (excludeCN && mediaType === "movie") {
       cnTasks.push(
-        fetchDiscoverTracked("movie", Object.assign({}, hotQuery, { with_origin_country: "CN", page: page }), catTier).catch(() => ({ ok: false, results: [] })),
-        fetchDiscoverTracked("movie", Object.assign({}, latestQuery, { with_origin_country: "CN", page: page }), catTier).catch(() => ({ ok: false, results: [] }))
+        fetchDiscoverTracked("movie", Object.assign({}, hotQuery, { with_origin_country: "CN", page: page }), () => flightState.tier, flightState.discTag).catch(() => ({ ok: false, results: [] })),
+        fetchDiscoverTracked("movie", Object.assign({}, latestQuery, { with_origin_country: "CN", page: page }), () => flightState.tier, flightState.discTag).catch(() => ({ ok: false, results: [] }))
       );
       if (topRatedQuery) {
         cnTasks.push(
-          fetchDiscoverTracked("movie", Object.assign({}, topRatedQuery, { with_origin_country: "CN", page: page }), catTier).catch(() => ({ ok: false, results: [] }))
+          fetchDiscoverTracked("movie", Object.assign({}, topRatedQuery, { with_origin_country: "CN", page: page }), () => flightState.tier, flightState.discTag).catch(() => ({ ok: false, results: [] }))
         );
       }
       if (page > 1) {
         cnTasks.push(
-          fetchDiscoverTracked("movie", Object.assign({}, hotQuery, { with_origin_country: "CN", page: 1 }), catTier).catch(() => ({ ok: false, results: [] })),
-          fetchDiscoverTracked("movie", Object.assign({}, latestQuery, { with_origin_country: "CN", page: 1 }), catTier).catch(() => ({ ok: false, results: [] }))
+          fetchDiscoverTracked("movie", Object.assign({}, hotQuery, { with_origin_country: "CN", page: 1 }), () => flightState.tier, flightState.discTag).catch(() => ({ ok: false, results: [] })),
+          fetchDiscoverTracked("movie", Object.assign({}, latestQuery, { with_origin_country: "CN", page: 1 }), () => flightState.tier, flightState.discTag).catch(() => ({ ok: false, results: [] }))
         );
         if (topRatedQuery) {
           cnTasks.push(
-            fetchDiscoverTracked("movie", Object.assign({}, topRatedQuery, { with_origin_country: "CN", page: 1 }), catTier).catch(() => ({ ok: false, results: [] }))
+            fetchDiscoverTracked("movie", Object.assign({}, topRatedQuery, { with_origin_country: "CN", page: 1 }), () => flightState.tier, flightState.discTag).catch(() => ({ ok: false, results: [] }))
           );
         }
       }
@@ -5050,15 +5737,16 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
 
     // 阶段 1A：双轨列表 + CN排除集 + 三源豆瓣批量池 并行拉取
     const [hotRes, latestRes, topRatedRes, cnMovieResList, warmRes] = await Promise.all([
-      fetchDiscoverTracked(mediaType, hotQuery, catTier),
-      fetchDiscoverTracked(mediaType, latestQuery, catTier),
+      fetchDiscoverTracked(mediaType, hotQuery, () => flightState.tier, flightState.discTag),
+      fetchDiscoverTracked(mediaType, latestQuery, () => flightState.tier, flightState.discTag),
       topRatedPromise,
       Promise.all(cnTasks),
       skipDouban
         ? Promise.resolve({ timedOut: false, allDone: null })
-        : warmDoubanPoolForCategory(catKey, region, catTier * 10).catch(() => ({ timedOut: false, allDone: null }))
+        : warmDoubanPoolForCategory(catKey, region, () => flightState.tier * 10, flightState.childFlights).catch(() => ({ timedOut: false, allDone: null }))
     ]);
     let hadDiscoverFailure = !hotRes.ok || !latestRes.ok || !topRatedRes.ok || cnMovieResList.some((r) => !r || !r.ok);
+    let widerOk = false;
     const hotList = hotRes.results;
     const latestList = latestRes.results;
     const topRatedList = topRatedRes.results;
@@ -5121,16 +5809,17 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
         }
         const extraCnTasks = (excludeCN && mediaType === "movie")
           ? [
-              fetchDiscoverTracked("movie", Object.assign({}, widerQuery, { with_origin_country: "CN" }), catTier).catch(() => ({ ok: false, results: [] })),
+              fetchDiscoverTracked("movie", Object.assign({}, widerQuery, { with_origin_country: "CN" }), () => flightState.tier, flightState.discTag).catch(() => ({ ok: false, results: [] })),
               ...(page > 1
-                ? [fetchDiscoverTracked("movie", Object.assign({}, widerQuery, { with_origin_country: "CN", page: 1 }), catTier).catch(() => ({ ok: false, results: [] }))]
+                ? [fetchDiscoverTracked("movie", Object.assign({}, widerQuery, { with_origin_country: "CN", page: 1 }), () => flightState.tier, flightState.discTag).catch(() => ({ ok: false, results: [] }))]
                 : [])
             ]
           : [];
         const [widerRes, ...extraCnResList] = await Promise.all([
-          fetchDiscoverTracked(mediaType, widerQuery, catTier),
+          fetchDiscoverTracked(mediaType, widerQuery, () => flightState.tier, flightState.discTag),
           ...extraCnTasks
         ]);
+        if (widerRes && widerRes.ok) widerOk = true;
         if (!widerRes || !widerRes.ok || extraCnResList.some((r) => !r || !r.ok)) hadDiscoverFailure = true;
         const rawExtra = (widerRes && Array.isArray(widerRes.results)) ? widerRes.results : [];
         for (const res of extraCnResList) {
@@ -5317,13 +6006,13 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
       }
     }
 
-    const detailConc = catTier === 0 ? 8 : 4;
+    const detailConc = flightState.tier === 0 ? 8 : 4;
     const fetchDetailBatch = (batch) =>
       mapWithConcurrency(batch, detailConc, (c, idx) => {
-        const prio = 10 + catTier * 10 + Math.floor(idx / detailConc);
+        const getDetPrio = () => 10 + flightState.tier * 10 + Math.floor(idx / detailConc);
         return mediaType === "tv"
-          ? fetchTvDetailInfo(c.raw.id, { priority: prio })
-          : fetchMovieDetailInfo(c.raw.id, { priority: prio });
+          ? fetchTvDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights })
+          : fetchMovieDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights });
       });
 
     // 阶段 1B：全量拉取 TMDB 详情（受全局 TMDB_GATE 14 并发分层分波管控）
@@ -5530,7 +6219,7 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
     }
 
     // 阶段 2：在全局 DOUBAN_GATE(5并发) 保护下精准查豆瓣（稳拿豆瓣分，不再 403 限流）
-    const precConc = catTier === 0 ? 5 : 3;
+    const precConc = flightState.tier === 0 ? 5 : 3;
     const precisionDouban = missIndices.length > 0
       ? await mapWithConcurrency(missIndices, precConc, (idx, orderIdx) => {
           const c = candidates[idx];
@@ -5546,7 +6235,8 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
             mediaType: mediaType,
             seasonNum: (mediaType === "tv" && det) ? det.season : null,
             needEp: needEp,
-            priority: 100 + catTier * 10 + Math.floor(orderIdx / precConc)
+            priority: () => 100 + flightState.tier * 10 + Math.floor(orderIdx / precConc),
+            childFlights: flightState.childFlights
           });
         })
       : [];
@@ -5640,7 +6330,14 @@ async function queryHotAndLatest(mediaType, baseParams, options) {
       recordPageSeenIds(seenKey, page, finalItems.map((it) => it.id), cacheNow);
     }
     await flushPersistedScores();
+    const anyListOk = hotRes.ok || latestRes.ok || (topRatedQuery ? topRatedRes.ok : false) || widerOk;
+    if (finalItems.length === 0 && !anyListOk) {
+      throw new Error(formatUpstreamFailMessage("TMDB 列表请求失败"));
+    }
     return finalItems;
+    } finally {
+      releaseCategoryFlight(flightKey, flightState);
+    }
   });
 }
 
@@ -5659,14 +6356,16 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
     : 0;
   const today = todayISO();
   const seenKey = `mix:${catKey}:${scope}:v${minVotesTv}-${minVotesMv}:${sortMode}`;
-  const flightKey = strictWindowDays > 0 ? `${seenKey}:${today}:p${page}` : `${seenKey}:p${page}`;
+  const flightKey = `${seenKey}:${today}:p${page}`;
 
   const catCached = CATEGORY_CACHE.get(flightKey);
   if (catCached && (Date.now() - catCached.ts) < (catCached.ttl || CATEGORY_TTL_MS)) {
     return catCached.value;
   }
 
+  const flightState = acquireCategoryFlight(flightKey, catTier);
   return dedupeFlight(flightKey, async () => {
+    try {
     const isMixed = scope === "all";
     const isVariety = !!(options && options.isVariety);
     const constrainTopRatedToWindow = !!(options && options.constrainTopRatedToWindow);
@@ -5717,8 +6416,8 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
         "first_air_date.lte": today
       }, tvBaseParams, { "vote_count.gte": minVotesTv });
       tasks.push(
-        fetchDiscoverTracked("tv", tvHotBase, catTier).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x, fromPrimary: true, fromHotTrack: true })) })),
-        fetchDiscoverTracked("tv", tvLatest, catTier).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x, fromPrimary: true, fromHotTrack: false })) }))
+        fetchDiscoverTracked("tv", tvHotBase, () => flightState.tier, flightState.discTag).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x, fromPrimary: true, fromHotTrack: true })) })),
+        fetchDiscoverTracked("tv", tvLatest, () => flightState.tier, flightState.discTag).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x, fromPrimary: true, fromHotTrack: false })) }))
       );
       if (sortMode === "top_rated") {
         tasks.push(
@@ -5728,7 +6427,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
             page: page,
             sort_by: "vote_average.desc",
             "first_air_date.lte": today
-          }, tvBaseParams, { "vote_count.gte": Math.max(minVotesTv, 20) }, constrainTopRatedToWindow ? { "first_air_date.gte": windowStart } : null), catTier)
+          }, tvBaseParams, { "vote_count.gte": Math.max(minVotesTv, 20) }, constrainTopRatedToWindow ? { "first_air_date.gte": windowStart } : null), () => flightState.tier, flightState.discTag)
             .then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x, fromPrimary: false, fromHotTrack: false })) }))
         );
       }
@@ -5752,8 +6451,8 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
         "primary_release_date.lte": today
       }, movieBaseParams, { "vote_count.gte": minVotesMv });
       tasks.push(
-        fetchDiscoverTracked("movie", mvHotBase, catTier).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x, fromPrimary: true, fromHotTrack: true })) })),
-        fetchDiscoverTracked("movie", mvLatest, catTier).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x, fromPrimary: true, fromHotTrack: false })) }))
+        fetchDiscoverTracked("movie", mvHotBase, () => flightState.tier, flightState.discTag).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x, fromPrimary: true, fromHotTrack: true })) })),
+        fetchDiscoverTracked("movie", mvLatest, () => flightState.tier, flightState.discTag).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x, fromPrimary: true, fromHotTrack: false })) }))
       );
       if (sortMode === "top_rated") {
         tasks.push(
@@ -5763,7 +6462,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
             page: page,
             sort_by: "vote_average.desc",
             "primary_release_date.lte": today
-          }, movieBaseParams, { "vote_count.gte": Math.max(minVotesMv, 20) }, constrainTopRatedToWindow ? { "primary_release_date.gte": windowStart } : null), catTier)
+          }, movieBaseParams, { "vote_count.gte": Math.max(minVotesMv, 20) }, constrainTopRatedToWindow ? { "primary_release_date.gte": windowStart } : null), () => flightState.tier, flightState.discTag)
             .then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x, fromPrimary: false, fromHotTrack: false })) }))
         );
       }
@@ -5773,9 +6472,10 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
       Promise.all(tasks),
       skipDouban
         ? Promise.resolve({ timedOut: false, allDone: null })
-        : warmDoubanPoolForCategory(catKey, "all", catTier * 10).catch(() => ({ timedOut: false, allDone: null }))
+        : warmDoubanPoolForCategory(catKey, "all", () => flightState.tier * 10, flightState.childFlights).catch(() => ({ timedOut: false, allDone: null }))
     ]);
     let hadDiscoverFailure = taskOutcomes.some((o) => !o || !o.ok);
+    let widerOk = false;
     const lists = taskOutcomes.map((o) => (o && Array.isArray(o.list) ? o.list : []));
 
     await waitForEarlierPages(seenKey, page);
@@ -5812,7 +6512,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
           [constrainTopRatedToWindow ? "first_air_date.gte" : "air_date.gte"]: widerStart
         });
         widerTasks.push(
-          fetchDiscoverTracked("tv", tvWider, catTier)
+          fetchDiscoverTracked("tv", tvWider, () => flightState.tier, flightState.discTag)
             .then((res) => ({ ok: res.ok, list: res.results.map((r) => ({ mediaType: "tv", raw: r, fromPrimary: false, fromHotTrack: false })) }))
             .catch(() => ({ ok: false, list: [] }))
         );
@@ -5820,13 +6520,14 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
       if (wantMovie && mvHotBase) {
         const mvWider = Object.assign({}, mvHotBase, { "primary_release_date.gte": widerStart });
         widerTasks.push(
-          fetchDiscoverTracked("movie", mvWider, catTier)
+          fetchDiscoverTracked("movie", mvWider, () => flightState.tier, flightState.discTag)
             .then((res) => ({ ok: res.ok, list: res.results.map((r) => ({ mediaType: "movie", raw: r, fromPrimary: false, fromHotTrack: false })) }))
             .catch(() => ({ ok: false, list: [] }))
         );
       }
       if (widerTasks.length > 0) {
         const widerOutcomes = await Promise.all(widerTasks);
+        if (widerOutcomes.some((o) => o && o.ok)) widerOk = true;
         if (widerOutcomes.some((o) => !o || !o.ok)) hadDiscoverFailure = true;
         for (const o of widerOutcomes) {
           for (const entry of (o && o.list) || []) {
@@ -5910,12 +6611,12 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
       }
     }
 
-    const detailConc = catTier === 0 ? 8 : 4;
+    const detailConc = flightState.tier === 0 ? 8 : 4;
     let details = await mapWithConcurrency(candidates, detailConc, (c, idx) => {
-      const prio = 10 + catTier * 10 + Math.floor(idx / detailConc);
+      const getDetPrio = () => 10 + flightState.tier * 10 + Math.floor(idx / detailConc);
       return c.mediaType === "tv"
-        ? fetchTvDetailInfo(c.raw.id, { priority: prio })
-        : fetchMovieDetailInfo(c.raw.id, { priority: prio });
+        ? fetchTvDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights })
+        : fetchMovieDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights });
     });
     const hadAnyDetailFailure = details.some((d) => !d || d._partial);
 
@@ -5971,7 +6672,7 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
       }
     }
 
-    const precConc = catTier === 0 ? 5 : 3;
+    const precConc = flightState.tier === 0 ? 5 : 3;
     const precisionDouban = missIndices.length > 0
       ? await mapWithConcurrency(missIndices, precConc, (idx, orderIdx) => {
           const c = candidates[idx];
@@ -5987,7 +6688,8 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
             mediaType: c.mediaType,
             seasonNum: (c.mediaType === "tv" && det) ? det.season : null,
             needEp: needEp,
-            priority: 100 + catTier * 10 + Math.floor(orderIdx / precConc)
+            priority: () => 100 + flightState.tier * 10 + Math.floor(orderIdx / precConc),
+            childFlights: flightState.childFlights
           });
         })
       : [];
@@ -6081,7 +6783,14 @@ async function queryMixedCategory(catKey, tvBaseParams, movieBaseParams, options
       recordPageSeenIds(seenKey, page, finalItems.map((it) => `${it.mediaType}:${String(it.id).replace(/^(?:tv|movie)\./, "")}`), cacheNow);
     }
     await flushPersistedScores();
+    const anyListOk = taskOutcomes.some((o) => o && o.ok) || widerOk;
+    if (finalItems.length === 0 && !anyListOk) {
+      throw new Error(formatUpstreamFailMessage("TMDB 混合片单请求失败"));
+    }
     return finalItems;
+    } finally {
+      releaseCategoryFlight(flightKey, flightState);
+    }
   });
 }
 
@@ -6122,18 +6831,20 @@ async function queryClassicMasterpieces(options) {
       mapSetBounded(CLASSIC_SESSION_SEEDS, seedKey, { seed: daySeed, ts: nowTs }, 64);
     }
   }
+  const today = todayISO();
   const rotTag = dailyRotate ? `d${daySeed}` : "fixed";
   const baseKey = `classic:classicMasterpieces:${mediaType}:${genre}:${rotTag}`;
-  const flightKey = `${baseKey}:p${page}`;
+  const flightKey = `${baseKey}:${today}:p${page}`;
 
   const catCached = CATEGORY_CACHE.get(flightKey);
   if (catCached && (Date.now() - catCached.ts) < (catCached.ttl || CATEGORY_TTL_MS)) {
     return catCached.value;
   }
 
+  const flightState = acquireCategoryFlight(flightKey, catTier);
   return dedupeFlight(flightKey, async () => {
+    try {
     const isMixed = mediaType === "all";
-    const today = todayISO();
     const yest = yesterdayISO();
     const todayYear = today.slice(0, 4);
     const classicEnd = beijingDateShifted(-365);
@@ -6221,20 +6932,21 @@ async function queryClassicMasterpieces(options) {
     const discTasks = [];
     if (wantMovie) {
       discTasks.push(
-        fetchDiscoverTracked("movie", buildMvParams(mvTmdbPage), catTier).then((r) => ({ mediaType: "movie", pg: mvTmdbPage, ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x })) }))
+        fetchDiscoverTracked("movie", buildMvParams(mvTmdbPage), () => flightState.tier, flightState.discTag).then((r) => ({ mediaType: "movie", pg: mvTmdbPage, ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x })) }))
       );
     }
     if (wantTv) {
       discTasks.push(
-        fetchDiscoverTracked("tv", buildTvParams(tvTmdbPage), catTier).then((r) => ({ mediaType: "tv", pg: tvTmdbPage, ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x })) }))
+        fetchDiscoverTracked("tv", buildTvParams(tvTmdbPage), () => flightState.tier, flightState.discTag).then((r) => ({ mediaType: "tv", pg: tvTmdbPage, ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x })) }))
       );
     }
 
     const [discOutcomes, warmRes] = await Promise.all([
       Promise.all(discTasks),
-      warmDoubanPoolForCategory("classicMasterpieces", "all", catTier * 10).catch(() => ({ timedOut: false, allDone: null }))
+      warmDoubanPoolForCategory("classicMasterpieces", "all", () => flightState.tier * 10, flightState.childFlights).catch(() => ({ timedOut: false, allDone: null }))
     ]);
     let hadDiscoverFailure = discOutcomes.some((o) => !o || !o.ok);
+    let fbOk = false;
     const recordAssignedMain = (assignedMap, pgVal) => {
       const prevRec = assignedMap.get(page);
       assignedMap.set(page, { main: pgVal, fb1: !!(prevRec && prevRec.main === pgVal && prevRec.fb1) });
@@ -6275,16 +6987,17 @@ async function queryClassicMasterpieces(options) {
       const fbTasks = [];
       if (needMvFb) {
         fbTasks.push(
-          fetchDiscoverTracked("movie", buildMvParams(1), catTier).then((r) => ({ mediaType: "movie", pg: 1, ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x })) }))
+          fetchDiscoverTracked("movie", buildMvParams(1), () => flightState.tier, flightState.discTag).then((r) => ({ mediaType: "movie", pg: 1, ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x })) }))
         );
       }
       if (needTvFb) {
         fbTasks.push(
-          fetchDiscoverTracked("tv", buildTvParams(1), catTier).then((r) => ({ mediaType: "tv", pg: 1, ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x })) }))
+          fetchDiscoverTracked("tv", buildTvParams(1), () => flightState.tier, flightState.discTag).then((r) => ({ mediaType: "tv", pg: 1, ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x })) }))
         );
       }
       if (fbTasks.length > 0) {
         const fbOutcomes = await Promise.all(fbTasks);
+        if (fbOutcomes.some((o) => o && o.ok)) fbOk = true;
         if (fbOutcomes.some((o) => !o || !o.ok)) hadDiscoverFailure = true;
         for (const o of fbOutcomes) {
           if (o && o.ok && o.pg === 1) {
@@ -6329,12 +7042,12 @@ async function queryClassicMasterpieces(options) {
     });
     candidates = isMixed ? balanceMixedCandidates(candidates, detailLimit, true) : candidates.slice(0, detailLimit);
 
-    const detailConc = catTier === 0 ? 8 : 4;
+    const detailConc = flightState.tier === 0 ? 8 : 4;
     const details = await mapWithConcurrency(candidates, detailConc, (c, idx) => {
-      const prio = 10 + catTier * 10 + Math.floor(idx / detailConc);
+      const getDetPrio = () => 10 + flightState.tier * 10 + Math.floor(idx / detailConc);
       return c.mediaType === "tv"
-        ? fetchTvDetailInfo(c.raw.id, { priority: prio })
-        : fetchMovieDetailInfo(c.raw.id, { priority: prio });
+        ? fetchTvDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights })
+        : fetchMovieDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights });
     });
 
     const missIndices = [];
@@ -6351,7 +7064,7 @@ async function queryClassicMasterpieces(options) {
       }
     }
 
-    const precConc = catTier === 0 ? 5 : 3;
+    const precConc = flightState.tier === 0 ? 5 : 3;
     const precisionDouban = missIndices.length > 0
       ? await mapWithConcurrency(missIndices, precConc, (idx, orderIdx) => {
           const c = candidates[idx];
@@ -6366,7 +7079,8 @@ async function queryClassicMasterpieces(options) {
             mediaType: c.mediaType,
             seasonNum: (c.mediaType === "tv" && det) ? det.season : null,
             needEp: (c.mediaType === "tv") && (!det || !det.episode || !det.seasonTotal),
-            priority: 100 + catTier * 10 + Math.floor(orderIdx / precConc)
+            priority: () => 100 + flightState.tier * 10 + Math.floor(orderIdx / precConc),
+            childFlights: flightState.childFlights
           });
         })
       : [];
@@ -6443,7 +7157,14 @@ async function queryClassicMasterpieces(options) {
       recordPageSeenIds(baseKey, page, finalItems.map((it) => `${it.mediaType}:${String(it.id).replace(/^(?:tv|movie)\./, "")}`), cacheNow);
     }
     await flushPersistedScores();
+    const anyListOk = discOutcomes.some((o) => o && o.ok) || fbOk;
+    if (finalItems.length === 0 && !anyListOk) {
+      throw new Error(formatUpstreamFailMessage("TMDB 经典片单请求失败"));
+    }
     return finalItems;
+    } finally {
+      releaseCategoryFlight(flightKey, flightState);
+    }
   });
 }
 
@@ -6465,7 +7186,9 @@ async function queryUpcomingReleases(options) {
     return catCached.value;
   }
 
+  const flightState = acquireCategoryFlight(flightKey, catTier);
   return dedupeFlight(flightKey, async () => {
+    try {
     const isMixed = mediaType === "all";
     const yest = yesterdayISO();
     const tomorrow = tomorrowISO();
@@ -6483,7 +7206,7 @@ async function queryUpcomingReleases(options) {
           sort_by: "popularity.desc",
           "primary_release_date.gte": tomorrow,
           "primary_release_date.lte": futureEnd
-        }, catTier).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x, isBrandNew: false })) }))
+        }, () => flightState.tier, flightState.discTag).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x, isBrandNew: false })) }))
       );
     }
     if (wantTv) {
@@ -6496,7 +7219,7 @@ async function queryUpcomingReleases(options) {
           without_genres: "10763,10766,10764,10767",
           "first_air_date.gte": tomorrow,
           "first_air_date.lte": futureEnd
-        }, catTier).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x, isBrandNew: true })) })),
+        }, () => flightState.tier, flightState.discTag).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x, isBrandNew: true })) })),
         fetchDiscoverTracked("tv", {
           language: "zh-CN",
           include_adult: false,
@@ -6505,7 +7228,7 @@ async function queryUpcomingReleases(options) {
           without_genres: "10763,10766,10764,10767",
           "air_date.gte": tomorrow,
           "air_date.lte": futureEnd
-        }, catTier).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x, isBrandNew: false })) }))
+        }, () => flightState.tier, flightState.discTag).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x, isBrandNew: false })) }))
       );
     }
 
@@ -6586,7 +7309,7 @@ async function queryUpcomingReleases(options) {
       pullFrom(movieEntries, () => mvIdx, (v) => { mvIdx = v; }, 24);
     }
 
-    const detailConc = catTier === 0 ? 8 : 4;
+    const detailConc = flightState.tier === 0 ? 8 : 4;
     const qualified = [];
     let qualifiedTvCount = 0;
     let qualifiedReturningTvCount = 0;
@@ -6610,10 +7333,10 @@ async function queryUpcomingReleases(options) {
         };
       });
       const batchDets = await mapWithConcurrency(batchCands, detailConc, (c, idx) => {
-        const prio = 10 + catTier * 10 + Math.floor((baseIdx + idx) / detailConc);
+        const getDetPrio = () => 10 + flightState.tier * 10 + Math.floor((baseIdx + idx) / detailConc);
         return c.mediaType === "tv"
-          ? fetchTvDetailInfo(c.raw.id, { priority: prio, skipSeasonScan: true })
-          : fetchMovieDetailInfo(c.raw.id, { priority: prio });
+          ? fetchTvDetailInfo(c.raw.id, { priority: getDetPrio, skipSeasonScan: true, childFlights: flightState.childFlights })
+          : fetchMovieDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights });
       });
       for (let i = 0; i < batchCands.length; i++) {
         const c = batchCands[i];
@@ -6753,7 +7476,14 @@ async function queryUpcomingReleases(options) {
       }
       recordPageSeenIds(seenKey, page, finalItems.map((it) => `${it.mediaType}:${String(it.id).replace(/^(?:tv|movie)\./, "")}`), cacheNow);
     }
+    const anyListOk = outcomes.some((o) => o && o.ok);
+    if (finalItems.length === 0 && !anyListOk) {
+      throw new Error(formatUpstreamFailMessage("TMDB 定档片单请求失败"));
+    }
     return finalItems;
+    } finally {
+      releaseCategoryFlight(flightKey, flightState);
+    }
   });
 }
 
@@ -6761,7 +7491,7 @@ async function queryUpcomingReleases(options) {
 // Route A: 国内五大流媒体平台热榜（直连零 Cookie 热榜 API + TMDB with_networks 自动兜底）
 // ==============================================================================
 const PLATFORM_HTTP_TIMEOUT_MS = 5500;
-const YOUKU_PROMO_NOISE_RE = /(?:热度榜|广告|限免|VIP|独播|首播|新上线|剧场|排行榜|正在热播|猜你在追|为你推荐|会员|传奇|游戏|下载)/i;
+const YOUKU_PROMO_NOISE_RE = /(?:热度榜|排行榜|正在热播|猜你在追|为你推荐|广告推荐|^广告$|限时免费|限免专区|VIP(?:会员|专享|限免|限时免费|抢先看)|开通(?:VIP|会员)|优酷会员|会员抢先看|(?:^|[\s·:：])会员专享|独播首播|新上线|付费超前点播|超前点播|限时特惠|首月特惠|连续包月|客户端下载|立即下载|扫码下载|优酷下载|传奇游戏|小游戏|游戏中心|游戏下载|页游|手游|(?:宠爱|悬疑|港|白夜|生花|优酷|合家欢|都市|喜剧|独播)剧场$)/i;
 const YOUKU_SKIP_COMP_RE = /(?:即将上线|新片·即将|预告|片花|猜你在追|每日更新|广告)/;
 const SPINOFF_WORD_RE = /(?:外传|前传|后传|别传|新传|大电影|剧场版)/;
 const STATIC_CHART_PLATFORMS = new Set(["iqiyi", "youku", "bilibili"]);
@@ -6770,35 +7500,35 @@ const CN_PLATFORM_FLIGHT_STATE = new Map();
 
 async function platformRequestRaw(method, url, body, opts, timeoutMs, priority, tag) {
   if (typeof Widget === "undefined" || !Widget.http) return null;
+  const hasReqApi = typeof Widget.http.request === "function";
   if (method === "POST") {
-    if (typeof Widget.http.post !== "function") return null;
-  } else if (typeof Widget.http.get !== "function") {
+    if (!hasReqApi && typeof Widget.http.post !== "function") return null;
+  } else if (!hasReqApi && typeof Widget.http.get !== "function") {
     return null;
   }
   const ms = (typeof timeoutMs === "number" && isFinite(timeoutMs) && timeoutMs > 0)
     ? timeoutMs
     : PLATFORM_HTTP_TIMEOUT_MS;
+  const execCapMs = hasReqApi ? (Math.min(40, Math.max(3, Math.ceil(ms / 1000))) * 1000 + 300) : ms;
   const prio = (typeof priority === "number" && isFinite(priority)) ? priority : 50;
   const effectiveTag = tag || (opts && opts._semTag) || null;
   const reqOpts = {
     headers: (opts && opts.headers) ? opts.headers : { "User-Agent": PC_UA },
-    timeout: ms
+    responseType: opts && opts.responseType
   };
   if (method === "GET" && opts && opts.params && typeof opts.params === "object") {
     reqOpts.params = opts.params;
   }
   try {
     const resp = await CN_PLATFORM_SEM(
-      () => (method === "POST"
-        ? Widget.http.post(url, body, reqOpts)
-        : Widget.http.get(url, reqOpts)),
-      ms,
+      () => widgetHttpRequest(method, url, body, reqOpts, ms),
+      execCapMs,
       null,
       prio,
       effectiveTag
     );
     if (!resp) return null;
-    const status = typeof resp.status === "number" ? resp.status : 0;
+    const status = extractHttpStatusFromResp(resp);
     if (status >= 400 || status < 0) return null;
     if (opts && opts.responseType === "text") {
       const raw = (resp.data !== undefined) ? resp.data : resp;
@@ -7360,10 +8090,18 @@ async function fetchLivePlatformChart(platform, mediaType, page, prioOrGetter, t
     const start = (page - 1) * 20;
     const sliceForPage = (fullItems) =>
       fullItems.slice(start, start + 20).map((e, i) => Object.assign({}, e, { rankIdx: i }));
+    const slicePriorEntries = (fullItems) =>
+      start > 0 ? fullItems.slice(0, start).map((e) => Object.assign({}, e)) : [];
 
     const cached = cacheGet(PLATFORM_CHART_CACHE, fullCacheKey);
     if (cached.hit && Array.isArray(cached.value)) {
-      return { ok: true, complete: true, items: sliceForPage(cached.value) };
+      return {
+        ok: true,
+        complete: true,
+        fullCount: cached.value.length,
+        items: sliceForPage(cached.value),
+        priorEntries: slicePriorEntries(cached.value)
+      };
     }
 
     const innerKey = `pf:${fullCacheKey}`;
@@ -7392,7 +8130,9 @@ async function fetchLivePlatformChart(platform, mediaType, page, prioOrGetter, t
     return {
       ok: !!(flightRes && flightRes.ok),
       complete: !!(flightRes && flightRes.complete),
-      items: sliceForPage(fullItems)
+      fullCount: fullItems.length,
+      items: sliceForPage(fullItems),
+      priorEntries: slicePriorEntries(fullItems)
     };
   }
 
@@ -7464,6 +8204,22 @@ function hasSequelMismatch(aStr, bStr, targetType) {
   return false;
 }
 
+function hasMultiEpisodeMarker(rawEpVal, extraText) {
+  if (rawEpVal !== undefined && rawEpVal !== null && rawEpVal !== "") {
+    const s = String(rawEpVal).trim();
+    if (/^\d+$/.test(s)) {
+      const n = parseInt(s, 10);
+      if (!isNaN(n) && n > 1) return true;
+    }
+  }
+  const txt = [rawEpVal, extraText].filter((x) => x !== undefined && x !== null && x !== "").join(" ");
+  if (!txt) return false;
+  const mUnit = txt.match(/(\d+)\s*[集期]/);
+  if (mUnit && parseInt(mUnit[1], 10) > 1) return true;
+  const ep = parseDoubanEpisodesText(txt);
+  return !!((ep.totalEp && ep.totalEp > 1) || (ep.airedEp && ep.airedEp > 1));
+}
+
 function hasSpinoffMarker(str) {
   const s = safeTrimString(str);
   if (!s) return false;
@@ -7532,6 +8288,22 @@ function hasSpinoffQualifierMismatch(queryStr, candTitle, candOrig) {
   return false;
 }
 
+function hasMultiEpisodeMarker(rawEpVal, extraText) {
+  if (rawEpVal !== undefined && rawEpVal !== null && rawEpVal !== "") {
+    const s = String(rawEpVal).trim();
+    if (/^\d+$/.test(s)) {
+      const n = parseInt(s, 10);
+      if (!isNaN(n) && n > 1) return true;
+    }
+  }
+  const txt = [rawEpVal, extraText].filter((x) => x !== undefined && x !== null && x !== "").join(" ");
+  if (!txt) return false;
+  const mUnit = txt.match(/(\d+)\s*[集期]/);
+  if (mUnit && parseInt(mUnit[1], 10) > 1) return true;
+  const ep = parseDoubanEpisodesText(txt);
+  return !!((ep.totalEp && ep.totalEp > 1) || (ep.airedEp && ep.airedEp > 1));
+}
+
 function scorePlatformTmdbCandidate(entry, cleanTitle, targetType, cand) {
   if (!cand || !cand.id || !(cand.poster_path || cand.backdrop_path)) return 0;
 
@@ -7551,8 +8323,9 @@ function scorePlatformTmdbCandidate(entry, cleanTitle, targetType, cand) {
   if (!isNaN(entryYear) && !isNaN(candYear)) {
     if (targetType === "movie") {
       if (Math.abs(candYear - entryYear) > 2) return 0;
-    } else if (candYear > entryYear + 1) {
-      return 0;
+    } else {
+      if (candYear > entryYear + 1) return 0;
+      if (!entry.isAnime && !entry.isVariety && (entryYear - candYear) > 15) return 0;
     }
   }
 
@@ -7594,8 +8367,15 @@ function scorePlatformTmdbCandidate(entry, cleanTitle, targetType, cand) {
   }
 
   let score = matchTier * 100;
-  if (!isNaN(entryYear) && !isNaN(candYear) && candYear === entryYear) score += 20;
-  else if (!isNaN(candYear)) score += 5;
+  if (!isNaN(entryYear) && !isNaN(candYear)) {
+    const yearDiff = Math.abs(entryYear - candYear);
+    if (yearDiff === 0) score += 25;
+    else if (yearDiff <= 1) score += 18;
+    else if (yearDiff <= 3) score += 10;
+    else score += 2;
+  } else if (!isNaN(candYear)) {
+    score += 5;
+  }
   score += Math.min(15, Math.log10((cand.popularity || 0) + 1) * 5);
   if (cand.vote_count > 0) score += 2;
   return score;
@@ -7714,7 +8494,7 @@ function recordUsedTmdbPages(seenKey, page, tmdbPages, ts) {
   for (const pNum of Array.from(rec.pages.keys())) {
     if (pNum > page) rec.pages.delete(pNum);
   }
-  mapSetBounded(rec.pages, page, { ts: now, tmdbPages: Array.isArray(tmdbPages) ? tmdbPages : [] }, 20);
+  mapSetBounded(rec.pages, page, { ts: now, tmdbPages: Array.isArray(tmdbPages) ? tmdbPages : [] }, 500);
   mapSetBounded(PLATFORM_TMDB_USED_PAGES, seenKey, rec, 120);
 }
 
@@ -7733,6 +8513,7 @@ async function fetchPlatformTmdbFallback(platform, mediaType, tmdbPage, today, d
     const res = await fetchDiscoverTracked("movie", movieQuery, discoverPrio, semTag);
     return {
       ok: !!(res && res.ok),
+      anyOk: !!(res && res.ok),
       items: (res && Array.isArray(res.results)) ? res.results.map((r) => ({ mediaType: "movie", raw: r })) : []
     };
   }
@@ -7774,6 +8555,7 @@ async function fetchPlatformTmdbFallback(platform, mediaType, tmdbPage, today, d
     }
     return {
       ok: !!(tvRes && tvRes.ok && mvRes && mvRes.ok),
+      anyOk: !!((tvRes && tvRes.ok) || (mvRes && mvRes.ok)),
       items: combined
     };
   }
@@ -7792,6 +8574,7 @@ async function fetchPlatformTmdbFallback(platform, mediaType, tmdbPage, today, d
   const res = await fetchDiscoverTracked("tv", query, discoverPrio, semTag);
   return {
     ok: !!(res && res.ok),
+    anyOk: !!(res && res.ok),
     items: (res && Array.isArray(res.results)) ? res.results.map((r) => ({ mediaType: "tv", raw: r })) : []
   };
 }
@@ -7863,62 +8646,53 @@ async function queryCnPlatformCharts(options) {
       await waitForEarlierPages(seenKey, page);
       const seqBeforeFilter = getMaxLowerPageSeq(seenKey, page);
       const priorIds = getPriorSeenIds(seenKey, page);
+      const persistedPriorIds = await loadPersistedPriorSeenIds(seenKey, page);
+      for (const pid of persistedPriorIds) priorIds.add(pid);
       const priorTmdbPages = getPriorUsedTmdbPages(seenKey, page);
+      const priorStaticEntries = Array.isArray(liveRes.priorEntries)
+        ? liveRes.priorEntries.map((pe) => {
+            const targetType = pe && pe.mediaTypeHint === "movie" ? "movie" : "tv";
+            const cleanT = cleanPlatformTitle(pe && pe.title, targetType);
+            return cleanT ? { entry: pe, cleanTitle: cleanT, targetType } : null;
+          }).filter(Boolean)
+        : [];
+      const matchesPriorStaticEntry = (cand, mt) => {
+        if (!priorStaticEntries.length || !cand) return false;
+        for (let pi = 0; pi < priorStaticEntries.length; pi++) {
+          const pe = priorStaticEntries[pi];
+          if (pe.targetType !== mt) continue;
+          if (scorePlatformTmdbCandidate(pe.entry, pe.cleanTitle, mt, cand) > 0) return true;
+        }
+        return false;
+      };
 
       const seenUids = new Set();
-      const candidates = [];
+      const primaryCandidates = [];
 
-      for (let i = 0; i < entriesToResolve.length && candidates.length < DETAIL_LIMIT; i++) {
+      for (let i = 0; i < entriesToResolve.length && primaryCandidates.length < DETAIL_LIMIT; i++) {
         const entry = entriesToResolve[i];
         const res = resolvedList[i];
         const match = res && res.match;
         if (!match || !match.raw || !match.raw.id) continue;
         if (!(match.raw.poster_path || match.raw.backdrop_path)) continue;
         const uid = `${match.mediaType}:${match.raw.id}`;
-        if (priorIds.has(uid) || seenUids.has(uid)) continue;
+        if (priorIds.has(uid) || seenUids.has(uid) || matchesPriorStaticEntry(match.raw, match.mediaType)) continue;
         seenUids.add(uid);
         const mt = match.mediaType;
         const it = match.raw;
-        candidates.push({
+        primaryCandidates.push({
           raw: it,
           mediaType: mt,
           title: mt === "tv" ? (it.name || it.original_name || entry.title) : (it.title || it.original_title || entry.title),
           orig: mt === "tv" ? (it.original_name || "") : (it.original_title || ""),
+          entryYear: entry.year || "",
+          isAnime: !!entry.isAnime,
           isVariety: (mediaType === "variety") || !!entry.isVariety || (Array.isArray(it.genre_ids) && (it.genre_ids.includes(10764) || it.genre_ids.includes(10767))),
           isFromPrimary: true
         });
       }
 
-      let hadDiscoverFailure = false;
-      const usedTmdbPages = [];
-      let fallbackPagesPulled = 0;
-      for (let nextTp = 1; candidates.length < 12 && fallbackPagesPulled < 2 && nextTp <= page + 2; nextTp++) {
-        if (priorTmdbPages.has(nextTp)) continue;
-        fallbackPagesPulled++;
-        const fbRes = await fetchPlatformTmdbFallback(platform, mediaType, nextTp, today, getDiscoverPrio(), discTag);
-        if (!fbRes.ok) hadDiscoverFailure = true;
-        else usedTmdbPages.push(nextTp);
-        for (const entry of fbRes.items) {
-          if (candidates.length >= DETAIL_LIMIT) break;
-          const it = entry && entry.raw;
-          if (!it || !it.id || !(it.poster_path || it.backdrop_path)) continue;
-          const mt = entry.mediaType;
-          const uid = `${mt}:${it.id}`;
-          if (priorIds.has(uid) || seenUids.has(uid)) continue;
-          seenUids.add(uid);
-          candidates.push({
-            raw: it,
-            mediaType: mt,
-            title: mt === "tv" ? (it.name || it.original_name || "") : (it.title || it.original_title || ""),
-            orig: mt === "tv" ? (it.original_name || "") : (it.original_title || ""),
-            isVariety: (mediaType === "variety") || (Array.isArray(it.genre_ids) && (it.genre_ids.includes(10764) || it.genre_ids.includes(10767))),
-            isFromPrimary: false
-          });
-        }
-        if (fbRes.ok && fbRes.items.length === 0) break;
-      }
-
-      for (const c of candidates) {
+      for (const c of primaryCandidates) {
         const rawDate = normalizeValidISODate(c.mediaType === "tv" ? c.raw.first_air_date : c.raw.release_date);
         c.rawDate = rawDate;
         c.firstYear = rawDate.slice(0, 4);
@@ -7927,14 +8701,98 @@ async function queryCnPlatformCharts(options) {
       }
 
       const detailConc = flightState.tier === 0 ? 8 : 4;
-      const details = candidates.length > 0
-        ? await mapWithConcurrency(candidates, detailConc, (c, idx) => {
+      const primaryDetails = primaryCandidates.length > 0
+        ? await mapWithConcurrency(primaryCandidates, detailConc, (c, idx) => {
             const getDetPrio = () => getDetailPrioBase() + Math.floor(idx / detailConc);
             return c.mediaType === "tv"
               ? fetchTvDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights })
               : fetchMovieDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights });
           })
         : [];
+
+      const platNetId = CN_PLATFORM_NETWORK_IDS[platform] || "";
+      let candidates = [];
+      let details = [];
+      for (let i = 0; i < primaryCandidates.length; i++) {
+        const c = primaryCandidates[i];
+        const det = primaryDetails[i];
+        if (c.isFromPrimary && c.mediaType === "tv" && c.entryYear && det) {
+          const entryY = parseInt(c.entryYear, 10);
+          const firstRaw = det.firstAirDate || c.firstYear || "";
+          const firstY = firstRaw ? parseInt(String(firstRaw).slice(0, 4), 10) : NaN;
+          const latestAirY = det.airDate ? parseInt(det.airDate.slice(0, 4), 10) : NaN;
+          const nextAirY = det.nextAirDate ? parseInt(det.nextAirDate.slice(0, 4), 10) : NaN;
+          const maxKnownY = Math.max(
+            isNaN(firstY) ? 0 : firstY,
+            isNaN(latestAirY) ? 0 : latestAirY,
+            isNaN(nextAirY) ? 0 : nextAirY
+          );
+          const netIds = Array.isArray(det.networkIds) ? det.networkIds : [];
+          const hasConflictingNet = !!(platNetId && netIds.length > 0 && !netIds.includes(platNetId));
+          if (
+            !isNaN(entryY) &&
+            maxKnownY > 0 &&
+            ((entryY - maxKnownY) > 3 || (hasConflictingNet && (entryY - maxKnownY) > 1))
+          ) {
+            continue;
+          }
+        }
+        candidates.push(c);
+        details.push(det);
+      }
+
+      const bandStart = (page - 1) * 2 + 1;
+      const bandEnd = Math.min(500, bandStart + 1);
+      let hadDiscoverFailure = false;
+      let anyFallbackOk = false;
+      const usedTmdbPages = [];
+      const fallbackCandidates = [];
+      for (let nextTp = bandStart; (candidates.length + fallbackCandidates.length) < 12 && nextTp <= bandEnd; nextTp++) {
+        if (priorTmdbPages.has(nextTp)) continue;
+        const fbRes = await fetchPlatformTmdbFallback(platform, mediaType, nextTp, today, getDiscoverPrio(), discTag);
+        if (fbRes.anyOk) anyFallbackOk = true;
+        if (!fbRes.ok) hadDiscoverFailure = true;
+        else usedTmdbPages.push(nextTp);
+        for (const entry of fbRes.items) {
+          if ((candidates.length + fallbackCandidates.length) >= DETAIL_LIMIT) break;
+          const it = entry && entry.raw;
+          if (!it || !it.id || !(it.poster_path || it.backdrop_path)) continue;
+          const mt = entry.mediaType;
+          const uid = `${mt}:${it.id}`;
+          if (priorIds.has(uid) || seenUids.has(uid) || matchesPriorStaticEntry(it, mt)) continue;
+          const fbTitle = mt === "tv" ? (it.name || it.original_name || "") : (it.title || it.original_title || "");
+          const fbOrig = mt === "tv" ? (it.original_name || "") : (it.original_title || "");
+          seenUids.add(uid);
+          fallbackCandidates.push({
+            raw: it,
+            mediaType: mt,
+            title: fbTitle,
+            orig: fbOrig,
+            isVariety: (mediaType === "variety") || (Array.isArray(it.genre_ids) && (it.genre_ids.includes(10764) || it.genre_ids.includes(10767))),
+            isFromPrimary: false
+          });
+        }
+        if (fbRes.ok && fbRes.items.length === 0) break;
+      }
+
+      for (const c of fallbackCandidates) {
+        const rawDate = normalizeValidISODate(c.mediaType === "tv" ? c.raw.first_air_date : c.raw.release_date);
+        c.rawDate = rawDate;
+        c.firstYear = rawDate.slice(0, 4);
+        c.latestYear = c.mediaType === "tv" ? todayYear : c.firstYear;
+        c.dbInfo = lookupDoubanPool(c.title, c.orig, c.firstYear, c.latestYear, c.mediaType, null);
+      }
+
+      const fallbackDetails = fallbackCandidates.length > 0
+        ? await mapWithConcurrency(fallbackCandidates, detailConc, (c, idx) => {
+            const getDetPrio = () => getDetailPrioBase() + Math.floor((candidates.length + idx) / detailConc);
+            return c.mediaType === "tv"
+              ? fetchTvDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights })
+              : fetchMovieDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights });
+          })
+        : [];
+      candidates = candidates.concat(fallbackCandidates);
+      details = details.concat(fallbackDetails);
       const hadAnyDetailFailure = details.some((d) => !d || d._partial);
 
       const missIndices = [];
@@ -8023,6 +8881,7 @@ async function queryCnPlatformCharts(options) {
       if (page > 1 && seqAfterBuild > seqBeforeFilter) {
         lowerPageAdvanced = true;
         const latestPriorIds = getPriorSeenIds(seenKey, page);
+        for (const pid of persistedPriorIds) latestPriorIds.add(pid);
         finalItems = finalItems.filter((it) => !latestPriorIds.has(`${it.mediaType}:${String(it.id).replace(/^(?:tv|movie)\./, "")}`));
       }
 
@@ -8033,15 +8892,16 @@ async function queryCnPlatformCharts(options) {
           const catTtl = Math.max(50, Math.min(baseCatTtl, minPersistTtl));
           mapSetBounded(CATEGORY_CACHE, flightKey, { ts: cacheNow, ttl: catTtl, value: finalItems }, 120);
         }
-        recordPageSeenIds(
-          seenKey,
-          page,
-          finalItems.map((it) => `${it.mediaType}:${String(it.id).replace(/^(?:tv|movie)\./, "")}`),
-          cacheNow
-        );
+        const finalPageIds = finalItems.map((it) => `${it.mediaType}:${String(it.id).replace(/^(?:tv|movie)\./, "")}`);
+        recordPageSeenIds(seenKey, page, finalPageIds, cacheNow);
         recordUsedTmdbPages(seenKey, page, usedTmdbPages, cacheNow);
+        await savePersistedPageSeenIds(seenKey, page, finalPageIds, cacheNow);
       }
       await flushPersistedScores();
+      const livePathOk = !!(liveRes.ok && !hadSearchFailure);
+      if (finalItems.length === 0 && !livePathOk && !anyFallbackOk) {
+        throw new Error(formatUpstreamFailMessage("平台热榜与 TMDB 兜底请求均失败"));
+      }
       return finalItems;
     } finally {
       if (flightState && flightState.childFlights) {
@@ -8517,20 +9377,23 @@ async function homeBanner(params = {}) {
     const category = (typeof reqCat === "string" && Object.prototype.hasOwnProperty.call(handlers, reqCat))
       ? reqCat
       : "recentTopRated";
-    const items = await handlers[category]({
+    const forwardParams = {
       page: p.page || 1,
       min_votes: p.min_votes,
       sort_mode: p.sort_mode,
       doc_type: p.doc_type,
       region: p.region,
       scope: p.scope,
-      media_type: p.media_type,
       genre: p.genre,
       daily_rotate: p.daily_rotate,
       days_ahead: p.days_ahead,
-      platform: p.platform,
       _priorityTier: 0
-    });
+    };
+    if (category === "cnPlatformCharts") {
+      forwardParams.media_type = p.media_type;
+      forwardParams.platform = p.platform;
+    }
+    const items = await handlers[category](forwardParams);
     const withBackdrop = items.filter((it) => !!it.backdropPath);
     const chosen = withBackdrop.length >= 5 ? withBackdrop : items;
     return chosen.slice(0, 12);

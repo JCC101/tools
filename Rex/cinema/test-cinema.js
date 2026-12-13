@@ -1011,8 +1011,11 @@ const GILDED_PALETTE_HEX = ["#f3d285", "#fde7ac", "#eed08c", "#f5d68a", "#fcfcfd
 
 function assertHtmlSafetyAndGildedStyle(templateName, html, { requireArtworkMeta, expectedWidgetContent }) {
   assert.ok(Buffer.byteLength(html, "utf8") <= 32768, `${templateName} must be <= 32768 UTF-8 bytes`);
+  assert.ok(!html.includes("\0"), `${templateName} must not contain null bytes`);
   assert.ok(!html.toLowerCase().includes("calc("), `${templateName} must not use unsupported calc()`);
   assert.ok(!html.toLowerCase().includes("backdrop-filter"), `${templateName} must not use unsupported backdrop-filter`);
+  const widgetMetaTags = html.match(/<meta\b[^>]*\bname\s*=\s*["']rex-widget["'][^>]*>/gi) || [];
+  assert.equal(widgetMetaTags.length, 1, `${templateName} must contain exactly 1 rex-widget meta`);
   const widgetMetaMatch = html.match(/<meta\s+name="rex-widget"\s+content="([^"]*)"/i);
   assert.ok(widgetMetaMatch && widgetMetaMatch[1].trim(), `${templateName} missing valid rex-widget meta`);
   if (expectedWidgetContent) {
@@ -3001,7 +3004,7 @@ function runStandardPosterCheck(item, opts = {}) {
   });
   const ch3Cat1 = await ch3CatBox.ctx.overseasDramaLatest({});
   assert.equal(ch3Cat1[0].rating, 7.3, "attempt 1 with 403 must still return IMDb series score 7.3");
-  const catTtlStored = ch3CatBox.evalInSandbox('CATEGORY_CACHE.get("cat:overseasDrama:tv:rall:v5:hot_recent:p1").ttl');
+  const catTtlStored = ch3CatBox.evalInSandbox('CATEGORY_CACHE.get("cat:overseasDrama:tv:rall:v5:hot_recent:" + todayISO() + ":p1").ttl');
   assert.equal(catTtlStored, 5 * 60 * 1000, "category holding short-TTL S2 upgrade item must cache for 5m instead of 10m");
   // Fast-forward 6 minutes (<10m, >5m) across category cache & item cache & backoff
   ch3CatBox.evalInSandbox('for (const v of CATEGORY_CACHE.values()) v.ts -= 360000; for (const v of DOUBAN_ITEM_CACHE.values()) v.ts -= 360000; DOUBAN_GET_BACKOFF_UNTIL = 0; DOUBAN_GET_LIMIT_STREAK = 0;');
@@ -3398,7 +3401,7 @@ function runStandardPosterCheck(item, opts = {}) {
     onHttpGet: emptyDoubanGet
   });
   await catTtlBox.ctx.overseasMovieLatest({});
-  const nearCatTtl = catTtlBox.evalInSandbox('CATEGORY_CACHE.get("cat:overseasMovie:movie:rall:v8:hot_recent:p1").ttl');
+  const nearCatTtl = catTtlBox.evalInSandbox('CATEGORY_CACHE.get("cat:overseasMovie:movie:rall:v8:hot_recent:" + todayISO() + ":p1").ttl');
   assert.ok(nearCatTtl > 0 && nearCatTtl <= 1500, `CATEGORY_CACHE ttl must respect near-expiry persist ttl <= 1500ms, got ${nearCatTtl}`);
 
   // 10D. Concurrency queue-wait separation, region warmup trimming, conditional needEp, all-timeout fallback
@@ -3942,7 +3945,7 @@ function runStandardPosterCheck(item, opts = {}) {
   assert.equal(tUpcoming.elements.epBadge.textContent, "", "upcoming card must have empty epBadge");
   assert.equal(tUpcoming.elements.rateBadge.textContent, "", "upcoming card must have empty rateBadge");
 
-  // 11G. Verify packaged .rex archives match v1.4.3 (iOS/tvOS 18 sections, iOS-standard 23 sections, 18 modules, 17 banner options)
+  // 11G. Verify packaged .rex archives match v1.4.4 (iOS/tvOS 18 sections, iOS-standard 23 sections, 18 modules, 17 banner options)
   const inspectRex = (rexFile, expectedScript) => JSON.parse(
     execFileSync(
       "python3",
@@ -3963,7 +3966,7 @@ function runStandardPosterCheck(item, opts = {}) {
   ]) {
     const pkg = inspectRex(rexPathPkg, scriptNm);
     assert.equal(pkg.layout.length, expSections, `${path.basename(rexPathPkg)} must contain ${expSections} sections`);
-    assert.equal(pkg.meta.version, "1.4.3");
+    assert.equal(pkg.meta.version, "1.4.4");
     assert.equal(pkg.meta.modules.length, 18);
     const hb = pkg.meta.modules.find((m) => m.functionName === "homeBanner");
     assert.equal(hb.params.find((p) => p.name === "category").value, "recentTopRated");
@@ -7346,7 +7349,7 @@ function runStandardPosterCheck(item, opts = {}) {
         }
         if (apiPath === "discover/tv") {
           const pg = Number(p.page || 1);
-          if (pg === 1) {
+          if (pg === 3) {
             if (p.with_networks === "1330") {
               return {
                 results: [
@@ -7362,7 +7365,7 @@ function runStandardPosterCheck(item, opts = {}) {
               };
             }
           }
-          if (pg === 2) {
+          if (pg === 4) {
             if (p.with_networks === "1330") {
               return {
                 results: [
@@ -7406,8 +7409,8 @@ function runStandardPosterCheck(item, opts = {}) {
     const iqP1Ids = new Set(iqP1.map((x) => x.id));
     assert.ok(!iqP2.some((x) => iqP1Ids.has(x.id)), "Page 2 must deduplicate all items seen on Page 1 (from both chart slice and TMDB fallback)");
     assert.deepEqual(Array.from(iqP2.slice(0, 5), (x) => x.id), [150620, 150621, 150622, 150623, 150624], "Page 2 must place new primary items #20..24 ahead of TMDB fallback items");
-    assert.equal(iqP2.length, 15, "Page 2 must backfill 10 unique TMDB page-2 fallback items alongside 5 unique chart items");
-    assert.ok(pgBox.tmdbCalls.some((c) => c.path === "discover/tv" && c.params.with_networks === "1330" && c.params.page === 2));
+    assert.equal(iqP2.length, 15, "Page 2 must backfill 10 unique TMDB page-4 fallback items alongside 5 unique chart items");
+    assert.ok(pgBox.tmdbCalls.some((c) => c.path === "discover/tv" && c.params.with_networks === "1330" && c.params.page === 4));
 
     const mgP1 = await pgBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "tv", page: 1 });
     const mgP2 = await pgBox.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "tv", page: 2 });
@@ -7931,19 +7934,19 @@ function runStandardPosterCheck(item, opts = {}) {
       assert.equal(ykAllFb1.filter((x) => x.mediaType === "tv").length, 14, "All-mode fallback must interleave 14 TV items");
       assert.equal(ykAllFb1.filter((x) => x.mediaType === "movie").length, 6, "All-mode fallback must interleave 6 movie items");
       const ykAllFb2 = await page3Box.ctx.cnPlatformCharts({ platform: "youku", media_type: "all", page: 2 });
-      assert.ok(ykAllFb2.some((x) => x.id === "tv.154200") && ykAllFb2.some((x) => x.id === "movie.154700"), "Page 2 must advance to unused TMDB fallback page 2");
+      assert.ok(ykAllFb2.some((x) => x.id === "tv.154300") && ykAllFb2.some((x) => x.id === "movie.154800"), "Page 2 must advance to Stride-2 disjoint TMDB fallback page 3");
       assert.equal(
         page3Box.tmdbCalls.filter((c) => c.path === "discover/tv" && c.params.with_networks === "1419" && c.params.page === 1).length,
         1,
         "Page 2 must NOT re-fetch already-consumed TMDB fallback page 1"
       );
 
-      // Direct page=2 without page=1 must pull lowest unused tmdbPage=1 first
+      // Direct page=2 without page=1 pulls Stride-2 disjoint TMDB page=3 directly (no cross-VM page-1 duplicate)
       const mgtvDirectP2 = await page3Box.ctx.cnPlatformCharts({ platform: "mgtv", media_type: "movie", page: 2 });
       assert.ok(
-        page3Box.tmdbCalls.some((c) => c.path === "discover/movie" && c.params.page === 1 && c.params.with_origin_country === "CN") &&
-        mgtvDirectP2.some((x) => x.id === 154600),
-        "Direct page=2 fallback must pull lowest unused TMDB page 1 first"
+        page3Box.tmdbCalls.some((c) => c.path === "discover/movie" && c.params.page === 3 && c.params.with_origin_country === "CN") &&
+        mgtvDirectP2.some((x) => x.id === 154800),
+        "Direct page=2 fallback must deterministically map to Stride-2 TMDB page 3"
       );
     }
 
@@ -8446,9 +8449,11 @@ function runStandardPosterCheck(item, opts = {}) {
       assert.equal(omitBox.evalInSandbox("PLATFORM_CHART_CACHE.size"), 0, "Omitted status code responses must NOT enter PLATFORM_CHART_CACHE");
       assert.equal(omitBox.evalInSandbox("CATEGORY_CACHE.size"), 0, "Failed discover p1 / omitted code must NOT enter CATEGORY_CACHE");
 
-      // Verify failed discover page 1 was NOT recorded in PLATFORM_TMDB_USED_PAGES and recovers on page 2 retry
+      // Verify failed discover page 1 was NOT recorded in PLATFORM_TMDB_USED_PAGES (only [2]) and recovers on page 1 retry
+      const iqPage1Used = omitBox.evalInSandbox("Array.from(PLATFORM_TMDB_USED_PAGES.get('cnplat:iqiyi:tv')?.pages.get(1)?.tmdbPages || [])");
+      assert.ok(!iqPage1Used.includes(1) && iqPage1Used.includes(2), `Expected page 1 recorded TMDB pages to exclude 1 and include 2, got ${JSON.stringify(iqPage1Used)}`);
       omitBox.evalInSandbox("CATEGORY_PAGE_SEEN.clear();");
-      const iqRetry = await omitBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 2 });
+      const iqRetry = await omitBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 1 });
       assert.ok(iqRetry.some((x) => x.id === 133001), "Failed discover p1 must NOT be recorded in used pages and must recover on subsequent call");
 
       // Verify parseYoukuInitialData string-aware :undefined sanitization preserves "笔记:undefined" verbatim
@@ -8849,11 +8854,59 @@ function runStandardPosterCheck(item, opts = {}) {
       assert.equal(crSearches[0].priority, 60, "Initial primary search/tv from iqiyi/all started at Tier-5 (60)");
       assert.equal(crSearches[1].priority, 5, "Shared ptmdb: bare-series search/tv must inherit promoted iqiyi/tv Tier-0 priority (5)");
       assert.ok(String(crSearches[1].tag || "").startsWith("ptmdb:"), "Shared ptmdb: must tag with innerKey");
-      assert.equal(crTmdb.find((x) => x.apiPath === "tv/259501").priority, 61, "iqiyi/all started tv/259501 at Tier-5 (61)");
+      assert.equal(crTmdb.find((x) => x.apiPath === "tv/259501").priority, 10, "Shared tv: already-promoted iqiyi/tv joins tv/259501 before TMDB dispatch and promotes it to Tier-0 (10)");
       assert.equal(crTmdb.find((x) => x.apiPath === "tv/259501/season/1").priority, 10, "Shared tv: season scan must inherit iqiyi/tv Tier-0 priority (10)");
       assert.equal(crDb.filter((x) => x.method === "POST").length, 1, "Shared dbp: must run IMDb POST only once across iqiyi/all + iqiyi/tv");
-      assert.equal(crDb.find((x) => x.method === "POST").priority, 100, "Shared dbp: iqiyi/tv joined during readPersistedScore so IMDb POST inherited Tier-0 priority (100)");
+      assert.equal(crDb.find((x) => x.method === "POST").priority, 150, "Shared dbp: iqiyi/all started IMDb POST at Tier-5 (150) one macrotask ahead of iqiyi/tv fallback");
       assert.ok(crDb.some((x) => x.url.includes("subject_abstract") && x.priority === 100), "Shared dbp: subject_abstract must inherit iqiyi/tv Tier-0 priority (100)");
+
+      // Direct mid-flight tv: join (Tier-5 starts tv/259501 at 61 -> Tier-0 joins at t=25ms -> season scan inherits 10)
+      crossRowBox.evalInSandbox("globalThis.__crTmdbLog = []; TV_DETAIL_CACHE.clear();");
+      const tvJoinTier5Prom = crossRowBox.ctx.fetchTvDetailInfo(259501, { priority: () => 61 });
+      const tvJoinTier0Prom = new Promise((resolve) => {
+        crossRowBox.ctx.setTimeout(() => {
+          resolve(crossRowBox.ctx.fetchTvDetailInfo(259501, { priority: () => 10 }));
+        }, 25);
+      });
+      await crossRowBox.runUntilIdle(30000);
+      await Promise.all([tvJoinTier5Prom, tvJoinTier0Prom]);
+      const midTvLog = crossRowBox.evalInSandbox("globalThis.__crTmdbLog");
+      assert.equal(midTvLog.find((x) => x.apiPath === "tv/259501").priority, 61, "Tier-5 tv: initial tv/259501 detail started at 61 before Tier-0 joined");
+      assert.equal(midTvLog.find((x) => x.apiPath === "tv/259501/season/1").priority, 10, "Mid-flight Tier-0 join on tv: must upgrade follow-up season/1 to 10");
+
+      // Direct same-tick shared dbp: join during readPersistedScore -> IMDb POST itself inherits 100
+      crossRowBox.evalInSandbox("globalThis.__crDbLog = []; DOUBAN_ITEM_CACHE.clear(); PERSIST_SCORE_MAP.clear();");
+      const sameDbProms = Promise.all([
+        crossRowBox.ctx.fetchDoubanPrecision({
+          title: "星汉灿烂 月升沧海",
+          origTitle: "",
+          tmdbId: 259508,
+          imdbId: "tt259508",
+          firstYear: "2026",
+          latestYear: "2026",
+          mediaType: "tv",
+          seasonNum: 1,
+          needEp: true,
+          priority: () => 150
+        }),
+        crossRowBox.ctx.fetchDoubanPrecision({
+          title: "星汉灿烂 月升沧海",
+          origTitle: "",
+          tmdbId: 259508,
+          imdbId: "tt259508",
+          firstYear: "2026",
+          latestYear: "2026",
+          mediaType: "tv",
+          seasonNum: 1,
+          needEp: true,
+          priority: () => 100
+        })
+      ]);
+      await crossRowBox.runUntilIdle(30000);
+      await sameDbProms;
+      const sameDbLog = crossRowBox.evalInSandbox("globalThis.__crDbLog");
+      assert.equal(sameDbLog.filter((x) => x.method === "POST").length, 1);
+      assert.equal(sameDbLog.find((x) => x.method === "POST").priority, 100, "Same-tick shared dbp: IMDb POST must inherit Tier-0 priority (100)");
 
       // Direct mid-flight dbp: join (Tier-5 starts IMDb POST at 150 -> Tier-0 joins at t=25ms -> subject_abstract inherits 100)
       crossRowBox.evalInSandbox("globalThis.__crDbLog = []; DOUBAN_ITEM_CACHE.clear(); PERSIST_SCORE_MAP.clear();");
@@ -9059,7 +9112,1941 @@ function runStandardPosterCheck(item, opts = {}) {
     }
   }
 
-  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, CN-platform-charts, and .fwd distribution v1.4.3 tests passed");
+  // --------------------------------------------------------------------------
+  // 16. v1.4.4 official Rex protocol alignment & template hardening regressions (16A-16G)
+  // --------------------------------------------------------------------------
+  {
+    const { execFileSync } = require("child_process");
+
+    // 16A (H1 + H2 + H3): Official Widget.http.request (no setTimeout, statusCode & non-2xx throw, sec timeout, decodable)
+    {
+      const capturedReqs = [];
+      let dbMode = "throw403";
+      let imdbPostCount = 0;
+      const officialCtx = {
+        Promise, Map, Set, Array, String, Number, Boolean, RegExp, Object, Math, Date, JSON, Error,
+        URL, encodeURIComponent, decodeURIComponent, parseInt, parseFloat, isNaN, isFinite,
+        console: { log() {}, warn() {}, error() {} },
+        Widget: {
+          tmdb: { async get() { return { results: [] }; } },
+          storage: { async get() { return null; }, async set() {}, async remove() {} },
+          http: {
+            async request(req) {
+              capturedReqs.push(req);
+              if (req.url.includes("/v2/movie/imdb/")) {
+                imdbPostCount++;
+                if (req.url.includes("tt9010099")) {
+                  return {
+                    statusCode: 200,
+                    data: { id: "555099", title: "ValidImdb99", rating: { average: "8.4", numRaters: 5000 } }
+                  };
+                }
+                throw new Error("HTTP 404: not found");
+              }
+              if (req.url.includes("douban.com")) {
+                if (dbMode === "throw403") throw new Error("HTTP 403: forbidden");
+                if (dbMode === "throw429") throw new Error("HTTP 429: too many requests");
+                if (req.url.includes("subject_suggest")) return { statusCode: 200, data: [] };
+                return { statusCode: 200, data: { subjects: { items: [] } } };
+              }
+              if (req.url.includes("youku.com")) {
+                return { statusCode: 200, data: "<html>window.__INITIAL_DATA__ = {};</html>" };
+              }
+              return { statusCode: 200, data: { ret: 0, data: { module_list_datas: [] } } };
+            }
+          }
+        }
+      };
+      vm.createContext(officialCtx);
+      vm.runInContext(fs.readFileSync(IOS_JS, "utf8"), officialCtx);
+
+      // H1a: 25 concurrent GET hitting HTTP 403 throw
+      const r403 = await Promise.all(
+        Array.from({ length: 25 }, (_, idx) =>
+          officialCtx.doubanRequestRaw("GET", `https://m.douban.com/rexxar/api/v2/search/weixin?q=b403_${idx}`, null, null, 2600, 100)
+        )
+      );
+      const dbCalls403 = capturedReqs.filter((r) => r.url.includes("douban.com")).length;
+      assert.ok(dbCalls403 <= 5, `H1a: 25 concurrent 403 throws must trip backoff with <=5 HTTP calls, got ${dbCalls403}`);
+      assert.ok(r403.some((x) => x.rateLimited === true) && r403.slice(5).every((x) => x.rateLimited === true));
+      assert.ok(vm.runInContext("DOUBAN_GET_BACKOFF_UNTIL > Date.now()", officialCtx), "H1a: backoff must be armed");
+
+      // H1b: 25 concurrent GET hitting HTTP 429 throw
+      vm.runInContext("DOUBAN_GET_BACKOFF_UNTIL = 0; DOUBAN_GET_LIMIT_STREAK = 0;", officialCtx);
+      dbMode = "throw429";
+      const before429 = capturedReqs.filter((r) => r.url.includes("douban.com")).length;
+      const r429 = await Promise.all(
+        Array.from({ length: 25 }, (_, idx) =>
+          officialCtx.doubanRequestRaw("GET", `https://m.douban.com/rexxar/api/v2/search/weixin?q=b429_${idx}`, null, null, 2600, 100)
+        )
+      );
+      const dbCalls429 = capturedReqs.filter((r) => r.url.includes("douban.com")).length - before429;
+      assert.ok(dbCalls429 <= 5, `H1b: 25 concurrent 429 throws must emit <=5 calls, got ${dbCalls429}`);
+      assert.ok(r429.slice(5).every((x) => x.rateLimited === true));
+
+      // H2: 5 consecutive IMDb POST HTTP 404 throws must NOT trip circuit breaker; 6th succeeds
+      vm.runInContext("DOUBAN_GET_BACKOFF_UNTIL = 0; DOUBAN_GET_LIMIT_STREAK = 0; IMDB_POST_FAIL_STREAK = 0; IMDB_POST_CIRCUIT_UNTIL = 0;", officialCtx);
+      dbMode = "ok";
+      for (let i = 0; i < 5; i++) {
+        await officialCtx.fetchDoubanPrecision({
+          title: `MissingFilm${i}`,
+          origTitle: `MissingFilm${i}`,
+          tmdbId: 90100 + i,
+          imdbId: `tt901000${i}`,
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+      }
+      assert.equal(imdbPostCount, 5);
+      assert.equal(vm.runInContext("IMDB_POST_FAIL_STREAK", officialCtx), 0, "H2: HTTP 404 throw must not increment IMDB_POST_FAIL_STREAK");
+      assert.equal(vm.runInContext("IMDB_POST_CIRCUIT_UNTIL", officialCtx), 0, "H2: HTTP 404 throw must not open IMDb circuit breaker");
+
+      const ok6 = await officialCtx.fetchDoubanPrecision({
+        title: "ValidImdb99",
+        origTitle: "ValidImdb99",
+        tmdbId: 90199,
+        imdbId: "tt9010099",
+        firstYear: CUR_YEAR,
+        latestYear: CUR_YEAR,
+        mediaType: "movie"
+      });
+      assert.equal(imdbPostCount, 6, "H2: 6th IMDb POST after 5x 404 must still execute");
+      assert.equal(ok6 && ok6.score, 8.4);
+
+      // H3a: timeout in integer seconds + decodable flag
+      await officialCtx.platformHttpGet("https://www.youku.com/ku/webtv", { responseType: "text" }, 5500, 50, "h3yk");
+      await officialCtx.platformHttpPost("https://pbaccess.video.qq.com/trpc", "{}", {}, 5500, 50, "h3tx");
+      const ykReq = capturedReqs.find((r) => r.url.includes("youku.com"));
+      const txReq = capturedReqs.find((r) => r.url.includes("qq.com"));
+      const dbPostReq = capturedReqs.find((r) => r.url.includes("/v2/movie/imdb/"));
+      const dbGetReq = capturedReqs.find((r) => r.url.includes("douban.com") && r.method === "GET");
+      assert.ok(ykReq && ykReq.timeout === 6 && ykReq.decodable === false, `H3a: Youku request invalid: ${JSON.stringify(ykReq)}`);
+      assert.ok(txReq && txReq.timeout === 6 && txReq.decodable === true, `H3a: Tencent request invalid: ${JSON.stringify(txReq)}`);
+      assert.ok(dbPostReq && dbPostReq.timeout === 3 && dbGetReq && dbGetReq.timeout === 3, "H3a: Douban timeout must be 3s");
+
+      // H2b: Slow 2600ms HTTP 404 under setTimeout environment must NOT time out at 2500ms or trip circuit
+      {
+        const h2SlowBox = createVirtualClockSandbox(IOS_JS, { startMs: Date.UTC(2026, 5, 1, 12, 0, 0) });
+        let slow404Count = 0;
+        h2SlowBox.ctx.Widget.http.request = (req) => new Promise((resolve, reject) => {
+          h2SlowBox.ctx.setTimeout(() => {
+            if (req.url.includes("/v2/movie/imdb/")) {
+              slow404Count++;
+              reject(new Error("HTTP 404: not found"));
+            } else {
+              resolve({ statusCode: 200, data: req.url.includes("subject_suggest") ? [] : { subjects: { items: [] } } });
+            }
+          }, 2600);
+        });
+        for (let i = 0; i < 4; i++) {
+          const fp = h2SlowBox.ctx.fetchDoubanPrecision({
+            title: `Slow404Film${i}`,
+            origTitle: `Slow404Film${i}`,
+            tmdbId: 90200 + i,
+            imdbId: `tt902000${i}`,
+            firstYear: CUR_YEAR,
+            latestYear: CUR_YEAR,
+            mediaType: "movie"
+          });
+          await h2SlowBox.runUntilIdle(30000);
+          await fp;
+        }
+        assert.equal(slow404Count, 4);
+        assert.equal(h2SlowBox.evalInSandbox("IMDB_POST_FAIL_STREAK"), 0, "H2b: 2600ms 404 under setTimeout must not trip streak");
+        assert.equal(h2SlowBox.evalInSandbox("IMDB_POST_CIRCUIT_UNTIL"), 0, "H2b: 2600ms 404 under setTimeout must not trip 30m circuit");
+      }
+
+      // H3b: Virtual-clock 19.9s slow CN platform request must NOT leak concurrency > 3 past 9s
+      let slowActive = 0;
+      const slowSemBox = createVirtualClockSandbox(IOS_JS, {
+        httpDelayMs: 19900,
+        onHttpGet: () => {
+          slowActive++;
+          return { status: 200, data: {} };
+        }
+      });
+      const pSlow1 = Promise.all([
+        slowSemBox.ctx.platformHttpGet("https://mesh.if.iqiyi.com/a1", {}, 5500, 10, "s1"),
+        slowSemBox.ctx.platformHttpGet("https://mesh.if.iqiyi.com/a2", {}, 5500, 10, "s2"),
+        slowSemBox.ctx.platformHttpGet("https://mesh.if.iqiyi.com/a3", {}, 5500, 10, "s3")
+      ]);
+      slowSemBox.evalInSandbox("setTimeout(() => { globalThis.__tick10 = true; }, 10000)");
+      await slowSemBox.runUntilIdle(10000);
+      assert.equal(slowSemBox.evalInSandbox("globalThis.__tick10"), true);
+      const pSlow2 = Promise.all([
+        slowSemBox.ctx.platformHttpGet("https://mesh.if.iqiyi.com/b1", {}, 5500, 10, "s4"),
+        slowSemBox.ctx.platformHttpGet("https://mesh.if.iqiyi.com/b2", {}, 5500, 10, "s5"),
+        slowSemBox.ctx.platformHttpGet("https://mesh.if.iqiyi.com/b3", {}, 5500, 10, "s6")
+      ]);
+      await slowSemBox.runUntilIdle(50000);
+      await Promise.all([pSlow1, pSlow2]);
+      const semStatsH3 = slowSemBox.evalInSandbox("CN_PLATFORM_SEM.stats()");
+      assert.equal(semStatsH3.maxActive, 3);
+      assert.equal(slowSemBox.stats().dbMax, 3, `H3b: underlying HTTP peak concurrency dbMax must remain 3 (not 6), got ${slowSemBox.stats().dbMax}`);
+      assert.equal(slowActive, 6, `H3b: all 6 underlying requests must eventually execute, got ${slowActive}`);
+    }
+
+    // 16B (H4): Cross-VM stateless pagination (all 4 scenarios) & >20 page non-wrapping
+    {
+      const mkH4Sandbox = () => createCatalogSandbox(IOS_JS, {
+        onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 500, data: {} } : emptyDoubanGet(url),
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: async (apiPath, params) => {
+          if (apiPath === "discover/movie") {
+            const p = Number(params.page || 1);
+            return {
+              results: Array.from({ length: 20 }, (_, idx) => ({
+                id: 200000 + p * 100 + idx,
+                title: `国片P${p}_${idx}`,
+                original_title: `CNM_${p}_${idx}`,
+                release_date: TODAY,
+                genre_ids: [18],
+                popularity: 100 - idx,
+                vote_average: 7.6,
+                vote_count: 50,
+                poster_path: `/m_${p}_${idx}.jpg`
+              }))
+            };
+          }
+          if (/^movie\/\d+$/.test(apiPath)) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id,
+              title: `国片${id}`,
+              original_title: `CNM${id}`,
+              release_date: TODAY,
+              origin_country: ["CN"],
+              vote_average: 7.6,
+              vote_count: 50,
+              images: { posters: [{ file_path: `/m_${id}.jpg`, iso_639_1: null, width: 1000 }], backdrops: [] }
+            };
+          }
+          return { results: [] };
+        }
+      });
+      const b1 = mkH4Sandbox(), b2 = mkH4Sandbox(), b3 = mkH4Sandbox();
+      const [h4p1, h4p2, h4p3] = await Promise.all([
+        b1.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie", page: 1 }),
+        b2.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie", page: 2 }),
+        b3.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie", page: 3 })
+      ]);
+      const idSet1 = new Set(h4p1.map((x) => x.id));
+      const idSet2 = new Set(h4p2.map((x) => x.id));
+      const idSet3 = new Set(h4p3.map((x) => x.id));
+      assert.equal(idSet1.size, 20);
+      assert.equal(idSet2.size, 20);
+      assert.equal(idSet3.size, 20);
+      assert.ok(h4p1.every((x) => !idSet2.has(x.id) && !idSet3.has(x.id)), "H4: cross-VM page 1 must not collide with page 2/3");
+      assert.ok(h4p2.every((x) => !idSet3.has(x.id)), "H4: cross-VM page 2 must not collide with page 3");
+
+      const seqBox = mkH4Sandbox();
+      const page1Ids = new Set();
+      let page22Res = [];
+      for (let pg = 1; pg <= 22; pg++) {
+        const res = await seqBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie", page: pg });
+        assert.equal(res.length, 20, `H4 sequential page ${pg} must return 20 items`);
+        if (pg === 1) res.forEach((x) => page1Ids.add(x.id));
+        if (pg === 22) page22Res = res;
+      }
+      assert.ok(seqBox.tmdbCalls.some((c) => c.path === "discover/movie" && c.params.page === 43), "H4: page 22 must query Stride-2 TMDB page 43");
+      assert.ok(page22Res.every((x) => !page1Ids.has(x.id)), "H4: page 22 must NOT wrap back to TMDB page 1 items");
+
+      // H4 scenarios (b) static 20 all unmatched, (c) first fallback page 8 valid posters, (d) first fallback page fails across fresh VMs
+      const mkDisjointTmdb = (opts = {}) => async (apiPath, params) => {
+        if (apiPath === "discover/movie") {
+          const p = Number(params.page || 1);
+          if (opts.failPage1 && p === 1) return null;
+          const cnt = (opts.page1Count && p === 1) ? opts.page1Count : 20;
+          return {
+            results: Array.from({ length: cnt }, (_, idx) => ({
+              id: 210000 + p * 100 + idx,
+              title: `无重国片P${p}_${idx}`,
+              original_title: `Disjoint_${p}_${idx}`,
+              release_date: TODAY,
+              genre_ids: [18],
+              popularity: 100 - idx,
+              vote_average: 7.6,
+              vote_count: 50,
+              poster_path: `/dj_${p}_${idx}.jpg`
+            }))
+          };
+        }
+        if (/^movie\/\d+$/.test(apiPath)) {
+          const id = Number(apiPath.split("/")[1]);
+          return {
+            id, title: `片${id}`, original_title: `M${id}`, release_date: TODAY, origin_country: ["CN"], vote_average: 7.6, vote_count: 50,
+            images: { posters: [{ file_path: `/dj_${id}.jpg`, iso_639_1: null, width: 1000 }], backdrops: [] }
+          };
+        }
+        return { results: [] };
+      };
+      // (b) static 20 all unmatched on iQIYI movie
+      const iq20Live = {
+        code: "A00000",
+        data: { items: [{ contents: Array.from({ length: 20 }, (_, i) => ({ title: `无匹配片_${i}`, year: CUR_YEAR, channelId: 1 })) }] }
+      };
+      const stb1 = createCatalogSandbox(IOS_JS, {
+        onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 200, data: iq20Live } : emptyDoubanGet(url),
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: mkDisjointTmdb()
+      });
+      const stb2 = createCatalogSandbox(IOS_JS, {
+        onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 200, data: iq20Live } : emptyDoubanGet(url),
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: mkDisjointTmdb()
+      });
+      const [stR1, stR2] = await Promise.all([
+        stb1.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie", page: 1 }),
+        stb2.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie", page: 2 })
+      ]);
+      const stSet1 = new Set(stR1.map((x) => x.id));
+      assert.ok(stR1.length === 20 && stR2.length === 20 && stR2.every((x) => !stSet1.has(x.id)), "H4-b: static 20 all unmatched must have 0 overlap across fresh VMs");
+
+      // (c) first fallback page only 8 valid posters -> page 1 uses [1,2], page 2 starts at [3]
+      const p8b1 = createCatalogSandbox(IOS_JS, {
+        onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 500, data: {} } : emptyDoubanGet(url),
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: mkDisjointTmdb({ page1Count: 8 })
+      });
+      const p8b2 = createCatalogSandbox(IOS_JS, {
+        onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 500, data: {} } : emptyDoubanGet(url),
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: mkDisjointTmdb({ page1Count: 8 })
+      });
+      const [p8R1, p8R2] = await Promise.all([
+        p8b1.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie", page: 1 }),
+        p8b2.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie", page: 2 })
+      ]);
+      const p8Set1 = new Set(p8R1.map((x) => x.id));
+      assert.ok(p8R1.length === 20 && p8R2.length === 20 && p8R2.every((x) => !p8Set1.has(x.id)), "H4-c: 8-poster partial page 1 must have 0 overlap across fresh VMs");
+
+      // (d) first fallback page fails -> page 1 advances to 2, page 2 starts at 3 -> 0 overlap
+      const fb1b1 = createCatalogSandbox(IOS_JS, {
+        onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 500, data: {} } : emptyDoubanGet(url),
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: mkDisjointTmdb({ failPage1: true })
+      });
+      const fb1b2 = createCatalogSandbox(IOS_JS, {
+        onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 500, data: {} } : emptyDoubanGet(url),
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: mkDisjointTmdb({ failPage1: true })
+      });
+      const [fb1R1, fb1R2] = await Promise.all([
+        fb1b1.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie", page: 1 }),
+        fb1b2.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie", page: 2 })
+      ]);
+      const fb1Set1 = new Set(fb1R1.map((x) => x.id));
+      assert.ok(fb1R1.length === 20 && fb1R2.length === 20 && fb1Set1.size === 20 && fb1R2.every((x) => !fb1Set1.has(x.id)), "H4-d: failed fallback page 1 must have 0 overlap across fresh VMs");
+
+      // (e) Mixed 8 live + 12 fallback & (f) 20 live where TMDB page 3 contains page 1 live IDs across separate storage-backed workers -> 0 overlap
+      for (const liveHits of [8, 20]) {
+        const mixStore = makeBackingStorage(false);
+        const mkMixTmdb = async (apiPath, params) => {
+          if (apiPath === "search/tv") {
+            const q = String(params && params.query || "");
+            const m = q.match(/^混排热剧_(\d+)$/);
+            if (m) {
+              const idx = Number(m[1]);
+              if (idx < liveHits) {
+                return {
+                  results: [{
+                    id: 220300 + idx,
+                    name: q,
+                    original_name: q,
+                    first_air_date: TODAY,
+                    genre_ids: [18],
+                    popularity: 100 - idx,
+                    poster_path: `/hl_${idx}.jpg`
+                  }]
+                };
+              }
+            }
+            return { results: [] };
+          }
+          if (apiPath === "discover/tv") {
+            const p = Number(params.page || 1);
+            if (p === 3) {
+              return {
+                results: Array.from({ length: 20 }, (_, idx) => ({
+                  id: idx < liveHits ? (220300 + idx) : (220500 + idx),
+                  name: idx < liveHits ? `混排热剧_${idx}` : `兜底三页_${idx}`,
+                  original_name: `MixP3_${idx}`,
+                  first_air_date: TODAY,
+                  genre_ids: [18],
+                  popularity: 90 - idx,
+                  vote_average: 7.5,
+                  vote_count: 50,
+                  poster_path: `/mp3_${idx}.jpg`
+                }))
+              };
+            }
+            return {
+              results: Array.from({ length: 20 }, (_, idx) => ({
+                id: 220000 + p * 1000 + idx,
+                name: `兜底剧P${p}_${idx}`,
+                original_name: `Fb_${p}_${idx}`,
+                first_air_date: TODAY,
+                genre_ids: [18],
+                popularity: 80 - idx,
+                vote_average: 7.5,
+                vote_count: 50,
+                poster_path: `/fb_${p}_${idx}.jpg`
+              }))
+            };
+          }
+          if (/^tv\/\d+$/.test(apiPath)) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, name: `剧${id}`, original_name: `S${id}`, first_air_date: TODAY, origin_country: ["CN"], networks: [{ id: 1330 }],
+              vote_average: 7.5, vote_count: 50, images: { posters: [{ file_path: `/d_${id}.jpg`, iso_639_1: null, width: 1000 }], backdrops: [] },
+              last_episode_to_air: { episode_number: 6, season_number: 1, air_date: TODAY }, seasons: [{ season_number: 1, episode_count: 24 }]
+            };
+          }
+          return { results: [] };
+        };
+        const iqMixLive = {
+          code: "A00000",
+          data: { items: [{ contents: Array.from({ length: 20 }, (_, i) => ({ title: `混排热剧_${i}`, year: CUR_YEAR, channelId: 2 })) }] }
+        };
+        const w1 = createCatalogSandbox(IOS_JS, {
+          storage: mixStore.api,
+          onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 200, data: iqMixLive } : emptyDoubanGet(url),
+          onHttpPost: emptyImdbPost,
+          onTmdbGet: mkMixTmdb
+        });
+        const r1 = await w1.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 1 });
+        const w2 = createCatalogSandbox(IOS_JS, {
+          storage: mixStore.api,
+          onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 200, data: iqMixLive } : emptyDoubanGet(url),
+          onHttpPost: emptyImdbPost,
+          onTmdbGet: mkMixTmdb
+        });
+        const r2 = await w2.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 2 });
+        const s1 = new Set(r1.map((x) => x.id));
+        assert.equal(r1.length, 20);
+        assert.equal(r2.length, liveHits === 8 ? 12 : 20);
+        assert.ok(r2.every((x) => !s1.has(x.id)), `H4-e(${liveHits} live): cross-VM shared storage page 2 must have 0 overlap`);
+      }
+
+      // (g) Zero-storage fresh VMs on static chart: 20 matched on page 1 -> page 2 TMDB fallback excludes prior static titles
+      {
+        const iqStatic = {
+          code: "A00000",
+          data: { items: [{ contents: Array.from({ length: 20 }, (_, i) => ({ title: `静态无储剧_${i}`, year: CUR_YEAR, channelId: 2 })) }] }
+        };
+        const mkZeroTmdb = async (apiPath, params) => {
+          if (apiPath === "search/tv") {
+            const q = String(params && params.query || "");
+            const m = q.match(/^静态无储剧_(\d+)$/);
+            if (m) {
+              const idx = Number(m[1]);
+              return { results: [{ id: 240100 + idx, name: q, original_name: q, first_air_date: TODAY, genre_ids: [18], popularity: 100 - idx, poster_path: `/zs_${idx}.jpg` }] };
+            }
+            return { results: [] };
+          }
+          if (apiPath === "discover/tv") {
+            const p = Number(params.page || 1);
+            return {
+              results: Array.from({ length: 20 }, (_, idx) => ({
+                id: p === 3 ? (240100 + idx) : (240000 + p * 100 + idx),
+                name: p === 3 ? `静态无储剧_${idx}` : `全新兜底剧_${p}_${idx}`,
+                original_name: `ZeroFb_${p}_${idx}`,
+                first_air_date: TODAY,
+                genre_ids: [18],
+                popularity: 85 - idx,
+                vote_average: 7.4,
+                vote_count: 50,
+                poster_path: `/zfb_${p}_${idx}.jpg`
+              }))
+            };
+          }
+          if (/^tv\/\d+$/.test(apiPath)) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, name: `剧${id}`, original_name: `ZS${id}`, first_air_date: TODAY, origin_country: ["CN"], networks: [{ id: 1330 }],
+              vote_average: 7.4, vote_count: 50, images: { posters: [{ file_path: `/zd_${id}.jpg`, iso_639_1: null, width: 1000 }], backdrops: [] },
+              last_episode_to_air: { episode_number: 5, season_number: 1, air_date: TODAY }, seasons: [{ season_number: 1, episode_count: 20 }]
+            };
+          }
+          return { results: [] };
+        };
+        const zs1 = createCatalogSandbox(IOS_JS, {
+          onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 200, data: iqStatic } : emptyDoubanGet(url),
+          onHttpPost: emptyImdbPost,
+          onTmdbGet: mkZeroTmdb
+        });
+        const zs2 = createCatalogSandbox(IOS_JS, {
+          onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 200, data: iqStatic } : emptyDoubanGet(url),
+          onHttpPost: emptyImdbPost,
+          onTmdbGet: mkZeroTmdb
+        });
+        const [zr1, zr2] = await Promise.all([
+          zs1.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 1 }),
+          zs2.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 2 })
+        ]);
+        const zSet1 = new Set(zr1.map((x) => x.id));
+        assert.equal(zr1.length, 20);
+        assert.equal(zr2.length, 20);
+        assert.ok(zr2.every((x) => !zSet1.has(x.id)), "H4-g: zero-storage static chart must exclude prior static titles from page 2 fallback");
+      }
+
+      // (h) Zero-storage static subtitle (山海归途A：北境 -> 山海归途A), single-char, bracket suffix, reverse subtitle, and cross-type non-false-kill
+      {
+        const mkSubTmdb = (prefix, matchNameFn) => async (apiPath, params) => {
+          if (apiPath === "search/tv") {
+            const q = String(params && params.query || "");
+            const idxMatch = q.match(new RegExp(`^${prefix}(\\d+)`));
+            if (idxMatch) {
+              const idx = Number(idxMatch[1]);
+              const nm = matchNameFn(idx);
+              return { results: [{ id: 250000 + idx, name: nm, original_name: nm, first_air_date: TODAY, genre_ids: [18], popularity: 100 - idx, poster_path: `/sub_${idx}.jpg` }] };
+            }
+            return { results: [] };
+          }
+          if (apiPath === "discover/tv") {
+            const p = Number(params.page || 1);
+            return {
+              results: Array.from({ length: 20 }, (_, idx) => ({
+                id: p === 3 ? (250000 + idx) : (251000 + p * 100 + idx),
+                name: p === 3 ? matchNameFn(idx) : `无重增补剧_${p}_${idx}`,
+                original_name: `UniqSub_${p}_${idx}`,
+                first_air_date: TODAY,
+                genre_ids: [18],
+                popularity: 80 - idx,
+                vote_average: 7.4,
+                vote_count: 50,
+                poster_path: `/subfb_${p}_${idx}.jpg`
+              }))
+            };
+          }
+          if (/^tv\/\d+$/.test(apiPath)) {
+            const id = Number(apiPath.split("/")[1]);
+            return {
+              id, name: `剧${id}`, original_name: `ST${id}`, first_air_date: TODAY, origin_country: ["CN"], networks: [{ id: 1330 }],
+              vote_average: 7.4, vote_count: 50, images: { posters: [{ file_path: `/subd_${id}.jpg`, iso_639_1: null, width: 1000 }], backdrops: [] },
+              last_episode_to_air: { episode_number: 5, season_number: 1, air_date: TODAY }, seasons: [{ season_number: 1, episode_count: 20 }]
+            };
+          }
+          return { results: [] };
+        };
+        const variantSpecs = [
+          {
+            label: "subtitle",
+            contents: Array.from({ length: 20 }, (_, i) => ({ title: `山海归途${i}：北境`, year: CUR_YEAR, channelId: 2 })),
+            tmdb: mkSubTmdb("山海归途", (i) => `山海归途${i}`)
+          },
+          {
+            label: "bracket",
+            contents: Array.from({ length: 20 }, (_, i) => ({ title: `支架片${i}（国语版）`, year: CUR_YEAR, channelId: 2 })),
+            tmdb: mkSubTmdb("支架片", (i) => `支架片${i}`)
+          },
+          {
+            label: "reverseSub",
+            contents: Array.from({ length: 20 }, (_, i) => ({ title: `逆副标剧${i}`, year: CUR_YEAR, channelId: 2 })),
+            tmdb: mkSubTmdb("逆副标剧", (i) => `逆副标剧${i}：觉醒`)
+          }
+        ];
+        for (const sp of variantSpecs) {
+          const iqPl = { code: "A00000", data: { items: [{ contents: sp.contents }] } };
+          const sb1 = createCatalogSandbox(IOS_JS, {
+            onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 200, data: iqPl } : emptyDoubanGet(url),
+            onHttpPost: emptyImdbPost,
+            onTmdbGet: sp.tmdb
+          });
+          const sb2 = createCatalogSandbox(IOS_JS, {
+            onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 200, data: iqPl } : emptyDoubanGet(url),
+            onHttpPost: emptyImdbPost,
+            onTmdbGet: sp.tmdb
+          });
+          const [sr1, sr2] = await Promise.all([
+            sb1.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 1 }),
+            sb2.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 2 })
+          ]);
+          const ss1 = new Set(sr1.map((x) => x.id));
+          assert.equal(sr1.length, 20);
+          assert.equal(sr2.length, 20);
+          assert.ok(sr2.every((x) => !ss1.has(x.id)), `H4-h(${sp.label}): zero-storage page 2 must have 0 overlap`);
+        }
+
+        // Single-char title exact match across zero-storage workers + mixed media_type same-name movie NOT falsely killed by TV on page 1
+        const mixTypeContents = [
+          { title: "局", year: CUR_YEAR, channelId: 2 },
+          { title: "跨型同名作", year: CUR_YEAR, channelId: 2 },
+          ...Array.from({ length: 18 }, (_, i) => ({ title: `混标占位剧_${i}`, year: CUR_YEAR, channelId: 2 }))
+        ];
+        const iqMixType = { code: "A00000", data: { items: [{ contents: mixTypeContents }] } };
+        const mkMixTypeTmdb = async (apiPath, params) => {
+          if (apiPath === "search/tv") {
+            const q = String(params && params.query || "");
+            if (q === "局") return { results: [{ id: 259001, name: "局", original_name: "局", first_air_date: TODAY, genre_ids: [18], popularity: 99, poster_path: "/sc1.jpg" }] };
+            if (q === "跨型同名作") return { results: [{ id: 259002, name: "跨型同名作", original_name: "跨型同名作", first_air_date: TODAY, genre_ids: [18], popularity: 98, poster_path: "/xtv.jpg" }] };
+            const m = q.match(/^混标占位剧_(\d+)$/);
+            if (m) {
+              const i = Number(m[1]);
+              return { results: [{ id: 259010 + i, name: q, original_name: q, first_air_date: TODAY, genre_ids: [18], popularity: 90 - i, poster_path: `/mx_${i}.jpg` }] };
+            }
+            return { results: [] };
+          }
+          if (apiPath === "discover/tv") {
+            const p = Number(params.page || 1);
+            if (p === 3) {
+              return {
+                results: [
+                  { id: 259001, name: "局", original_name: "局", first_air_date: TODAY, genre_ids: [18], popularity: 95, vote_average: 7.5, vote_count: 50, poster_path: "/sc1_p3.jpg" },
+                  ...Array.from({ length: 15 }, (_, i) => ({ id: 259100 + i, name: `新剧P3_${i}`, original_name: `NTV3_${i}`, first_air_date: TODAY, genre_ids: [18], popularity: 80 - i, vote_average: 7.4, vote_count: 50, poster_path: `/ntv3_${i}.jpg` }))
+                ]
+              };
+            }
+            return { results: Array.from({ length: 15 }, (_, i) => ({ id: 259200 + p * 10 + i, name: `新剧P${p}_${i}`, original_name: `NTV_${p}_${i}`, first_air_date: TODAY, genre_ids: [18], popularity: 75 - i, vote_average: 7.4, vote_count: 50, poster_path: `/ntv_${p}_${i}.jpg` })) };
+          }
+          if (apiPath === "discover/movie") {
+            const p = Number(params.page || 1);
+            if (p === 3) {
+              return {
+                results: [
+                  { id: 259902, title: "跨型同名作", original_title: "跨型同名作", release_date: TODAY, genre_ids: [18], popularity: 99, vote_average: 7.8, vote_count: 80, poster_path: "/xmv.jpg" },
+                  ...Array.from({ length: 8 }, (_, i) => ({ id: 259300 + i, title: `新影P3_${i}`, original_title: `NMV3_${i}`, release_date: TODAY, genre_ids: [18], popularity: 70 - i, vote_average: 7.4, vote_count: 50, poster_path: `/nmv3_${i}.jpg` }))
+                ]
+              };
+            }
+            return { results: Array.from({ length: 8 }, (_, i) => ({ id: 259400 + p * 10 + i, title: `新影P${p}_${i}`, original_title: `NMV_${p}_${i}`, release_date: TODAY, genre_ids: [18], popularity: 65 - i, vote_average: 7.4, vote_count: 50, poster_path: `/nmv_${p}_${i}.jpg` })) };
+          }
+          if (/^tv\/\d+$/.test(apiPath)) {
+            const id = Number(apiPath.split("/")[1]);
+            return { id, name: `剧${id}`, original_name: `T${id}`, first_air_date: TODAY, origin_country: ["CN"], networks: [{ id: 1330 }], vote_average: 7.4, vote_count: 50, images: { posters: [{ file_path: `/td_${id}.jpg`, iso_639_1: null, width: 1000 }], backdrops: [] }, last_episode_to_air: { episode_number: 5, season_number: 1, air_date: TODAY }, seasons: [{ season_number: 1, episode_count: 20 }] };
+          }
+          if (/^movie\/\d+$/.test(apiPath)) {
+            const id = Number(apiPath.split("/")[1]);
+            return { id, title: `片${id}`, original_title: `M${id}`, release_date: TODAY, origin_country: ["CN"], vote_average: 7.6, vote_count: 80, images: { posters: [{ file_path: `/md_${id}.jpg`, iso_639_1: null, width: 1000 }], backdrops: [] } };
+          }
+          return { results: [] };
+        };
+        const mz1 = createCatalogSandbox(IOS_JS, {
+          onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 200, data: iqMixType } : emptyDoubanGet(url),
+          onHttpPost: emptyImdbPost,
+          onTmdbGet: mkMixTypeTmdb
+        });
+        const mz2 = createCatalogSandbox(IOS_JS, {
+          onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 200, data: iqMixType } : emptyDoubanGet(url),
+          onHttpPost: emptyImdbPost,
+          onTmdbGet: mkMixTypeTmdb
+        });
+        const [mr1, mr2] = await Promise.all([
+          mz1.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "all", page: 1 }),
+          mz2.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "all", page: 2 })
+        ]);
+        const ms1 = new Set(mr1.map((x) => x.id));
+        assert.ok(ms1.has("tv.259001"), "H4-h: single-char TV must match page 1");
+        assert.ok(ms1.has("tv.259002"), "H4-h: cross-type TV must match page 1");
+        assert.ok(!mr2.some((x) => x.id === "tv.259001"), "H4-h: single-char title must NOT repeat on page 2");
+        assert.ok(mr2.some((x) => x.id === "movie.259902"), "H4-h: TV on page 1 must NOT falsely kill distinct same-named movie on page 2");
+        assert.ok(mr2.every((x) => !ms1.has(x.id)), "H4-h: mixed static zero-storage must have 0 overlap on page 2");
+      }
+    }
+
+    // 16C (M1): Total upstream failure rejects with Error + logs; valid empty 200 returns []
+    {
+      const errBox = createCatalogSandbox(IOS_JS, {
+        captureErrors: true,
+        onTmdbGet: async () => { throw new Error("simulated tmdb 503"); },
+        onHttpGet: async () => { throw new Error("simulated http 403"); },
+        onHttpPost: async () => { throw new Error("simulated http 403"); }
+      });
+      await assert.rejects(() => errBox.ctx.overseasMovieLatest({}));
+      await assert.rejects(() => errBox.ctx.documentaryLatest({}));
+      await assert.rejects(() => errBox.ctx.classicMasterpieces({}));
+      await assert.rejects(() => errBox.ctx.upcomingReleases({}));
+      await assert.rejects(() => errBox.ctx.cnPlatformCharts({ platform: "tencent", media_type: "tv", page: 1 }));
+      await assert.rejects(() => errBox.ctx.homeBanner({ category: "recentTopRated" }));
+      assert.ok(errBox.errorLogs.length >= 6, `M1: expected >=6 error logs, got ${errBox.errorLogs.length}`);
+
+      const emptyOkBox = createCatalogSandbox(IOS_JS, {
+        captureErrors: true,
+        onTmdbGet: async () => ({ page: 1, total_pages: 1, results: [] }),
+        onHttpGet: async (url) => url.includes("iqiyi.com")
+          ? { status: 200, data: { code: "A00000", data: { items: [{ contents: [] }] } } }
+          : emptyDoubanGet(url),
+        onHttpPost: emptyImdbPost
+      });
+      assert.deepEqual(Array.from(await emptyOkBox.ctx.overseasMovieLatest({})), []);
+      assert.deepEqual(Array.from(await emptyOkBox.ctx.documentaryLatest({})), []);
+      assert.deepEqual(Array.from(await emptyOkBox.ctx.classicMasterpieces({})), []);
+      assert.deepEqual(Array.from(await emptyOkBox.ctx.upcomingReleases({})), []);
+      assert.deepEqual(Array.from(await emptyOkBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "movie", page: 1 })), []);
+      assert.deepEqual(Array.from(await emptyOkBox.ctx.homeBanner({ category: "recentTopRated" })), []);
+      assert.equal(emptyOkBox.errorLogs.length, 0);
+
+      // M1 partial failure in media_type="all" (movie 200 [], tv fails) must resolve [] without throwing or caching
+      const partFailBox = createCatalogSandbox(IOS_JS, {
+        onTmdbGet: async (apiPath) => {
+          if (apiPath === "discover/movie") return { page: 1, total_pages: 1, results: [] };
+          throw new Error("discover/tv 503");
+        },
+        onHttpGet: async (url) => url.includes("iqiyi.com") ? { status: 500, data: {} } : emptyDoubanGet(url),
+        onHttpPost: emptyImdbPost
+      });
+      assert.deepEqual(Array.from(await partFailBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "all", page: 1 })), []);
+      assert.equal(partFailBox.evalInSandbox("CATEGORY_CACHE.size"), 0);
+
+      // M1 legitimate empty live chart (200 + contents:[]) with both TMDB fallback requests failing (503) must resolve []
+      const emptyLiveFallFailBox = createCatalogSandbox(IOS_JS, {
+        onTmdbGet: async () => { throw new Error("discover 503"); },
+        onHttpGet: async (url) => url.includes("iqiyi.com")
+          ? { status: 200, data: { code: "A00000", data: { items: [{ contents: [] }] } } }
+          : emptyDoubanGet(url),
+        onHttpPost: emptyImdbPost
+      });
+      assert.deepEqual(Array.from(await emptyLiveFallFailBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "all", page: 1 })), []);
+      assert.equal(emptyLiveFallFailBox.evalInSandbox("CATEGORY_CACHE.size"), 0);
+    }
+
+    // 16D (M2 + M3 + M4): Homonym original_title guard, 未完结 guard, Canceled incomplete/future guard
+    {
+      const homStore = makeBackingStorage(false);
+      const homBox = createCatalogSandbox(IOS_JS, {
+        storage: homStore.api,
+        onHttpGet: async (url) => {
+          if (url.includes("rexxar/api/v2/search/weixin")) {
+            return {
+              status: 200,
+              data: {
+                subjects: {
+                  items: [{
+                    target_type: "movie",
+                    target: {
+                      id: "888001",
+                      title: "归途",
+                      original_title: "Westward",
+                      year: CUR_YEAR,
+                      rating: { value: 9.8, count: 50000 }
+                    }
+                  }]
+                }
+              }
+            };
+          }
+          if (url.includes("j/subject_suggest")) {
+            return { status: 200, data: [{ id: "888001", title: "归途", sub_title: "Westward", year: CUR_YEAR, type: "movie" }] };
+          }
+          if (url.includes("rexxar/api/v2/movie/888001")) {
+            return { status: 200, data: { id: "888001", title: "归途", original_title: "Westward", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } };
+          }
+          return emptyDoubanGet(url);
+        },
+        onHttpPost: emptyImdbPost
+      });
+      const homRes = await homBox.ctx.fetchDoubanPrecision({
+        title: "归途",
+        origTitle: "Homeward",
+        tmdbId: 999001,
+        imdbId: "",
+        firstYear: CUR_YEAR,
+        latestYear: CUR_YEAR,
+        mediaType: "movie"
+      });
+      assert.ok(!homRes || !homRes.score, `M2: conflicting original_title Westward vs Homeward must not assign score, got ${JSON.stringify(homRes)}`);
+      assert.equal(homBox.evalInSandbox("PERSIST_SCORE_MAP.size"), 0, "M2: rejected homonym must not enter PERSIST_SCORE_MAP");
+      assert.equal(homStore.rawMap.size, 0, "M2: rejected homonym must not persist to storage");
+
+      const parsedUnfin = homBox.ctx.parseDoubanEpisodesText("更新至4集 / 共12集 / 未完结");
+      assert.equal(parsedUnfin.airedEp, 4);
+      assert.equal(parsedUnfin.totalEp, 12);
+      assert.equal(parsedUnfin.isFinished, false, "M3: 未完结 must not mark isFinished=true");
+      assert.equal(
+        homBox.ctx.buildCalibratedTvStatus({ episode: 4, seasonTotal: 12, isEnded: false }, parsedUnfin, false).epLabel,
+        "更至4集"
+      );
+
+      assert.equal(
+        homBox.ctx.buildCalibratedTvStatus({ episode: 4, seasonTotal: 12, isCanceled: true, isEnded: true, hasFutureNextEp: false }, null, false).epLabel,
+        "更至4集",
+        "M4: Canceled partial 4/12 must not say 全12集"
+      );
+      assert.equal(
+        homBox.ctx.buildCalibratedTvStatus({ episode: 4, seasonTotal: 4, isCanceled: true, isEnded: true, hasFutureNextEp: true }, null, false).epLabel,
+        "更至4集",
+        "M4: Canceled with future episode must say 更至4集"
+      );
+      assert.equal(
+        homBox.ctx.buildCalibratedTvStatus({ episode: 12, seasonTotal: 12, isCanceled: true, isEnded: true, hasFutureNextEp: false }, null, false).epLabel,
+        "全12集",
+        "M4: Fully aired Canceled 12/12 must say 全12集"
+      );
+
+      // M2 extra: Suggest-only original_title mismatch + Abstract rate without orig/sub + Rexxar detail sub_title mismatch
+      for (const variant of ["suggestOrigOnly", "rexxarDetSubOnly"]) {
+        const vStore = makeBackingStorage(false);
+        const vBox = createCatalogSandbox(IOS_JS, {
+          storage: vStore.api,
+          onHttpGet: async (url) => {
+            if (url.includes("j/subject_suggest")) {
+              return variant === "suggestOrigOnly"
+                ? { status: 200, data: [{ id: "888002", title: "归途", original_title: "Westward", year: CUR_YEAR, type: "movie" }] }
+                : { status: 200, data: [{ id: "888003", title: "归途", sub_title: "", year: CUR_YEAR, type: "movie" }] };
+            }
+            if (url.includes("subject_abstract")) {
+              return { status: 200, data: { subject: { title: "归途", rate: "9.8" } } };
+            }
+            if (url.includes("rexxar/api/v2/movie/88800")) {
+              return { status: 200, data: { id: "888003", title: "归途", sub_title: "Westward", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } };
+            }
+            return emptyDoubanGet(url);
+          },
+          onHttpPost: emptyImdbPost
+        });
+        const vRes = await vBox.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: variant === "suggestOrigOnly" ? 999002 : 999003,
+          imdbId: "",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+        assert.ok(!vRes || !vRes.score, `M2-${variant}: conflicting Westward vs Homeward must not return 9.8, got ${JSON.stringify(vRes)}`);
+        assert.equal(vBox.evalInSandbox("PERSIST_SCORE_MAP.size"), 0);
+        assert.equal(vStore.rawMap.size, 0, `M2-${variant}: rejected homonym must create 0 storage keys`);
+      }
+
+      // M3 + M4 edge cases from Astra round-1:
+      const parsedUnfinFull = homBox.ctx.parseDoubanEpisodesText("更新至4集 / 全12集 / 尚未完结");
+      assert.equal(parsedUnfinFull.airedEp, 4, "M3: 全12集 + 尚未完结 must NOT override airedEp to 12");
+      assert.equal(parsedUnfinFull.totalEp, 12);
+      assert.equal(parsedUnfinFull.isFinished, false, "M3: 尚未完结 must remain isFinished=false");
+      assert.equal(
+        homBox.ctx.buildCalibratedTvStatus(
+          { episode: 4, seasonTotal: 12, isCanceled: true, isEnded: true, hasFutureNextEp: false },
+          { airedEp: 12, totalEp: 12, isFinished: true, exactSeasonMatch: true },
+          false
+        ).epLabel,
+        "更至4集",
+        "M4: Douban isFinished must NOT override TMDB Canceled partial 4/12 to 全12集"
+      );
+
+      // M2 combo bypass guards:
+      // 1) Abstract sub_title is Chinese while Detail sub_title is conflicting Westward
+      // 2) Rexxar rejects conflicting subjectId, Suggest re-emits same subjectId without orig/sub
+      // 3) IMDb POST 404 -> IMDb Suggest + Abstract conflict (and Abstract sub_title CN + Detail Westward)
+      // 4) IMDb rejects conflicting subjectId 888022 -> Channel 2 Rexxar & Channel 3 Suggest bare 888022
+      for (const combo of ["absCnSubDetWestward", "rexxarRejectSuggestBare", "imdbSuggestAbstractConflict", "imdbAbsCnSubDetWestward", "imdbRejectRexxarBare"]) {
+        const cStore = makeBackingStorage(false);
+        const mkComboBox = (failOnDouban) => createCatalogSandbox(IOS_JS, {
+          storage: cStore.api,
+          onHttpGet: async (url) => {
+            if (failOnDouban) throw new Error(`unexpected douban call after rejection: ${url}`);
+            if (url.includes("rexxar/api/v2/search/weixin")) {
+              if (combo === "rexxarRejectSuggestBare") {
+                return { status: 200, data: { subjects: { items: [{ target_type: "movie", target: { id: "888010", type: "movie", title: "归途", original_title: "Westward", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }] } } };
+              }
+              if (combo === "imdbRejectRexxarBare") {
+                return { status: 200, data: { subjects: { items: [{ target_type: "movie", target: { id: "888022", type: "movie", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }] } } };
+              }
+              return { status: 200, data: { subjects: { items: [] } } };
+            }
+            if (url.includes("j/subject_suggest")) {
+              if (combo === "rexxarRejectSuggestBare") {
+                return { status: 200, data: [{ id: "888010", title: "归途", year: CUR_YEAR, type: "movie" }] };
+              }
+              if (combo === "imdbRejectRexxarBare") {
+                return url.includes("tt888020")
+                  ? { status: 200, data: [{ id: "888022", title: "归途", original_title: "Westward", year: CUR_YEAR, type: "movie" }] }
+                  : { status: 200, data: [{ id: "888022", title: "归途", year: CUR_YEAR, type: "movie" }] };
+              }
+              if (combo === "imdbSuggestAbstractConflict") {
+                return { status: 200, data: [{ id: "888020", title: "归途", original_title: "Westward", year: CUR_YEAR, type: "movie" }] };
+              }
+              if (combo === "imdbAbsCnSubDetWestward") {
+                return { status: 200, data: [{ id: "888021", title: "归途", sub_title: "归途2025", year: CUR_YEAR, type: "movie" }] };
+              }
+              return { status: 200, data: [{ id: "888011", title: "归途", sub_title: "归途2025", year: CUR_YEAR, type: "movie" }] };
+            }
+            if (url.includes("subject_abstract")) {
+              if (combo === "rexxarRejectSuggestBare" || combo === "imdbRejectRexxarBare") {
+                return { status: 200, data: { subject: { title: "归途", rate: "9.8" } } };
+              }
+              if (combo === "imdbSuggestAbstractConflict") {
+                return { status: 200, data: { subject: { title: "归途", original_title: "Westward", rate: "9.8" } } };
+              }
+              return { status: 200, data: { subject: { title: "归途", sub_title: "归途2025", rate: "9.8" } } };
+            }
+            if (url.includes("rexxar/api/v2/movie/888011") || url.includes("rexxar/api/v2/movie/888021")) {
+              return { status: 200, data: { id: "888011", title: "归途", sub_title: "Westward", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } };
+            }
+            if (url.includes("rexxar/api/v2/movie/888010") || url.includes("rexxar/api/v2/movie/888020") || url.includes("rexxar/api/v2/movie/888022")) {
+              return { status: 200, data: { id: "888010", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } };
+            }
+            return emptyDoubanGet(url);
+          },
+          onHttpPost: async () => ({ status: 404, data: { code: 5000, msg: "not_found" } })
+        });
+
+        const cBox1 = mkComboBox(false);
+        const cRes1 = await cBox1.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999100,
+          imdbId: combo.startsWith("imdb") ? "tt888020" : "",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+        assert.ok(!cRes1 || !cRes1.score, `M2-combo(${combo}): must not return 9.8, got ${JSON.stringify(cRes1)}`);
+        assert.equal(cStore.rawMap.size, 0, `M2-combo(${combo}): must write 0 storage keys, got ${cStore.rawMap.size}`);
+
+        const cBox2 = mkComboBox(false);
+        const cRes2 = await cBox2.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999100,
+          imdbId: combo.startsWith("imdb") ? "tt888020" : "",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+        assert.ok(!cRes2 || !cRes2.score, `M2-combo(${combo}) fresh VM: must not hit persisted wrong score`);
+      }
+
+      // M2 extra guards: partial 503 keeping orig conflict evidence & duplicate subjectId within same response (first-bare or first-conflict)
+      for (const edge of [
+        "absWestwardNoRateDet503",
+        "abs503DetWestwardNoRate",
+        "rexxarConflictThenBare",
+        "rexxarBareThenConflict",
+        "imdbSuggestBareThenConflict",
+        "ch3SuggestBareThenConflict"
+      ]) {
+        const eStore = makeBackingStorage(false);
+        const isPartial = edge === "absWestwardNoRateDet503" || edge === "abs503DetWestwardNoRate";
+        const useImdb = isPartial || edge === "imdbSuggestBareThenConflict";
+        const mkEdgeBox = (disableHttp) => createCatalogSandbox(IOS_JS, {
+          storage: eStore.api,
+          onHttpGet: async (url) => {
+            if (disableHttp) throw new Error(`unexpected douban http get: ${url}`);
+            if (url.includes("rexxar/api/v2/search/weixin")) {
+              if (edge === "absWestwardNoRateDet503") {
+                return { status: 200, data: { subjects: { items: [{ target_type: "movie", target: { id: "888030", type: "movie", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }] } } };
+              }
+              if (edge === "abs503DetWestwardNoRate") {
+                return { status: 200, data: { subjects: { items: [{ target_type: "movie", target: { id: "888031", type: "movie", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }] } } };
+              }
+              if (edge === "rexxarConflictThenBare") {
+                return {
+                  status: 200,
+                  data: {
+                    subjects: {
+                      items: [
+                        { target_type: "movie", target: { id: "888032", type: "movie", title: "归途", original_title: "Westward", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } },
+                        { target_type: "movie", target: { id: "888032", type: "movie", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }
+                      ]
+                    }
+                  }
+                };
+              }
+              if (edge === "rexxarBareThenConflict") {
+                return {
+                  status: 200,
+                  data: {
+                    subjects: {
+                      items: [
+                        { target_type: "movie", target: { id: "888033", type: "movie", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } },
+                        { target_type: "movie", target: { id: "888033", type: "movie", title: "归途", original_title: "Westward", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }
+                      ]
+                    }
+                  }
+                };
+              }
+              return { status: 200, data: { subjects: { items: [] } } };
+            }
+            if (url.includes("j/subject_suggest")) {
+              if (edge === "absWestwardNoRateDet503") {
+                return { status: 200, data: [{ id: "888030", title: "归途", year: CUR_YEAR, type: "movie" }] };
+              }
+              if (edge === "abs503DetWestwardNoRate") {
+                return { status: 200, data: [{ id: "888031", title: "归途", year: CUR_YEAR, type: "movie" }] };
+              }
+              if (edge === "imdbSuggestBareThenConflict") {
+                return url.includes("tt888030")
+                  ? { status: 200, data: [{ id: "888034", title: "归途", year: CUR_YEAR, type: "movie" }, { id: "888034", title: "归途", original_title: "Westward", year: CUR_YEAR, type: "movie" }] }
+                  : { status: 200, data: [{ id: "888034", title: "归途", year: CUR_YEAR, type: "movie" }] };
+              }
+              if (edge === "ch3SuggestBareThenConflict") {
+                return { status: 200, data: [{ id: "888035", title: "归途", year: CUR_YEAR, type: "movie" }, { id: "888035", title: "归途", original_title: "Westward", year: CUR_YEAR, type: "movie" }] };
+              }
+              if (edge === "rexxarConflictThenBare") {
+                return { status: 200, data: [{ id: "888032", title: "归途", year: CUR_YEAR, type: "movie" }] };
+              }
+              if (edge === "rexxarBareThenConflict") {
+                return { status: 200, data: [{ id: "888033", title: "归途", year: CUR_YEAR, type: "movie" }] };
+              }
+              return { status: 200, data: [] };
+            }
+            if (url.includes("subject_abstract")) {
+              if (edge === "absWestwardNoRateDet503") {
+                return { status: 200, data: { subject: { title: "归途", original_title: "Westward" } } };
+              }
+              if (edge === "abs503DetWestwardNoRate") {
+                return { status: 503, data: {} };
+              }
+              return { status: 200, data: { subject: { title: "归途", rate: "9.8" } } };
+            }
+            if (url.includes("rexxar/api/v2/movie/")) {
+              if (edge === "absWestwardNoRateDet503") {
+                return { status: 503, data: {} };
+              }
+              if (edge === "abs503DetWestwardNoRate") {
+                return { status: 200, data: { id: "888031", title: "归途", original_title: "Westward", year: CUR_YEAR } };
+              }
+              return { status: 200, data: { id: "888032", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } };
+            }
+            return emptyDoubanGet(url);
+          },
+          onHttpPost: async () => ({ status: 404, data: { code: 5000, msg: "not_found" } })
+        });
+        const eBox1 = mkEdgeBox(false);
+        const eRes1 = await eBox1.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999200,
+          imdbId: useImdb ? "tt888030" : "",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+        assert.ok(!eRes1 || !eRes1.score, `M2-edge(${edge}): must NOT return 9.8, got ${JSON.stringify(eRes1)}`);
+        assert.equal(eStore.rawMap.size, 0, `M2-edge(${edge}): must write 0 storage keys, got ${eStore.rawMap.size}`);
+        const eBox2 = mkEdgeBox(true);
+        const eRes2 = await eBox2.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999200,
+          imdbId: useImdb ? "tt888030" : "",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+        assert.ok(!eRes2 || !eRes2.score, `M2-edge(${edge}) cold HTTP-disabled VM: must NOT hit wrong persisted score`);
+      }
+
+      // M2-1/M2-2: Duplicate ID pre-scan (missing-title Suggest & S1/S2 mixed-season), IMDb POST/Suggest sub_title S2 + 503
+      for (const r4Case of [
+        "ch3DupMissingTitle",
+        "rexxarTvS1DupConflictFirst",
+        "rexxarTvS1DupNormalFirst",
+        "ch3TvS1DupWrongSeason",
+        "imdbPostSubSeason503",
+        "imdbPostAbs503SubSeason",
+        "imdbSuggestSubSeason503",
+        "imdbSuggestAbs503SubSeason"
+      ]) {
+        const r4Store = makeBackingStorage(false);
+        const isTv = r4Case !== "ch3DupMissingTitle";
+        const useImdb = r4Case.startsWith("imdb");
+        const isPost = r4Case.startsWith("imdbPost");
+        const absIs503 = r4Case.endsWith("Abs503SubSeason");
+        const mkR4Box = (disableHttp) => createCatalogSandbox(IOS_JS, {
+          storage: r4Store.api,
+          onHttpGet: async (url) => {
+            if (disableHttp) throw new Error(`unexpected douban http get: ${url}`);
+            if (url.includes("rexxar/api/v2/search/weixin")) {
+              if (r4Case === "rexxarTvS1DupConflictFirst") {
+                return {
+                  status: 200,
+                  data: {
+                    subjects: {
+                      items: [
+                        { target_type: "tv", target: { id: "888041", type: "tv", title: "归途 第二季", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } },
+                        { target_type: "tv", target: { id: "888041", type: "tv", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }
+                      ]
+                    }
+                  }
+                };
+              }
+              if (r4Case === "rexxarTvS1DupNormalFirst") {
+                return {
+                  status: 200,
+                  data: {
+                    subjects: {
+                      items: [
+                        { target_type: "tv", target: { id: "888041", type: "tv", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } },
+                        { target_type: "tv", target: { id: "888041", type: "tv", title: "归途 第二季", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }
+                      ]
+                    }
+                  }
+                };
+              }
+              if (useImdb) {
+                return {
+                  status: 200,
+                  data: {
+                    subjects: {
+                      items: [{ target_type: "tv", target: { id: "888043", type: "tv", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }]
+                    }
+                  }
+                };
+              }
+              return { status: 200, data: { subjects: { items: [] } } };
+            }
+            if (url.includes("j/subject_suggest")) {
+              if (r4Case === "ch3DupMissingTitle") {
+                return {
+                  status: 200,
+                  data: [
+                    { id: "888040", title: "归途", year: CUR_YEAR, type: "movie" },
+                    { id: "888040", original_title: "Westward", year: CUR_YEAR }
+                  ]
+                };
+              }
+              if (r4Case === "ch3TvS1DupWrongSeason") {
+                return {
+                  status: 200,
+                  data: [
+                    { id: "888042", title: "归途", year: CUR_YEAR, type: "tv" },
+                    { id: "888042", title: "归途 第二季", year: CUR_YEAR, type: "tv" }
+                  ]
+                };
+              }
+              if (useImdb) {
+                return { status: 200, data: [{ id: "888043", title: "归途", year: CUR_YEAR, type: "tv" }] };
+              }
+              return { status: 200, data: [] };
+            }
+            if (url.includes("subject_abstract")) {
+              if (useImdb) {
+                return absIs503
+                  ? { status: 503, data: {} }
+                  : { status: 200, data: { subject: { title: "归途", sub_title: "归途 第二季" } } };
+              }
+              return { status: 200, data: { subject: { title: "归途", rate: "9.8" } } };
+            }
+            if (url.includes("rexxar/api/v2/tv/") || url.includes("rexxar/api/v2/movie/")) {
+              if (useImdb) {
+                return absIs503
+                  ? { status: 200, data: { id: "888043", title: "归途", sub_title: "归途 第二季", year: CUR_YEAR } }
+                  : { status: 503, data: {} };
+              }
+              return { status: 200, data: { id: "888040", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } };
+            }
+            return emptyDoubanGet(url);
+          },
+          onHttpPost: async () => isPost
+            ? { status: 200, data: { id: "https://movie.douban.com/subject/888043/", title: "归途" } }
+            : { status: 404, data: { code: 5000, msg: "not_found" } }
+        });
+        const box1 = mkR4Box(false);
+        const res1 = await box1.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999300,
+          imdbId: useImdb ? "tt888043" : "",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: isTv ? "tv" : "movie",
+          seasonNum: isTv ? 1 : null
+        });
+        assert.ok(!res1 || !res1.score, `M2-r4(${r4Case}): must NOT return 9.8, got ${JSON.stringify(res1)}`);
+        assert.equal(r4Store.rawMap.size, 0, `M2-r4(${r4Case}): must write 0 storage keys, got ${r4Store.rawMap.size}`);
+        const box2 = mkR4Box(true);
+        const res2 = await box2.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999300,
+          imdbId: useImdb ? "tt888043" : "",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: isTv ? "tv" : "movie",
+          seasonNum: isTv ? 1 : null
+        });
+        assert.ok(!res2 || !res2.score, `M2-r4(${r4Case}) cold HTTP-disabled VM: must NOT hit wrong score`);
+      }
+
+      // M2-3: Conflict + 503 in same VM must NOT write 300s negative cache (1s later recovery returns genuine 8.6 immediately)
+      for (const m23Mode of ["absWestwardDet503_imdb", "abs503DetWestward_ch3"]) {
+        const recStartMs = Date.UTC(2026, 5, 2, 0, 0, 0);
+        const recMap = new Map();
+        const recStore = {
+          async get(k) { return recMap.has(k) ? recMap.get(k) : null; },
+          async set(k, v) { recMap.set(k, v); },
+          async remove(k) { recMap.delete(k); }
+        };
+        let phase = "partialFail";
+        const useImdbM23 = m23Mode === "absWestwardDet503_imdb";
+        const vcBox = createVirtualClockSandbox(IOS_JS, {
+          startMs: recStartMs,
+          storage: recStore,
+          onHttpGet: async (url) => {
+            if (phase === "recover") {
+              if (url.includes("rexxar/api/v2/search/weixin")) {
+                return {
+                  status: 200,
+                  data: {
+                    subjects: {
+                      items: [{ target_type: "movie", target: { id: "888046", type: "movie", title: "归途", original_title: "Homeward", year: CUR_YEAR, rating: { value: 8.6, count: 12000 } } }]
+                    }
+                  }
+                };
+              }
+              return emptyDoubanGet(url);
+            }
+            if (url.includes("rexxar/api/v2/search/weixin")) {
+              return useImdbM23
+                ? { status: 200, data: { subjects: { items: [{ target_type: "movie", target: { id: "888045", type: "movie", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }] } } }
+                : { status: 200, data: { subjects: { items: [] } } };
+            }
+            if (url.includes("j/subject_suggest")) {
+              if (url.includes("Homeward")) return { status: 200, data: [] };
+              return { status: 200, data: [{ id: "888045", title: "归途", year: CUR_YEAR, type: "movie" }] };
+            }
+            if (url.includes("subject_abstract")) {
+              return useImdbM23
+                ? { status: 200, data: { subject: { title: "归途", original_title: "Westward" } } }
+                : { status: 503, data: {} };
+            }
+            if (url.includes("rexxar/api/v2/movie/888045")) {
+              return useImdbM23
+                ? { status: 503, data: {} }
+                : { status: 200, data: { id: "888045", title: "归途", original_title: "Westward", year: CUR_YEAR } };
+            }
+            return emptyDoubanGet(url);
+          },
+          onHttpPost: async () => ({ status: 404, data: { code: 5000, msg: "not_found" } })
+        });
+        const firstP = vcBox.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999350,
+          imdbId: useImdbM23 ? "tt888045" : "",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+        await vcBox.runUntilIdle(10000);
+        const firstRes = await firstP;
+        assert.ok(!firstRes || !firstRes.score, `M2-3(${m23Mode}): initial conflict+503 must not return 9.8`);
+        assert.equal(recMap.size, 0, `M2-3(${m23Mode}): initial conflict+503 must write 0 keys`);
+
+        phase = "recover";
+        vcBox.setNow(recStartMs + 1000);
+        const recP = vcBox.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999350,
+          imdbId: useImdbM23 ? "tt888045" : "",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+        await vcBox.runUntilIdle(10000);
+        const recRes = await recP;
+        assert.equal(recRes && recRes.score, 8.6, `M2-3(${m23Mode}): same-VM recovery after 1000ms must NOT hit 300s negative cache`);
+      }
+
+      // M2 movie multi-episode duplicate-ID collision guard across Rexxar / Channel-3 Suggest / IMDb Suggest
+      for (const epMode of [
+        "rexxarEpFirst",
+        "rexxarBareFirst",
+        "ch3SuggestFullEpStr",
+        "imdbSuggestNumEp"
+      ]) {
+        const epStore = makeBackingStorage(false);
+        const useImdbEp = epMode === "imdbSuggestNumEp";
+        const mkEpBox = (disableHttp) => createCatalogSandbox(IOS_JS, {
+          storage: epStore.api,
+          onHttpGet: async (url) => {
+            if (disableHttp) throw new Error(`unexpected douban http get: ${url}`);
+            if (url.includes("rexxar/api/v2/search/weixin")) {
+              if (epMode === "rexxarEpFirst") {
+                return {
+                  status: 200,
+                  data: {
+                    subjects: {
+                      items: [
+                        { target_type: "tv", target: { id: "888060", type: "tv", title: "归途", episodes_info: "全12集", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } },
+                        { target_type: "movie", target: { id: "888060", type: "movie", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }
+                      ]
+                    }
+                  }
+                };
+              }
+              if (epMode === "rexxarBareFirst") {
+                return {
+                  status: 200,
+                  data: {
+                    subjects: {
+                      items: [
+                        { target_type: "movie", target: { id: "888061", type: "movie", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } },
+                        { target_type: "tv", target: { id: "888061", type: "tv", title: "归途", episodes_info: "全12集", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } }
+                      ]
+                    }
+                  }
+                };
+              }
+              return { status: 200, data: { subjects: { items: [] } } };
+            }
+            if (url.includes("j/subject_suggest")) {
+              if (epMode === "ch3SuggestFullEpStr") {
+                return {
+                  status: 200,
+                  data: [
+                    { id: "888062", title: "归途", year: CUR_YEAR, type: "movie" },
+                    { id: "888062", title: "归途", episode: "全12集", year: CUR_YEAR }
+                  ]
+                };
+              }
+              if (epMode === "imdbSuggestNumEp") {
+                return url.includes("tt888063")
+                  ? {
+                      status: 200,
+                      data: [
+                        { id: "888063", title: "归途", year: CUR_YEAR, type: "movie" },
+                        { id: "888063", title: "归途", episode: "12", year: CUR_YEAR }
+                      ]
+                    }
+                  : { status: 200, data: [{ id: "888063", title: "归途", year: CUR_YEAR, type: "movie" }] };
+              }
+              return { status: 200, data: [{ id: epMode === "rexxarEpFirst" ? "888060" : "888061", title: "归途", year: CUR_YEAR, type: "movie" }] };
+            }
+            if (url.includes("subject_abstract")) {
+              return { status: 200, data: { subject: { title: "归途", rate: "9.8" } } };
+            }
+            if (url.includes("rexxar/api/v2/movie/")) {
+              return { status: 200, data: { id: "888060", title: "归途", year: CUR_YEAR, rating: { value: 9.8, count: 50000 } } };
+            }
+            return emptyDoubanGet(url);
+          },
+          onHttpPost: async () => ({ status: 404, data: { code: 5000, msg: "not_found" } })
+        });
+        const epB1 = mkEpBox(false);
+        const epRes1 = await epB1.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999400,
+          imdbId: useImdbEp ? "tt888063" : "",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+        assert.ok(!epRes1 || !epRes1.score, `M2-ep(${epMode}): multi-episode homonym must not return 9.8, got ${JSON.stringify(epRes1)}`);
+        assert.equal(epStore.rawMap.size, 0, `M2-ep(${epMode}): must write 0 storage keys, got ${epStore.rawMap.size}`);
+        const epB2 = mkEpBox(true);
+        const epRes2 = await epB2.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999400,
+          imdbId: useImdbEp ? "tt888063" : "",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+        assert.ok(!epRes2 || !epRes2.score, `M2-ep(${epMode}) cold HTTP-disabled VM: must not return 9.8`);
+      }
+
+      // M2 IMDb multi-candidate partial 503 + confirmedEmpty must NOT swallow failure or write 300s neg cache
+      for (const multiOrder of ["failFirstEmptySecond", "emptyFirstFailSecond"]) {
+        const mStart = Date.UTC(2026, 5, 3, 0, 0, 0);
+        const mMap = new Map();
+        const mStore = {
+          async get(k) { return mMap.has(k) ? mMap.get(k) : null; },
+          async set(k, v) { mMap.set(k, v); },
+          async remove(k) { mMap.delete(k); }
+        };
+        let mPhase = "fail";
+        const vcMulti = createVirtualClockSandbox(IOS_JS, {
+          startMs: mStart,
+          storage: mStore,
+          onHttpGet: async (url) => {
+            if (mPhase === "recover") {
+              if (url.includes("j/subject_suggest") && url.includes("tt888070")) {
+                return { status: 200, data: [{ id: "888072", title: "归途", original_title: "Homeward", year: CUR_YEAR, type: "movie" }] };
+              }
+              if (url.includes("subject_abstract?subject_id=888072")) {
+                return { status: 200, data: { subject: { title: "归途", original_title: "Homeward", rate: "8.6" } } };
+              }
+              if (url.includes("rexxar/api/v2/movie/888072")) {
+                return { status: 200, data: { id: "888072", title: "归途", original_title: "Homeward", year: CUR_YEAR, rating: { value: 8.6, count: 12000 } } };
+              }
+              return emptyDoubanGet(url);
+            }
+            if (url.includes("j/subject_suggest")) {
+              return url.includes("tt888070")
+                ? {
+                    status: 200,
+                    data: multiOrder === "failFirstEmptySecond"
+                      ? [{ id: "888071", title: "归途", year: CUR_YEAR, type: "movie" }, { id: "888072", title: "归途", year: CUR_YEAR, type: "movie" }]
+                      : [{ id: "888072", title: "归途", year: CUR_YEAR, type: "movie" }, { id: "888071", title: "归途", year: CUR_YEAR, type: "movie" }]
+                  }
+                : { status: 200, data: [] };
+            }
+            if (url.includes("subject_abstract?subject_id=888071") || url.includes("rexxar/api/v2/movie/888071")) {
+              return { status: 503, data: {} };
+            }
+            if (url.includes("subject_abstract?subject_id=888072")) {
+              return { status: 200, data: { subject: { title: "归途", rate: "" } } };
+            }
+            if (url.includes("rexxar/api/v2/movie/888072")) {
+              return { status: 200, data: { id: "888072", title: "归途", year: CUR_YEAR } };
+            }
+            return emptyDoubanGet(url);
+          },
+          onHttpPost: async () => ({ status: 404, data: { code: 5000, msg: "not_found" } })
+        });
+        const mp1 = vcMulti.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999450,
+          imdbId: "tt888070",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+        await vcMulti.runUntilIdle(10000);
+        assert.equal(await mp1, null, `M2-multi(${multiOrder}): initial partial 503 + empty must resolve null`);
+
+        mPhase = "recover";
+        vcMulti.setNow(mStart + 1000);
+        const mp2 = vcMulti.ctx.fetchDoubanPrecision({
+          title: "归途",
+          origTitle: "Homeward",
+          tmdbId: 999450,
+          imdbId: "tt888070",
+          firstYear: CUR_YEAR,
+          latestYear: CUR_YEAR,
+          mediaType: "movie"
+        });
+        await vcMulti.runUntilIdle(10000);
+        const mRec = await mp2;
+        assert.equal(mRec && mRec.score, 8.6, `M2-multi(${multiOrder}): +1s same-VM recovery must NOT hit 300s neg cache`);
+      }
+    }
+
+    // 16E (M5): Physical storage cleanup removes expired primary/bak/bak2 keys + multi-VM race + failed remove retry
+    {
+      const physMap = new Map();
+      const physStorage = {
+        async get(k) { return physMap.has(k) ? physMap.get(k) : null; },
+        async set(k, v) { physMap.set(k, v); },
+        async remove(k) { physMap.delete(k); }
+      };
+      const startMs = Date.UTC(2026, 5, 1, 0, 0, 0);
+      const m5Box = createVirtualClockSandbox(IOS_JS, { startMs, storage: physStorage });
+      for (let b = 0; b < 4; b++) {
+        if (b > 0) m5Box.setNow(startMs + b * 25 * 3600 * 1000);
+        for (let i = 0; i < 100; i++) {
+          m5Box.ctx.savePersistedScore(`m:tmdb:${850000 + b * 100 + i}`, 8.2, CUR_YEAR);
+        }
+        const fp = m5Box.ctx.flushPersistedScores(10000);
+        await m5Box.runUntilIdle(15000);
+        await fp;
+      }
+      const idxObj = JSON.parse(physMap.get("jcc_cinema_db_v2_idx") || "{}");
+      assert.equal(Object.keys(idxObj.entries || {}).length, 100, "M5: index must retain only 100 non-expired entries");
+      assert.ok(physMap.size <= 301, `M5: physical storage keys must be <= 301 (no expired leak), got ${physMap.size}`);
+
+      // M5 multi-VM race: expired K in index is refreshed to 9.2 in physical slots by VM A; VM B flushes M and must adopt 9.2 (not delete!)
+      const raceMap = new Map();
+      const raceStorage = {
+        async get(k) { return raceMap.has(k) ? raceMap.get(k) : null; },
+        async set(k, v) { raceMap.set(k, v); },
+        async remove(k) { raceMap.delete(k); }
+      };
+      const t0 = Date.UTC(2026, 5, 1, 0, 0, 0);
+      const vmRace0 = createVirtualClockSandbox(IOS_JS, { startMs: t0, storage: raceStorage });
+      vmRace0.ctx.savePersistedScore("m:tmdb:860001", 7.2, CUR_YEAR);
+      const f0 = vmRace0.ctx.flushPersistedScores(10000);
+      await vmRace0.runUntilIdle(10000);
+      await f0;
+
+      const t25h = t0 + 25 * 3600 * 1000;
+      const staleIdxSnapshot = raceMap.get("jcc_cinema_db_v2_idx");
+      const staleRaceIdxObj = JSON.parse(staleIdxSnapshot || "{}");
+      const oldRaceW = Number(staleRaceIdxObj.snapshots && staleRaceIdxObj.snapshots["m:tmdb:860001"] && staleRaceIdxObj.snapshots["m:tmdb:860001"].w || 0);
+      const refreshedW = Math.max(oldRaceW + 1000, t25h * 1000 + 999);
+      assert.ok(refreshedW > oldRaceW, "M5 race fixture: refreshedW must strictly exceed oldRaceW");
+      // Simulate VM A refreshing the 3 slots to 9.2 right before VM B reads slots / flushes stale index
+      const refreshedPayload = JSON.stringify({ s: 9.2, y: CUR_YEAR, t: t25h, w: refreshedW });
+      raceMap.set("jcc_cinema_db_v2:m:tmdb:860001", refreshedPayload);
+      raceMap.set("jcc_cinema_db_v2_bak:m:tmdb:860001", refreshedPayload);
+      raceMap.set("jcc_cinema_db_v2_bak2:m:tmdb:860001", refreshedPayload);
+      raceMap.set("jcc_cinema_db_v2_idx", staleIdxSnapshot);
+
+      const vmRaceB = createVirtualClockSandbox(IOS_JS, { startMs: t25h, storage: raceStorage });
+      vmRaceB.ctx.savePersistedScore("m:tmdb:860002", 8.0, CUR_YEAR);
+      const fB = vmRaceB.ctx.flushPersistedScores(10000);
+      await vmRaceB.runUntilIdle(10000);
+      await fB;
+
+      const vmRaceC = createVirtualClockSandbox(IOS_JS, { startMs: t25h + 1000, storage: raceStorage });
+      const readRaceP = vmRaceC.ctx.readPersistedScore("m:tmdb:860001");
+      await vmRaceC.runUntilIdle(10000);
+      const readRace = await readRaceP;
+      assert.equal(readRace && readRace.s, 9.2, "M5 race: VM C must read refreshed 9.2 instead of losing slots to stale-index cleanup");
+
+      // M5 failed remove() retry across VM restart
+      let allowRemove = true;
+      const retryMap = new Map();
+      const retryStorage = {
+        async get(k) { return retryMap.has(k) ? retryMap.get(k) : null; },
+        async set(k, v) { retryMap.set(k, v); },
+        async remove(k) {
+          if (!allowRemove) throw new Error("simulated remove failure");
+          retryMap.delete(k);
+        }
+      };
+      const vmRem1 = createVirtualClockSandbox(IOS_JS, { startMs: t0, storage: retryStorage });
+      for (let i = 0; i < 10; i++) vmRem1.ctx.savePersistedScore(`m:tmdb:${870000 + i}`, 7.5, CUR_YEAR);
+      const fr1 = vmRem1.ctx.flushPersistedScores(10000);
+      await vmRem1.runUntilIdle(10000);
+      await fr1;
+
+      allowRemove = false;
+      const vmRem2 = createVirtualClockSandbox(IOS_JS, { startMs: t25h, storage: retryStorage });
+      for (let i = 0; i < 10; i++) vmRem2.ctx.savePersistedScore(`m:tmdb:${870100 + i}`, 8.1, CUR_YEAR);
+      const fr2 = vmRem2.ctx.flushPersistedScores(10000);
+      await vmRem2.runUntilIdle(10000);
+      await fr2;
+      assert.ok(retryMap.size > 31, "M5 remove fail: orphan keys remain during failed remove");
+
+      allowRemove = true;
+      const vmRem3 = createVirtualClockSandbox(IOS_JS, { startMs: t25h + 3600 * 1000, storage: retryStorage });
+      vmRem3.ctx.savePersistedScore("m:tmdb:870200", 8.5, CUR_YEAR);
+      const fr3 = vmRem3.ctx.flushPersistedScores(10000);
+      await vmRem3.runUntilIdle(10000);
+      await fr3;
+      const retryIdx = JSON.parse(retryMap.get("jcc_cinema_db_v2_idx") || "{}");
+      assert.equal(Object.keys(retryIdx.entries || {}).length, 11, "M5 retry: index must retain only 11 active entries");
+      assert.equal(retryMap.size, 34, `M5 retry: expired orphan keys must be cleaned after restart + remove recovery (11*3+1=34), got ${retryMap.size}`);
+
+      // M5 pre-read race: VM B pre-reads VM A's refreshed 9.2 BEFORE writing 860002 -> 860001 must stay indexed & get cleaned at +25h
+      const preReadMap = new Map();
+      const preReadStorage = {
+        async get(k) { return preReadMap.has(k) ? preReadMap.get(k) : null; },
+        async set(k, v) { preReadMap.set(k, v); },
+        async remove(k) { preReadMap.delete(k); }
+      };
+      const vmPr0 = createVirtualClockSandbox(IOS_JS, { startMs: t0, storage: preReadStorage });
+      vmPr0.ctx.savePersistedScore("m:tmdb:860101", 7.2, CUR_YEAR);
+      const fpr0 = vmPr0.ctx.flushPersistedScores(10000);
+      await vmPr0.runUntilIdle(10000);
+      await fpr0;
+      const stalePreIdx = preReadMap.get("jcc_cinema_db_v2_idx");
+      const stalePreIdxObj = JSON.parse(stalePreIdx || "{}");
+      const oldPreW = Number(stalePreIdxObj.snapshots && stalePreIdxObj.snapshots["m:tmdb:860101"] && stalePreIdxObj.snapshots["m:tmdb:860101"].w || 0);
+      const refreshedPreW = Math.max(oldPreW + 1000, t25h * 1000 + 999);
+      assert.ok(refreshedPreW > oldPreW, "M5 pre-read fixture: refreshedPreW must strictly exceed oldPreW");
+      const prRefreshed = JSON.stringify({ s: 9.2, y: CUR_YEAR, t: t25h, w: refreshedPreW });
+      preReadMap.set("jcc_cinema_db_v2:m:tmdb:860101", prRefreshed);
+      preReadMap.set("jcc_cinema_db_v2_bak:m:tmdb:860101", prRefreshed);
+      preReadMap.set("jcc_cinema_db_v2_bak2:m:tmdb:860101", prRefreshed);
+      preReadMap.set("jcc_cinema_db_v2_idx", stalePreIdx);
+
+      const vmPrB = createVirtualClockSandbox(IOS_JS, { startMs: t25h + 500, storage: preReadStorage });
+      const preHitP = vmPrB.ctx.readPersistedScore("m:tmdb:860101");
+      await vmPrB.runUntilIdle(10000);
+      const preHit = await preHitP;
+      assert.equal(preHit && preHit.s, 9.2, "M5 pre-read: VM B must read refreshed 9.2");
+      vmPrB.ctx.savePersistedScore("m:tmdb:860102", 8.0, CUR_YEAR);
+      const fprB = vmPrB.ctx.flushPersistedScores(10000);
+      await vmPrB.runUntilIdle(10000);
+      await fprB;
+      const idxAfterPrB = JSON.parse(preReadMap.get("jcc_cinema_db_v2_idx") || "{}");
+      assert.ok(idxAfterPrB.entries && idxAfterPrB.entries["m:tmdb:860101"], "M5 pre-read: index must keep pre-read refreshed key");
+      assert.equal(
+        idxAfterPrB.snapshots && idxAfterPrB.snapshots["m:tmdb:860101"] && idxAfterPrB.snapshots["m:tmdb:860101"].w,
+        refreshedPreW,
+        "M5 pre-read: index snapshot must adopt refreshed version w"
+      );
+
+      const t50h = t25h + 25 * 3600 * 1000;
+      const vmPrC = createVirtualClockSandbox(IOS_JS, { startMs: t50h, storage: preReadStorage });
+      vmPrC.ctx.savePersistedScore("m:tmdb:860103", 8.4, CUR_YEAR);
+      const fprC = vmPrC.ctx.flushPersistedScores(10000);
+      await vmPrC.runUntilIdle(10000);
+      await fprC;
+      assert.equal(preReadMap.has("jcc_cinema_db_v2:m:tmdb:860101"), false, "M5 pre-read: primary slot must be cleaned 25h later");
+      assert.equal(preReadMap.has("jcc_cinema_db_v2_bak:m:tmdb:860101"), false, "M5 pre-read: bak slot must be cleaned 25h later");
+      assert.equal(preReadMap.has("jcc_cinema_db_v2_bak2:m:tmdb:860101"), false, "M5 pre-read: bak2 slot must be cleaned 25h later");
+      const latePrReadP = vmPrC.ctx.readPersistedScore("m:tmdb:860101");
+      await vmPrC.runUntilIdle(10000);
+      assert.equal(await latePrReadP, null, "M5 pre-read: expired cleaned record must read null");
+
+      // M5 >500 failed removes (520 keys) must not truncate retry tombstones
+      let allow520 = true;
+      const map520 = new Map();
+      const store520 = {
+        async get(k) { return map520.has(k) ? map520.get(k) : null; },
+        async set(k, v) { map520.set(k, v); },
+        async remove(k) {
+          if (!allow520) throw new Error("simulated remove failure");
+          map520.delete(k);
+        }
+      };
+      const vm520a = createVirtualClockSandbox(IOS_JS, { startMs: t0, storage: store520 });
+      for (let i = 0; i < 260; i++) vm520a.ctx.savePersistedScore(`m:tmdb:${910000 + i}`, 7.5, CUR_YEAR);
+      const f520a = vm520a.ctx.flushPersistedScores(10000);
+      await vm520a.runUntilIdle(10000);
+      await f520a;
+
+      allow520 = false;
+      const vm520b = createVirtualClockSandbox(IOS_JS, { startMs: t25h, storage: store520 });
+      for (let i = 260; i < 520; i++) vm520b.ctx.savePersistedScore(`m:tmdb:${910000 + i}`, 7.9, CUR_YEAR);
+      const f520b = vm520b.ctx.flushPersistedScores(10000);
+      await vm520b.runUntilIdle(10000);
+      await f520b;
+
+      const vm520c = createVirtualClockSandbox(IOS_JS, { startMs: t50h, storage: store520 });
+      vm520c.ctx.savePersistedScore("m:tmdb:910999", 8.6, CUR_YEAR);
+      const f520c = vm520c.ctx.flushPersistedScores(10000);
+      await vm520c.runUntilIdle(10000);
+      await f520c;
+      const idx520Mid = JSON.parse(map520.get("jcc_cinema_db_v2_idx") || "{}");
+      assert.equal(Object.keys(idx520Mid.entries || {}).length, 521, "M5 520: all 520 failed-remove tombstones + 1 active key must stay in index");
+
+      allow520 = true;
+      const vm520d = createVirtualClockSandbox(IOS_JS, { startMs: t50h + 3600 * 1000, storage: store520 });
+      vm520d.ctx.savePersistedScore("m:tmdb:910998", 8.7, CUR_YEAR);
+      const f520d = vm520d.ctx.flushPersistedScores(10000);
+      await vm520d.runUntilIdle(15000);
+      await f520d;
+      assert.equal(map520.size, 7, `M5 520: after remove recovery only 2 active items*3 + 1 index = 7 keys must remain, got ${map520.size}`);
+    }
+
+    // 16F (M6 + M7 + M8): cacheDuration on all modules, Youku tight filter, platform TV year & network verification
+    {
+      for (const [label, meta] of [["IOS_JS", metaIos], ["TV_JS", metaTv]]) {
+        assert.equal(meta.modules.length, 18);
+        for (const mod of meta.modules) {
+          assert.ok(
+            Number.isInteger(mod.cacheDuration) && mod.cacheDuration >= 60 && mod.cacheDuration <= 7200,
+            `M6: ${label}.${mod.functionName} must declare integer cacheDuration 60..7200, got ${mod.cacheDuration}`
+          );
+        }
+      }
+
+      const ykHtmlPayload = {
+        moduleList: [{
+          components: [{
+            title: "热门剧集",
+            itemList: [
+              "我是传奇",
+              "饥饿游戏",
+              "剧场版 咒术回战 0",
+              "热度榜",
+              "广告推荐",
+              "VIP限时免费",
+              "白夜剧场",
+              "优酷会员",
+              "会员抢先看",
+              "VIP抢先看",
+              "独播剧场"
+            ].map((t) => ({ title: t, action: { type: "JUMP_TO_SHOW", extra: { category: "电视剧" } } }))
+          }]
+        }]
+      };
+      const m7Box = createCatalogSandbox(IOS_JS, {
+        onHttpGet: async (url) => url.includes("youku.com/ku/webtv")
+          ? { status: 200, data: `<html><script>window.__INITIAL_DATA__ = ${JSON.stringify(ykHtmlPayload)};</script></html>` }
+          : emptyDoubanGet(url),
+        onHttpPost: emptyImdbPost
+      });
+      const ykChart = await m7Box.evalInSandbox('fetchYoukuChannel("webtv", "tv", false, false, 10, "m7test")');
+      assert.equal(ykChart.ok, true);
+      assert.deepEqual(
+        Array.from(ykChart.items, (x) => x.title),
+        ["我是传奇", "饥饿游戏", "剧场版 咒术回战 0"],
+        "M7: Youku filter must keep real titles and strip promo/theater noise"
+      );
+
+      let includeCorrect2026 = false;
+      const m8Box = createCatalogSandbox(IOS_JS, {
+        onHttpGet: async (url) => {
+          if (url.includes("mesh.if.iqiyi.com")) {
+            return { status: 200, data: { code: "A00000", data: { items: [{ contents: [{ title: "山河", tags: ["2026", "剧情"], channelId: 2 }] }] } } };
+          }
+          return emptyDoubanGet(url);
+        },
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: async (apiPath, params) => {
+          if (apiPath === "search/tv") {
+            const list = [
+              { id: 91001, name: "山河", original_name: "Mountain River 91", first_air_date: "1991-05-01", genre_ids: [18], popularity: 80, vote_average: 8.0, vote_count: 50, poster_path: "/91.jpg" },
+              { id: 91002, name: "山河", original_name: "Mountain River 18", first_air_date: "2018-05-01", genre_ids: [18], popularity: 75, vote_average: 7.5, vote_count: 40, poster_path: "/18.jpg" }
+            ];
+            if (includeCorrect2026) {
+              list.push({ id: 91003, name: "山河", original_name: "Mountain River 26", first_air_date: "2026-03-01", genre_ids: [18], popularity: 95, vote_average: 8.2, vote_count: 60, poster_path: "/26.jpg" });
+            }
+            return { results: list };
+          }
+          if (apiPath === "discover/tv" || apiPath === "discover/movie") return { results: [] };
+          if (apiPath === "tv/91001" || apiPath === "tv/91002" || apiPath === "tv/91003") {
+            const id = Number(apiPath.split("/")[1]);
+            const mapMeta = {
+              91001: { year: "1991-05-01", nets: [] },
+              91002: { year: "2018-05-01", nets: [{ id: 2007 }] },
+              91003: { year: "2026-03-01", nets: [{ id: 1330 }] }
+            }[id];
+            return {
+              id,
+              name: "山河",
+              original_name: `MR${id}`,
+              first_air_date: mapMeta.year,
+              networks: mapMeta.nets,
+              origin_country: ["CN"],
+              status: "Returning Series",
+              vote_average: 7.8,
+              vote_count: 40,
+              images: { posters: [{ file_path: `/p_${id}.jpg`, iso_639_1: null, width: 1000 }], backdrops: [] }
+            };
+          }
+          return { results: [] };
+        }
+      });
+      const m8Rejected = await m8Box.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 1 });
+      assert.equal(m8Rejected.length, 0, "M8: 1991 homonym & rival-network 2018 TV must both be rejected");
+
+      includeCorrect2026 = true;
+      m8Box.evalInSandbox("CATEGORY_CACHE.clear(); PLATFORM_CHART_CACHE.clear(); CATEGORY_PAGE_SEEN.clear(); PLATFORM_TMDB_MATCH_CACHE.clear();");
+      const m8Accepted = await m8Box.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 1 });
+      assert.deepEqual(Array.from(m8Accepted, (x) => x.id), [91003], "M8: 2026 iQIYI match (net 1330) must be accepted");
+
+      // M8 12-item rejection fallback: 12 primary TV candidates ALL fail M8 post-detail filter -> must trigger discover/tv fallback
+      let m8DiscCalls = 0;
+      const m8TwelveBox = createCatalogSandbox(IOS_JS, {
+        onHttpGet: async (url) => {
+          if (url.includes("mesh.if.iqiyi.com")) {
+            return {
+              status: 200,
+              data: {
+                code: "A00000",
+                data: { items: [{ contents: Array.from({ length: 12 }, (_, i) => ({ title: `错配新剧_${i}`, tags: ["2026"], channelId: 2 })) }] }
+              }
+            };
+          }
+          return emptyDoubanGet(url);
+        },
+        onHttpPost: emptyImdbPost,
+        onTmdbGet: async (apiPath, p) => {
+          if (apiPath === "search/tv") {
+            const m = String(p.query || "").match(/错配新剧_(\d+)/);
+            if (!m) return { results: [] };
+            const idx = Number(m[1]);
+            return { results: [{ id: 95000 + idx, name: `错配新剧_${idx}`, first_air_date: "2018-05-01", genre_ids: [18], popularity: 80, poster_path: `/bad${idx}.jpg` }] };
+          }
+          if (apiPath === "discover/tv") {
+            m8DiscCalls++;
+            return { results: [{ id: 96001, name: "爱奇艺真新剧", first_air_date: TODAY, origin_country: ["CN"], genre_ids: [18], popularity: 95, vote_count: 40, vote_average: 8.1, poster_path: "/96001.jpg" }] };
+          }
+          if (/^tv\/950\d+$/.test(apiPath)) {
+            const id = Number(apiPath.split("/")[1]);
+            return { id, name: "旧网剧", first_air_date: "2018-05-01", networks: [{ id: 2007 }], origin_country: ["CN"], status: "Ended", vote_average: 7.5, vote_count: 30, images: { posters: [{ file_path: `/b${id}.jpg`, iso_639_1: null, width: 1000 }], backdrops: [] } };
+          }
+          if (apiPath === "tv/96001") {
+            return { id: 96001, name: "爱奇艺真新剧", first_air_date: TODAY, networks: [{ id: 1330 }], origin_country: ["CN"], status: "Returning Series", vote_average: 8.1, vote_count: 40, images: { posters: [{ file_path: "/96001.jpg", iso_639_1: null, width: 1000 }], backdrops: [] } };
+          }
+          return { results: [] };
+        }
+      });
+      const m8TwelveOut = await m8TwelveBox.ctx.cnPlatformCharts({ platform: "iqiyi", media_type: "tv", page: 1 });
+      assert.ok(m8DiscCalls >= 1, "M8-12: rejecting 12 primary candidates post-detail must still trigger TMDB discover fallback");
+      assert.deepEqual(Array.from(m8TwelveOut, (x) => x.id), [96001], "M8-12: must return fallback item 96001 instead of []");
+    }
+
+    // 16G (M9 + M10 + L1 + L2 + L4 + L6)
+    {
+      // M9: canOpen + onStateChanged across all 3 large card templates
+      for (const tpl of ["template-1.html", "template-2.html", "template-3.html"]) {
+        let canOpenFlag = false;
+        const card = runHtmlTemplateCheck(tpl, { id: "c100", title: "详情权限片", mediaType: "movie" }, {
+          canOpen: () => canOpenFlag
+        });
+        assert.equal(card.elements.open.disabled, true, `M9: ${tpl} must disable #open when canOpen() returns false`);
+        card.elements.open._listeners.click();
+        assert.equal(card.openCalls.length, 0, `M9: ${tpl} must block click when canOpen() returns false`);
+
+        canOpenFlag = true;
+        card.triggerState({ focused: true });
+        assert.equal(card.elements.open.disabled, false, `M9: ${tpl} onStateChanged must re-enable #open`);
+        assert.ok(card.elements.card.className.includes("is-focused"), `M9: ${tpl} onStateChanged must sync focus ring`);
+        card.elements.open._listeners.click();
+        assert.equal(card.openCalls.length, 1, `M9: ${tpl} must call open() once re-enabled`);
+      }
+
+      // M10: standard-poster .notice hides .meta, preserves vertical fit, and clears on new content
+      for (const lay of [
+        { width: 107, height: 206.5, fontScale: 1, cornerRadius: 12 },
+        { width: 107, height: 206.5, fontScale: 1.3, cornerRadius: 12 },
+        { width: 155, height: 278.5, fontScale: 1, cornerRadius: 12 }
+      ]) {
+        const sp = runStandardPosterCheck(
+          { id: "n501", title: "测试超长片名标准小卡片", releaseDate: "2026-05-01", genreTitle: "剧情 · 豆瓣 8.6", posterPath: "/p501.jpg" },
+          { layout: lay, openMode: "async-reject" }
+        );
+        sp.elements.open._listeners.click();
+        for (let k = 0; k < 20; k++) await Promise.resolve();
+        assert.equal(sp.elements.notice.style.display, "block", "M10: failed open must display .notice");
+        assert.equal(sp.elements.meta.style.display, "none", "M10: .notice must hide .meta to prevent overlap");
+        const topCopy = parseFloat(sp.elements.railCopy.style.top);
+        const ruleH = sp.elements.rule.style.display === "none" ? 0 : 4.5;
+        const titleH = parseFloat(sp.elements.title.style.fontSize) * 1.25;
+        const noticeH = Math.max(parseFloat(sp.elements.meta.style.fontSize) || 10, 10) * 1.2 + 2;
+        assert.ok(
+          topCopy + ruleH + titleH + noticeH <= lay.height + 0.5,
+          `M10: vertical copy+notice (${topCopy + ruleH + titleH + noticeH}) must fit inside ${lay.height}`
+        );
+        sp.triggerContent([{ id: "n502", title: "新内容", genreTitle: "动作", posterPath: "/p502.jpg" }]);
+        assert.equal(sp.elements.notice.style.display, "none", "M10: .notice must clear on content change");
+      }
+
+      // L1: Ordinary category mid-flight homeBanner promotion
+      {
+        const l1Order = [];
+        const l1GateBox = createCatalogSandbox(IOS_JS, {
+          onTmdbGet: async (apiPath) => {
+            if (apiPath === "discover/tv") {
+              l1Order.push("drama_discover");
+              return { results: [{ id: 92001, name: "提权国产剧", original_name: "CN Promo", origin_country: ["CN"], first_air_date: TODAY, popularity: 90, vote_count: 30, vote_average: 7.9, genre_ids: [18], poster_path: "/92001.jpg" }] };
+            }
+            if (apiPath === "tv/92001") {
+              return { id: 92001, name: "提权国产剧", original_name: "CN Promo", origin_country: ["CN"], first_air_date: TODAY, vote_average: 7.9, vote_count: 30, status: "Returning Series", images: { posters: [{ file_path: "/92001.jpg", iso_639_1: null, width: 1000 }], backdrops: [{ file_path: "/92001_b.jpg", iso_639_1: null, width: 1920 }] } };
+            }
+            return { results: [] };
+          },
+          onHttpGet: emptyDoubanGet,
+          onHttpPost: emptyImdbPost
+        });
+        l1GateBox.ctx.__l1Push = (s) => l1Order.push(s);
+        l1GateBox.evalInSandbox(`
+          globalThis.__rels = [];
+          for (let i = 0; i < 14; i++) TMDB_GATE(() => new Promise((r) => { globalThis.__rels.push(r); }), 30000, 30000, 0, "fill");
+          TMDB_GATE(() => { __l1Push("sentinel_prio1"); return Promise.resolve(); }, 30000, 30000, 1, "sent");
+        `);
+        const dramaP = l1GateBox.ctx.cnDramaLatest({ page: 1 });
+        for (let i = 0; i < 20; i++) await Promise.resolve();
+        assert.equal(l1GateBox.evalInSandbox("CATEGORY_FLIGHT_STATE.size"), 1);
+        const bannerP = l1GateBox.ctx.homeBanner({ category: "cnDramaLatest" });
+        for (let i = 0; i < 20; i++) await Promise.resolve();
+        const promotedTier = l1GateBox.evalInSandbox("Array.from(CATEGORY_FLIGHT_STATE.values())[0].tier");
+        assert.equal(promotedTier, 0, "L1: homeBanner join must promote cnDramaLatest flightState.tier to 0");
+        l1GateBox.evalInSandbox("globalThis.__rels[0]()");
+        await delay(20);
+        assert.equal(l1Order[0], "drama_discover", `L1: first dequeued task on 1 freed slot must be promoted drama_discover, got ${JSON.stringify(l1Order)}`);
+        l1GateBox.evalInSandbox("globalThis.__rels.slice(1).forEach((fn) => fn())");
+        await Promise.all([dramaP, bannerP]);
+        assert.ok(
+          l1Order.indexOf("drama_discover") >= 0 && l1Order.indexOf("sentinel_prio1") > l1Order.indexOf("drama_discover"),
+          `L1: promoted discover must preempt prio-1 sentinel, order=${JSON.stringify(l1Order)}`
+        );
+        assert.equal(l1GateBox.evalInSandbox("CATEGORY_FLIGHT_STATE.size"), 0, "L1: CATEGORY_FLIGHT_STATE must clean up after completion");
+      }
+
+      // L2: homeBanner does not leak hidden media_type / platform into non-platform categories
+      {
+        const l2Box = createCatalogSandbox(IOS_JS, {
+          onHttpGet: emptyDoubanGet,
+          onHttpPost: emptyImdbPost
+        });
+        await l2Box.ctx.homeBanner({ category: "recentTopRated", media_type: "movie", platform: "iqiyi" });
+        assert.ok(l2Box.tmdbCalls.some((c) => c.path === "discover/tv"), "L2: recentTopRated must still query TV");
+        assert.ok(l2Box.tmdbCalls.some((c) => c.path === "discover/movie"), "L2: recentTopRated must still query Movie");
+        assert.ok(!l2Box.httpCalls.some((c) => c.url.includes("iqiyi.com")), "L2: recentTopRated must ignore stale platform");
+      }
+
+      // L4: build.py rejects invalid height=1, duplicate rex-widget, and layout/template binding mismatch (card in fullWidthPoster)
+      {
+        const iosRexPath = path.join(DIST_DIR, "jcc-private-cinema-iOS.rex");
+        execFileSync("python3", [
+          "-BO",
+          "-c",
+          [
+            "import importlib.util, os, pathlib, tempfile, zipfile",
+            `spec = importlib.util.spec_from_file_location('rex_build', ${JSON.stringify(path.join(__dirname, "build.py"))})`,
+            "mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)",
+            "bad_h = '<meta name=\"rex-widget\" content=\"type=full-width;height=1\">'",
+            "dup = '<meta name=\"rex-widget\" content=\"type=poster-full\"><meta name=\"rex-widget\" content=\"type=poster-full\">'",
+            "for label, html in [('height=1', bad_h), ('dup', dup)]:",
+            "    try:",
+            "        mod._validate_rex_widget_meta(html, label)",
+            "    except ValueError:",
+            "        continue",
+            "    raise AssertionError(f'{label} unexpectedly passed _validate_rex_widget_meta')",
+            "with tempfile.NamedTemporaryFile(suffix='.rex', delete=False) as tf:",
+            "    tmp_rex = tf.name",
+            "try:",
+            `    with zipfile.ZipFile(${JSON.stringify(iosRexPath)}, 'r') as zin, zipfile.ZipFile(tmp_rex, 'w') as zout:`,
+            "        for info in zin.infolist():",
+            "            data = zin.read(info.filename)",
+            "            if info.filename == 'rex-html/template-1.html':",
+            "                txt = data.decode('utf-8').replace('type=rail; height=336; item-ratio=2:3', 'type=card; width=x2; height=x2')",
+            "                data = txt.encode('utf-8')",
+            "            zout.writestr(info, data)",
+            "    try:",
+            `        mod.validate_rex_package(pathlib.Path(tmp_rex), 2, 'jcc.private.cinema.js', expected_base_url=${JSON.stringify(EXPECTED_BASE_URL)}, expect_html=True, expected_section_count=18)`,
+            "    except ValueError:",
+            "        pass",
+            "    else:",
+            "        raise AssertionError('card template in fullWidthPoster rail unexpectedly passed validate_rex_package')",
+            "finally:",
+            "    if os.path.exists(tmp_rex): os.remove(tmp_rex)"
+          ].join("\n")
+        ]);
+      }
+
+      // L6: Midnight BJT rollover splits normal-category cache & Today label
+      {
+        let discCallsMid = 0;
+        const midCatBox = createVirtualClockSandbox(IOS_JS, {
+          startMs: Date.UTC(2026, 5, 1, 15, 59, 50), // 2026-06-01 23:59:50 BJT
+          onTmdbGet: (apiPath) => {
+            if (apiPath === "discover/movie") {
+              discCallsMid++;
+              return {
+                results: [{
+                  id: 93001,
+                  title: "跨夜国产片",
+                  original_title: "Midnight CN",
+                  origin_country: ["CN"],
+                  release_date: "2026-06-01",
+                  popularity: 85,
+                  vote_average: 7.7,
+                  vote_count: 35,
+                  genre_ids: [18],
+                  poster_path: "/93001.jpg"
+                }]
+              };
+            }
+            if (apiPath === "movie/93001") {
+              return {
+                id: 93001,
+                title: "跨夜国产片",
+                original_title: "Midnight CN",
+                origin_country: ["CN"],
+                release_date: "2026-06-01",
+                vote_average: 7.7,
+                vote_count: 35,
+                images: { posters: [{ file_path: "/93001.jpg", iso_639_1: null, width: 1000 }], backdrops: [] }
+              };
+            }
+            return { results: [] };
+          },
+          onHttpGet: () => ({ status: 200, data: {} }),
+          onHttpPost: () => ({ status: 404, data: { code: 5000 } })
+        });
+        const d1P = midCatBox.ctx.cnMovieLatest({ page: 1 });
+        await midCatBox.runUntilIdle(10000);
+        const d1 = await d1P;
+        const callsAfterDay1 = discCallsMid;
+        assert.ok(d1.length > 0 && d1[0].genreTitle.includes("今日上映"), `L6: expected 今日上映 on 2026-06-01, got ${d1[0] && d1[0].genreTitle}`);
+
+        midCatBox.setNow(Date.UTC(2026, 5, 1, 16, 1, 0)); // 2026-06-02 00:01:00 BJT
+        const d2P = midCatBox.ctx.cnMovieLatest({ page: 1 });
+        await midCatBox.runUntilIdle(10000);
+        const d2 = await d2P;
+        assert.ok(discCallsMid > callsAfterDay1, "L6: crossing BJT midnight must miss old day cache and re-query discover");
+        assert.ok(d2.length > 0 && !d2[0].genreTitle.includes("今日上映"), `L6: 2026-06-01 movie must no longer show 今日上映 on 2026-06-02, got ${d2[0] && d2[0].genreTitle}`);
+      }
+    }
+  }
+
+  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, HTML-template, CN-platform-charts, and .fwd distribution v1.4.4 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);

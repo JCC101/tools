@@ -92,6 +92,11 @@ python3 -BO Rex/cinema/build.py --base-url https://mirror.example.com/rex/dist -
 REX_DIST_DIR=/tmp/rex-mirror REX_BASE_URL=https://mirror.example.com/rex/dist node Rex/cinema/test-cinema.js
 ```
 
+### `v1.4.4` 官方 Rex 协议对齐与全面加固
+- **官方 Rex HTTP 协议与并发限流对齐**：`doubanRequestRaw` / `platformRequestRaw` 统一兼容官方 `Widget.http.request`（3–40s 秒级 `timeout`、`decodable: false`）、`statusCode` 与非 2xx 抛错状态码提取；对齐 IMDb POST 请求 3s/3.5s 等待预算（避免慢 HTTP 404 提前超时误触 30 分钟熔断）并修好真实宿主下豆瓣 403/429 限流退避；`CN_PLATFORM_SEM` 泄漏上限升至 30s 防止慢请求突破 3 并发；仅当平台主通道（含条目标题检索）与 TMDB 兜底全部失败时才向上抛出错误并写日志，局部成功或平台合法返回空榜时仍宽容返回结果。
+- **平台跨 VM 无重叠分页、先详查后兜底与缓存对齐**：`cnPlatformCharts` 兜底页码按每业务页互不相交的步长 2 区间（`[(page-1)*2+1, (page-1)*2+2]`）结合 500 页账本分配，叠加跨 VM 持久化已看 ID（`jcc_cinema_pseen_v1:`）与静态榜前页标题兜底防重，彻底消除跨 VM 混排 / 局部缺口 / 静态榜全失配下的兜底重复与第 22 页回绕；前置执行平台剧集年份下界与 `networks` 后置核验后再决定是否触发 TMDB 兜底；扩展优酷推广词过滤并保留《我是传奇》《饥饿游戏》《剧场版》等片名；全部 18 个入口声明 `cacheDuration`（600–3600s），避免官方宿主默认缓存 86400s。
+- **豆瓣双向原名防串分、完结判定、存储自愈与 HTML 模板交叉校验**：IMDb / Rexxar / Suggest / Abstract / Detail 全通道收集原名与副标题全量数组并跨通道共享已拒绝 `rejectedIds` 严防同名错分；修复「未完结/尚未完结」及未播满 `Canceled` 剧集被豆瓣完结信息覆盖误标「全X集」；Storage v2 清理过期索引前复核三副本槽位与内存预读新写入版本以保留索引，且移除 `remove()` 失败重试标记的 500 条截断限制；普通栏目加入跨午夜日期键并在 `homeBanner` 并发加入时实时提权、`homeBanner` 隔离隐藏条件参数；大卡模板接入 `canOpen()` / `onStateChanged`，小卡错误提示避让 `.meta` 防裁切，`build.py` 补齐 `<meta name="rex-widget">` 与布局绑定交叉校验。
+
 ### `v1.4.3` 国内五大流媒体平台热榜（Route A + iOS 常规版 23 区块）
 - **新增 `cnPlatformCharts` 模块（18 模块 / 17 轮播可选）**：采用 Route A 架构直连腾讯视频、爱奇艺、优酷、芒果 TV、哔哩哔哩零 Cookie 公开热榜接口（专用 `CN_PLATFORM_SEM` 3 路并发信号量、5.5s 安全超时、Tier 5 最低冷启动优先级确保零抢占首屏），经严格片名后缀清洗、类型守卫与年份/续集校验映射至 TMDB 后，复用引擎原有详情、防 403 豆瓣校准、集数/期数标签与 `standard-poster.html` 鎏金卡片管线；当直连异常、超时、空榜或有效命中不足 12 条及翻页回补时，自动无缝回退 TMDB `with_networks`（`2007`/`1330`/`1419`/`1631`/`1605`）与国产电影兜底。
 - **仅对 iOS 常规版追加 5 行**：`jcc-private-cinema-iOS-standard.rex` 在保留前 18 区块的基础上于末尾追加第 17–21 排（共 23 区块），`jcc-private-cinema-iOS.rex`（暗夜鎏金大卡版）与 `jcc-private-cinema-tvOS.rex`（tvOS 巨幕版）维持 18 区块不变。
@@ -139,7 +144,7 @@ REX_DIST_DIR=/tmp/rex-mirror REX_BASE_URL=https://mirror.example.com/rex/dist no
 - **tvOS 回退包 (`v1.2.5`)**：`https://raw.githubusercontent.com/JCC101/tools/backup/v1.2.5/Rex/cinema/dist/jcc-private-cinema-tvOS.rex`
 
 ### 回退操作注意与 Git 回退
-- **Rex 覆盖注意**：所有版本共用模块 ID（`jcc.private.cinema` / `jcc.private.cinema.tv`）；回退前请先暂停或移除指向 `main` 的 `cinema.fwd` 模块订阅（防止同 ID 模块被自动刷回 `v1.4.3`），再用上方对应链接重新导入覆盖原首页，刷新模块并在完全重启 Rex 后确认模块版本号已切回目标版本（`1.3.2` 或 `1.2.5`）。
+- **Rex 覆盖注意**：所有版本共用模块 ID（`jcc.private.cinema` / `jcc.private.cinema.tv`）；回退前请先暂停或移除指向 `main` 的 `cinema.fwd` 模块订阅（防止同 ID 模块被自动刷回 `v1.4.4`），再用上方对应链接重新导入覆盖原首页，刷新模块并在完全重启 Rex 后确认模块版本号已切回目标版本（`1.3.2` 或 `1.2.5`）。
 - **Git 仓库一键回退**：
   - 撤销 `main` 上的单次发布提交：`git revert <commit-sha>`
   - 或直接检出历史标签源码：`git checkout v1.3.2`（或 `git checkout v1.2.5`）

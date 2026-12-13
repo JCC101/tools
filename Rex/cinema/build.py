@@ -23,7 +23,7 @@ try:
 except ImportError:
     fcntl = None
 
-VERSION = "1.4.3"
+VERSION = "1.4.4"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -379,6 +379,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "首页轮播 · 自选分类",
                 "description": "自由选择 17 大片单栏目中的任意一个作为首页顶部轮播图",
                 "requiresWebView": False,
+                "cacheDuration": 600,
                 "functionName": "homeBanner",
                 "params": [
                     {
@@ -412,6 +413,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "本周追更 · 正在热播",
                 "description": "过去7天更新与今日/昨日正在热播的新季剧集及番剧（按更新日与开播新鲜度排序）",
                 "requiresWebView": False,
+                "cacheDuration": 600,
                 "functionName": "weeklyOnAir",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -434,6 +436,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "高分口碑 · 近期必看",
                 "description": "近1年高分必看佳作（严格限定近365天窗口+豆瓣/TMDB高分精选，与轮播共享缓存）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "recentTopRated",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -456,6 +459,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "海外电影 · 近期热门",
                 "description": "全球排除中国大陆的电影（近3月热门 + 最新双轨，IMDb直查破除译名差异）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "overseasMovieLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -468,6 +472,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "海外剧集 · 近期热门",
                 "description": "海外剧集精选（默认全部海外，首页布局限定欧美剧；支持欧美/日韩/日/韩切换，IMDb直查+多季豆瓣评分）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "overseasDramaLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -493,6 +498,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "日韩剧 · 近期热门",
                 "description": "日本与韩国电视剧精选（近3月热门 + 最新双轨，IMDb直查 + 豆瓣当季高覆盖）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "jpKrDramaLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -516,6 +522,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "国产剧 · 近期热门",
                 "description": "中国大陆电视剧（近3月热门 + 最新双轨并行，豆瓣高覆盖 + 双源集数校准）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "cnDramaLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -528,6 +535,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "国产电影 · 近期热门",
                 "description": "中国大陆电影（近3月热门 + 最新上映双轨并行，豆瓣/TMDB明确评分）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "cnMovieLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -540,6 +548,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "港台影视 · 近期热门",
                 "description": "香港与台湾高热度电影及剧集精选（近6月热门 + 最新双轨，豆瓣高覆盖）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "hkTwLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -563,6 +572,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "海外动漫 · 近期热门",
                 "description": "全球排除中国大陆的动画番剧（近3月热门 + 最新双轨，IMDb直查+多季豆瓣评分）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "overseasAnimeLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -585,6 +595,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "国产动漫 · 近期热门",
                 "description": "中国大陆动画番剧（近3月热门 + 最新双轨并行，多季豆瓣评分 + 双源集数）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "cnAnimeLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -597,6 +608,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "纪录片 · 高分精选",
                 "description": "全球高分纪录片与纪实剧集（支持剧集/电影筛选及高分排序）",
                 "requiresWebView": False,
+                "cacheDuration": 1800,
                 "functionName": "documentaryLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -630,6 +642,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "国产综艺 · 近期热门",
                 "description": "中国大陆真人秀与脱口秀（近3月热门 + 最新双轨并行，多季豆瓣评分 + 最新期数）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "cnVarietyLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -642,6 +655,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "海外综艺 · 近期热门",
                 "description": "韩国/欧美/日本高口碑真人秀与访谈节目（近4月热门 + 最新双轨，完整期数标识）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "overseasVarietyLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -666,6 +680,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "儿童动画 · 近期热门",
                 "description": "全球儿童动画（近3月热门 + 最新双轨并行，多季豆瓣评分与完整集数）",
                 "requiresWebView": False,
+                "cacheDuration": 900,
                 "functionName": "kidsAnimationLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -678,6 +693,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "高分经典 · 片荒必看",
                 "description": "豆瓣/IMDb/TMDB 高赞历年高分神作（支持按题材筛选与按日轮换片单）",
                 "requiresWebView": False,
+                "cacheDuration": 3600,
                 "functionName": "classicMasterpieces",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -723,6 +739,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "即将上线 · 近期定档",
                 "description": "未来 30~90 天即将上映的电影与定档开播/回归剧集（按热度与临近定档时间综合排序）",
                 "requiresWebView": False,
+                "cacheDuration": 1800,
                 "functionName": "upcomingReleases",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -755,6 +772,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 "title": "国内流媒体 · 平台热榜",
                 "description": "腾讯视频 / 爱奇艺 / 优酷 / 芒果 TV / 哔哩哔哩实时平台热榜（直连零 Cookie 榜单 + TMDB 同平台热播自动兜底）",
                 "requiresWebView": False,
+                "cacheDuration": 600,
                 "functionName": "cnPlatformCharts",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -795,6 +813,114 @@ def generate_script(platform: str, engine_core: str, base_url: str = RAW_DIST_BA
 def _require(cond: bool, msg: str) -> None:
     if not cond:
         raise ValueError(msg)
+
+
+LEGACY_REX_WIDGET_TYPES = {
+    "stack-small",
+    "stack-wide",
+    "stack-medium",
+    "cover-small",
+    "cover-medium",
+    "cover-wide",
+    "list-large",
+    "list-huge",
+    "list-compact",
+    "poster-collage",
+    "poster-full",
+    "backdrop-full",
+    "watch-progress-full",
+    "poster-wall",
+    "backdrop-feature",
+    "person-rail",
+    "home-banner",
+    "portrait-image",
+}
+
+_HTML_TAG_SCAN_RE = re.compile(
+    r'<!--[\s\S]*?(?:-->|$)|<(script|style|textarea|title|template)(?=[\s/>])(?:"[^"]*"|\'[^\']*\'|[^\'">])*?>[\s\S]*?(?:</\1\s*>|$)|<(?:"[^"]*"|\'[^\']*\'|[^\'">])*>',
+    re.IGNORECASE,
+)
+_HTML_ATTR_RE = re.compile(
+    r'([^\s=<>/\'"`]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+))'
+)
+
+
+def _parse_rex_widget_meta(html_text: str, label: str) -> tuple[str, dict[str, str]]:
+    """Parse and validate <meta name="rex-widget"> against official Rex template.js sizing rules."""
+    _require("\x00" not in html_text, f"{label}: HTML contains NUL byte")
+    entries: list[str] = []
+    for match in _HTML_TAG_SCAN_RE.finditer(html_text):
+        tag_str = match.group(0)
+        if not re.match(r"^<meta(?=[\s/>])", tag_str, re.IGNORECASE):
+            continue
+        attrs: dict[str, str] = {}
+        for attr_m in _HTML_ATTR_RE.finditer(tag_str):
+            key = attr_m.group(1).lower()
+            if key not in attrs:
+                val = attr_m.group(2) if attr_m.group(2) is not None else (
+                    attr_m.group(3) if attr_m.group(3) is not None else (attr_m.group(4) or "")
+                )
+                attrs[key] = val
+        if attrs.get("name", "").lower() == "rex-widget":
+            entries.append(attrs.get("content", ""))
+
+    _require(len(entries) > 0, f'{label} missing valid <meta name="rex-widget">')
+    _require(len(entries) == 1, f'{label} duplicate <meta name="rex-widget"> declarations ({len(entries)})')
+
+    raw_content = entries[0]
+    fields: dict[str, str] = {}
+    for entry in re.split(r"[;,]", raw_content):
+        sep = entry.find("=")
+        key = (entry if sep < 0 else entry[:sep]).strip().lower()
+        if not key:
+            continue
+        _require(sep >= 0 and key not in fields, f"{label} invalid or duplicate rex-widget field: {entry!r}")
+        fields[key] = entry[sep + 1 :].strip()
+
+    kind = fields.get("type", "")
+    _require(bool(re.fullmatch(r"[a-z][a-z0-9-]{0,63}", kind)), f"{label} invalid rex-widget type: {kind!r}")
+
+    if kind not in ("card", "full-width", "rail"):
+        _require(kind in LEGACY_REX_WIDGET_TYPES, f"{label} unknown legacy rex-widget type: {kind!r}")
+        for forbidden in ("width", "height", "item-ratio"):
+            _require(forbidden not in fields, f"{label} legacy type {kind!r} forbids sizing field {forbidden!r}")
+        return raw_content, fields
+
+    permitted = {"type", "background", "height"}
+    if kind == "card":
+        permitted.add("width")
+    elif kind == "rail":
+        permitted.add("item-ratio")
+    extra_keys = set(fields.keys()) - permitted
+    _require(not extra_keys, f"{label} rex-widget {kind!r} contains unsupported fields: {sorted(extra_keys)}")
+
+    if kind == "card":
+        _require(
+            bool(re.fullmatch(r"x[1-4]", fields.get("width", "")))
+            and bool(re.fullmatch(r"x[1-4]", fields.get("height", ""))),
+            f"{label} card rex-widget width/height must be x1..x4",
+        )
+    else:
+        h_raw = fields.get("height", "")
+        _require(
+            bool(re.fullmatch(r"[0-9]{2,3}", h_raw)) and 96 <= int(h_raw) <= 960,
+            f"{label} {kind!r} height must be integer 96..960, got {h_raw!r}",
+        )
+        if kind == "rail":
+            ratio_raw = fields.get("item-ratio", "")
+            m_ratio = re.fullmatch(r"([1-9][0-9]?):([1-9][0-9]?)", ratio_raw)
+            _require(bool(m_ratio), f"{label} rail rex-widget missing valid item-ratio: {ratio_raw!r}")
+            ratio_val = int(m_ratio.group(1)) / int(m_ratio.group(2))
+            _require(
+                (1.0 / 3.0) <= ratio_val <= 3.0,
+                f"{label} rail rex-widget item-ratio out of range 1:3..3:1: {ratio_raw!r}",
+            )
+    return raw_content, fields
+
+
+def _validate_rex_widget_meta(html_text: str, label: str) -> str:
+    raw_content, _ = _parse_rex_widget_meta(html_text, label)
+    return raw_content
 
 
 def _zip_write_deterministic(zf: zipfile.ZipFile, arcname: str, data: bytes) -> None:
@@ -952,6 +1078,11 @@ def validate_rex_package(
                 bool(re.search(rf"(?m)^(?:async\s+)?function\s+{re.escape(fn_name)}\s*\(", script_text)),
                 f"{expected_script_name}: missing JS handler function {fn_name}",
             )
+            cd = mod.get("cacheDuration")
+            _require(
+                isinstance(cd, int) and not isinstance(cd, bool) and 60 <= cd <= 7200,
+                f"{expected_script_name}: module {fn_name} cacheDuration must be int 60..7200, got {cd!r}",
+            )
             modules_by_fn[fn_name] = mod
 
         if shutil.which("node"):
@@ -1004,6 +1135,7 @@ def validate_rex_package(
         native_continue_count = 0
         content_row_count = 0
         valid_content_styles = {"fullWidthPoster", "backdropFeature", "fullWidthBackdrop"}
+        tpl_bindings: dict[str, list[tuple[str, str, list]]] = {}
 
         for section in layout:
             sec_id = section.get("id")
@@ -1103,6 +1235,7 @@ def validate_rex_package(
                             )
                     if isinstance(tpl, str) and tpl:
                         _require(f"rex-html/{tpl}" in names, f"{rex_path.name}: missing rex-html/{tpl}")
+                        tpl_bindings.setdefault(tpl, []).append((sec_id, style, grid_size))
                         if tpl == "standard-poster.html":
                             _require(
                                 style == "fullWidthPoster",
@@ -1190,19 +1323,27 @@ def validate_rex_package(
             _require(not leftover, f"{rex_path.name}:{hm} unresolved placeholders: {leftover}")
             _require("backdrop-filter" not in html_text.lower(), f"{rex_path.name}:{hm} must not use backdrop-filter")
             _require("calc(" not in html_text.lower(), f"{rex_path.name}:{hm} must not use CSS calc()")
-            m_widget = re.search(
-                r'<meta\b(?=[^>]*\bname=["\']rex-widget["\'])(?=[^>]*\bcontent=["\']([^"\']*)["\'])[^>]*>',
-                html_text,
-                re.IGNORECASE,
-            )
-            _require(
-                bool(m_widget) and bool(m_widget.group(1).strip()),
-                f"{rex_path.name}:{hm} missing valid <meta name=\"rex-widget\">",
-            )
+            widget_meta_content, widget_fields = _parse_rex_widget_meta(html_text, f"{rex_path.name}:{hm}")
+            tpl_name = hm.removeprefix("rex-html/")
+            kind = widget_fields.get("type", "")
+            if tpl_name in HTML_TEMPLATE_SPECS:
+                _require(
+                    kind == "rail",
+                    f"{rex_path.name}:{hm} large card template must declare rex-widget type='rail', got {kind!r}",
+                )
+            for bound_sec, bound_style, bound_grid in tpl_bindings.get(tpl_name, []):
+                is_rail_row = (bound_style in valid_content_styles) or (
+                    isinstance(bound_grid, list) and len(bound_grid) == 2 and bound_grid[0] == -1
+                )
+                if is_rail_row:
+                    _require(
+                        kind in {"rail", "poster-full", "poster-compact", "poster-square", "poster-wide"},
+                        f"{rex_path.name}:{hm} bound by rail section {bound_sec} ({bound_style}, {bound_grid}) cannot use rex-widget type={kind!r}",
+                    )
             if hm == "rex-html/standard-poster.html":
                 _require(
-                    m_widget.group(1).strip() == "type=poster-full",
-                    f"{rex_path.name}:{hm} rex-widget content must be 'type=poster-full', got {m_widget.group(1)!r}",
+                    widget_meta_content.strip() == "type=poster-full",
+                    f"{rex_path.name}:{hm} rex-widget content must be 'type=poster-full', got {widget_meta_content!r}",
                 )
             m_style = re.search(r"<style>([\s\S]*?)</style>", html_text, re.IGNORECASE)
             _require(bool(m_style), f"{rex_path.name}:{hm} missing <style> block")

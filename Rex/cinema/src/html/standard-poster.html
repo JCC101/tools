@@ -79,7 +79,7 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
 (function(){
   var DEFAULT_W=107, DEFAULT_H=206.5;
   var api=window.RexWidget, selected=null, pending=false, pendingItemId=null, pendingTimer=null, openToken=0;
-  var hasMeta=false, curWidth=DEFAULT_W, curHeight=DEFAULT_H, curScale=1, curBaseBadgeSz=9.5, curMetaSz=9.5, curInset=5, curInfo=null;
+  var hasMeta=false, noticeVisible=false, curWidth=DEFAULT_W, curHeight=DEFAULT_H, curScale=1, curBaseBadgeSz=9.5, curMetaSz=9.5, curInset=5, curInfo=null;
   var domFocused=false, renderSeq=0, coverCandidates=[], coverIdx=0, failedUrls={}, artworkExhaustedRetries=0;
 
   function el(id){return document.getElementById(id);}
@@ -365,8 +365,10 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     curInset=inset;
 
     syncMetaText();
-    var showRule=hasMeta && h>=170 && scale<=1.2;
-    var copyNeed=Math.ceil(titleSz*1.28+(hasMeta?metaSz*1.25+2:0)+(showRule?5:0)+copyGap+3);
+    var showSubLine=hasMeta || noticeVisible;
+    var subLineSz=noticeVisible?Math.max(metaSz,10):metaSz;
+    var showRule=showSubLine && h>=170 && scale<=1.2;
+    var copyNeed=Math.ceil(titleSz*1.28+(showSubLine?subLineSz*1.25+2:0)+(showRule?5:0)+copyGap+3);
     var posterH=Math.max(60,Math.min(h-copyNeed,Math.round(w*1.5)));
 
     el('frame').style.height=h+'px';
@@ -375,12 +377,19 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     el('railCopy').style.top=(posterH+copyGap)+'px';
     el('title').style.fontSize=titleSz+'px';
     el('meta').style.fontSize=metaSz+'px';
-    el('meta').style.display=hasMeta?'block':'none';
+    el('meta').style.display=(hasMeta && !noticeVisible)?'block':'none';
+    el('notice').style.display=noticeVisible?'block':'none';
     el('rule').style.display=showRule?'block':'none';
     el('focusRing').style.borderRadius=radius+'px';
     el('open').style.borderRadius=radius+'px';
 
     applyBadges();
+  }
+  function setNotice(msg){
+    var noticeEl=el('notice');
+    noticeVisible=!!msg;
+    noticeEl.textContent=msg||'';
+    applyLayout();
   }
   function hasValidItemId(item){
     return !!(item && item.id!=null && String(item.id).trim()!=='');
@@ -486,6 +495,7 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     artEl.onerror=null;
     artEl.removeAttribute('src');
     artEl.style.display='none';
+    noticeVisible=false;
     noticeEl.style.display='none';
     noticeEl.textContent='';
     curInfo=null;
@@ -526,7 +536,7 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
         clearPendingOpen();
       },10000);
     }
-    el('notice').style.display='none';
+    setNotice('');
     var target=(selected.type==='person' || selected.mediaType==='person')?'person':'item';
     try{
       Promise.resolve(api.open(target,selected.id)).then(function(){
@@ -535,14 +545,12 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
       },function(){
         if(myOpenToken!==openToken)return;
         clearPendingOpen();
-        el('notice').textContent='暂时无法打开';
-        el('notice').style.display='block';
+        setNotice('暂时无法打开');
       });
     }catch(e){
       if(myOpenToken!==openToken)return;
       clearPendingOpen();
-      el('notice').textContent='暂时无法打开';
-      el('notice').style.display='block';
+      setNotice('暂时无法打开');
     }
   });
   if(!api){

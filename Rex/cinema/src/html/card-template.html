@@ -56,7 +56,7 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
 <script>
 (function(){
   var DEFAULT_BG='__BG_COLOR__', DEFAULT_W=__DEFAULT_W__, DEFAULT_H=__DEFAULT_H__;
-  var api=window.RexWidget, selected=null, pending=false, pendingItemId=null, pendingTimer=null, openToken=0, hasMeta=false, curHeight=DEFAULT_H, curWidth=DEFAULT_W, curScale=1, curBaseBadgeSz=11, curInfo=null, curEpFolded=false, renderSeq=0;
+  var api=window.RexWidget, selected=null, pending=false, pendingItemId=null, pendingTimer=null, openToken=0, hasMeta=false, curHeight=DEFAULT_H, curWidth=DEFAULT_W, curScale=1, curBaseBadgeSz=11, curInfo=null, curEpFolded=false, domFocused=false, renderSeq=0;
   var coverCandidates=[], coverIdx=0, failedUrls={}, artworkExhaustedRetries=0;
   function el(id){return document.getElementById(id);}
   function clearPendingOpen(){
@@ -252,8 +252,22 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     var kind=(item.mediaType || item.type || '').toString().trim();
     return kind+':'+String(item.id).trim();
   }
+  function canOpenItem(item){
+    if(!hasValidItemId(item))return false;
+    if(!api || typeof api.open!=='function')return false;
+    if(typeof api.canOpen==='boolean')return api.canOpen;
+    if(typeof api.canOpen==='function'){
+      var target=(item.type==='person' || item.mediaType==='person')?'person':'item';
+      try{
+        return !!api.canOpen(target,item.id);
+      }catch(e){
+        return false;
+      }
+    }
+    return true;
+  }
   function syncOpenButton(btn, item){
-    if(!hasValidItemId(item)){
+    if(!canOpenItem(item)){
       btn.disabled=true;
       btn.setAttribute('disabled','');
       btn.setAttribute('aria-label','打开详情');
@@ -262,6 +276,15 @@ body{margin:0;font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino
     btn.disabled=false;
     btn.removeAttribute('disabled');
     btn.setAttribute('aria-label','打开 '+(item.title || '详情'));
+  }
+  function syncFocusState(nextState){
+    var st=(nextState && typeof nextState==='object')?nextState:(api && api.state && typeof api.state==='object'?api.state:null);
+    var hostFocused=!!(st && (st.focused || st.isFocused));
+    el('card').className=(domFocused || hostFocused)?'card is-focused':'card';
+  }
+  function handleStateChanged(nextState){
+    syncFocusState(nextState);
+    syncOpenButton(el('open'), selected);
   }
 
   function pickCoverCandidates(item){
@@ -344,6 +367,7 @@ __COVER_LIST_JS__
     el('empty').textContent=page?'暂无内容':'等待内容';
     el('title').textContent=''; metaEl.textContent=''; metaEl.className='meta';
     syncOpenButton(openEl, selected);
+    syncFocusState();
     el('card').style.backgroundColor=DEFAULT_BG;
     coverCandidates=[]; coverIdx=0; failedUrls={}; artworkExhaustedRetries=0;
     if(!selected)return;
@@ -406,10 +430,10 @@ __TITLE_MAX_H_JS__
     if(curInfo)applyBadges();
   }
   var openBtn=el('open');
-  openBtn.addEventListener('focus',function(){el('card').className='card is-focused';});
-  openBtn.addEventListener('blur',function(){el('card').className='card';});
+  openBtn.addEventListener('focus',function(){domFocused=true;syncFocusState();});
+  openBtn.addEventListener('blur',function(){domFocused=false;syncFocusState();});
   openBtn.addEventListener('click',function(){
-    if(!hasValidItemId(selected) || pending)return;
+    if(!canOpenItem(selected) || pending)return;
     var myOpenToken=++openToken;
     pending=true;
     pendingItemId=itemLockKey(selected);
@@ -442,6 +466,7 @@ __TITLE_MAX_H_JS__
   api.onContentChanged(render);
   api.onLayoutChanged(resize);
   if(typeof api.onArtworkChanged==='function')api.onArtworkChanged(refreshArtwork);
+  if(typeof api.onStateChanged==='function')api.onStateChanged(handleStateChanged);
   resize();
   render();
 })();
