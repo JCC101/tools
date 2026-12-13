@@ -595,13 +595,13 @@
   },
   {
     "id": "row-16-upcoming",
-    "title": "即将上线 · 近期定档",
+    "title": "即将上映 · 电影",
     "items": [
       {
         "name": "私人影院 (tvOS)",
         "functionId": "upcomingReleases",
         "widgetId": "jcc.private.cinema.tv",
-        "title": "即将上线 · 近期定档",
+        "title": "即将上映 · 电影",
         "id": "row-16-upcoming-card",
         "subtitle": "",
         "gridSize": [
@@ -611,8 +611,68 @@
         "params": [
           {
             "key": "media_type",
-            "value": "all"
+            "value": "movie"
           },
+          {
+            "key": "days_ahead",
+            "value": "45"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.tv.js",
+        "iconUrl": "",
+        "style": "fullWidthBackdrop",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema.tv"
+      }
+    ],
+    "isActive": true
+  },
+  {
+    "id": "row-17-upcoming-cn-drama",
+    "title": "即将开播 · 国产剧",
+    "items": [
+      {
+        "name": "私人影院 (tvOS)",
+        "functionId": "upcomingCnDrama",
+        "widgetId": "jcc.private.cinema.tv",
+        "title": "即将开播 · 国产剧",
+        "id": "row-17-upcoming-cn-drama-card",
+        "subtitle": "",
+        "gridSize": [
+          -1,
+          2
+        ],
+        "params": [
+          {
+            "key": "days_ahead",
+            "value": "45"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.tv.js",
+        "iconUrl": "",
+        "style": "fullWidthBackdrop",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema.tv"
+      }
+    ],
+    "isActive": true
+  },
+  {
+    "id": "row-18-upcoming-overseas-drama",
+    "title": "即将开播 · 外国剧",
+    "items": [
+      {
+        "name": "私人影院 (tvOS)",
+        "functionId": "upcomingOverseasDrama",
+        "widgetId": "jcc.private.cinema.tv",
+        "title": "即将开播 · 外国剧",
+        "id": "row-18-upcoming-overseas-drama-card",
+        "subtitle": "",
+        "gridSize": [
+          -1,
+          2
+        ],
+        "params": [
           {
             "key": "days_ahead",
             "value": "45"

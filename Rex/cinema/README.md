@@ -1,6 +1,6 @@
 # 私人影院 · Rex 双端首页配置包（iOS & tvOS）
 
-基于仓库内 [SKILL.md](../SKILL.md) 规范及参考首页包结构定制的个人片单方案，提供 **iOS 暗夜鎏金大卡版**（自定义 HTML 2:3 / 16:9 / 4:3 大卡，18 个区块）、**iOS 鎏金常规小卡版**（自定义 HTML 常规 3 列竖版海报卡，23 个区块：16 大分类 + 国内五大流媒体平台热榜）与 **tvOS 原生巨幕版**（大屏横卡，18 个区块）三套 `.rex` 整合包，共用同一套 TMDB + 防 403 豆瓣双源片单引擎（`v1.4.3` 起新增 `cnPlatformCharts` 国内五大平台实时热榜直连与 TMDB `with_networks` 自动兜底），零配置开箱即用，并支持固定 `.rex` 链接、远端 GitHub Raw `widgetURL` 及 `cinema.fwd` 模块订阅在线更新。
+基于仓库内 [SKILL.md](../SKILL.md) 规范及参考首页包结构定制的个人片单方案，提供 **iOS 暗夜鎏金大卡版**（自定义 HTML 2:3 / 16:9 / 4:3 大卡，20 个区块）、**iOS 鎏金常规小卡版**（自定义 HTML 常规 3 列竖版海报卡，25 个区块：18 大分类 + 国内五大流媒体平台热榜）与 **tvOS 原生巨幕版**（大屏横卡，20 个区块）三套 `.rex` 整合包，共用同一套 TMDB + 防 403 豆瓣双源片单引擎（`v1.4.3` 起新增 `cnPlatformCharts` 国内五大平台实时热榜直连与 TMDB `with_networks` 自动兜底，`v1.4.5` 将定档专区拆分为电影/国产剧/外国剧三轨并采用严格定档日期升序与无状态分片），零配置开箱即用，并支持固定 `.rex` 链接、远端 GitHub Raw `widgetURL` 及 `cinema.fwd` 模块订阅在线更新。
 
 ## 1. 目录结构
 
@@ -12,8 +12,8 @@ Rex/cinema/
 ├── src/
 │   ├── engine-core.js               # 双端共享核心引擎（近3月热门+最新+追更+高分+定档+国内5大平台热榜 + 防403豆瓣高命中 + TMDB无字剧照）
 │   ├── icon.png                     # 自定义 256×256 首页与模块图标（Rex 播放器图标）
-│   ├── layout-ios.json              # iOS 暗夜大卡首页布局（manifest v2 + HTML 模板映射，共 18 个区块；常规小卡版在其后追加 5 个国内平台热榜共 23 个区块）
-│   ├── layout-tvos.json             # tvOS 首页布局（manifest v1 + 原生巨幕横卡，共 18 个区块）
+│   ├── layout-ios.json              # iOS 暗夜大卡首页布局（manifest v2 + HTML 模板映射，共 20 个区块；常规小卡版在其后追加 5 个国内平台热榜共 25 个区块）
+│   ├── layout-tvos.json             # tvOS 首页布局（manifest v1 + 原生巨幕横卡，共 20 个区块）
 │   └── html/
 │       ├── card-template.html       # 暗夜鎏金大卡基模板（构建时生成 2:3 / 16:9 / 4:3 三比例模板）
 │       └── standard-poster.html     # 鎏金常规 3 列竖版海报卡模板（type=poster-full，供 iOS 常规小卡版使用）
@@ -21,11 +21,11 @@ Rex/cinema/
 └── dist/
     ├── cinema.fwd                   # ForwardWidget 订阅合集索引（指向远端最新 JS 与图标）
     ├── icon.png                     # 模块 256×256 自托管图标
-    ├── jcc.private.cinema.js          # iOS 独立数据模块（18 个导出函数）
-    ├── jcc.private.cinema.tv.js       # tvOS 独立数据模块（18 个导出函数）
-    ├── jcc-private-cinema-iOS.rex          # 固定链接 iOS 暗夜鎏金大卡版首页包（18 区块，内置 2:3 / 16:9 / 4:3 鎏金 HTML 卡片 + 远端 widgetURL）
-    ├── jcc-private-cinema-iOS-standard.rex # 固定链接 iOS 鎏金常规小卡版首页包（23 区块：16 精品分类 + 5 大平台热榜，内置 standard-poster.html + 远端 widgetURL）
-    └── jcc-private-cinema-tvOS.rex         # 固定链接 tvOS 原生巨幕版首页包（18 区块，内绑远端 widgetURL）
+    ├── jcc.private.cinema.js          # iOS 独立数据模块（20 个导出函数）
+    ├── jcc.private.cinema.tv.js       # tvOS 独立数据模块（20 个导出函数）
+    ├── jcc-private-cinema-iOS.rex          # 固定链接 iOS 暗夜鎏金大卡版首页包（20 区块，内置 2:3 / 16:9 / 4:3 鎏金 HTML 卡片 + 远端 widgetURL）
+    ├── jcc-private-cinema-iOS-standard.rex # 固定链接 iOS 鎏金常规小卡版首页包（25 区块：18 精品分类 + 5 大平台热榜，内置 standard-poster.html + 远端 widgetURL）
+    └── jcc-private-cinema-tvOS.rex         # 固定链接 tvOS 原生巨幕版首页包（20 区块，内绑远端 widgetURL）
 ```
 
 ## 2. 导入到 Rex 与在线更新
@@ -33,24 +33,27 @@ Rex/cinema/
 1. **导入固定整合包（无需设置任何全局参数，开箱即用）**：
    - **iPhone / iPad (iOS / iPadOS · 暗夜鎏金大卡版，HTML 2:3 / 16:9 / 4:3 鎏金大卡)**：导入 `dist/jcc-private-cinema-iOS.rex`（`manifest v2`，内置猫兔子暗夜鎏金配色 2:3 / 16:9 / 4:3 HTML 卡片模板，支持豆瓣/TMDB 评分角标、集数/全集高亮、鎏金分割线与更新/定档日期题材）：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-iOS.rex`
-   - **iPhone / iPad (iOS / iPadOS · 鎏金常规小卡版，常规 3 列竖版鎏金海报卡 · 23 区块)**：导入 `dist/jcc-private-cinema-iOS-standard.rex`（`manifest v2`，内置 `standard-poster.html` 自定义 HTML 卡片模板，保留一排 3 张常规竖版海报尺寸与猫兔子鎏金配色；在原有 18 区块基础上于首页底部追加第 17–21 排 **国内五大流媒体平台热榜**（腾讯视频、爱奇艺、优酷、芒果 TV、哔哩哔哩 · 番剧与国创），共 23 个区块；而 iOS 暗夜鎏金大卡版与 tvOS 巨幕版保持原 18 个区块不变）：
+   - **iPhone / iPad (iOS / iPadOS · 鎏金常规小卡版，常规 3 列竖版鎏金海报卡 · 25 区块)**：导入 `dist/jcc-private-cinema-iOS-standard.rex`（`manifest v2`，内置 `standard-poster.html` 自定义 HTML 卡片模板，保留一排 3 张常规竖版海报尺寸与猫兔子鎏金配色；在原有 20 区块基础上于首页底部追加第 19–23 排 **国内五大流媒体平台热榜**（腾讯视频、爱奇艺、优酷、芒果 TV、哔哩哔哩 · 番剧与国创），共 25 个区块；而 iOS 暗夜鎏金大卡版与 tvOS 巨幕版维持 20 个区块）：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-iOS-standard.rex`
-   - **双 iOS 版并存/覆盖说明**：两份 iOS 首页包均配置为 `isIndependent: false` 且前 18 个区块共用同一套区块/卡片 ID 及 `jcc.private.cinema` 模块 ID；在 Rex 客户端内先后导入时是覆盖现有首页配置还是各自并存，**有待在 iOS 实机导入确认**。
+   - **双 iOS 版并存/覆盖说明**：两份 iOS 首页包均配置为 `isIndependent: false` 且前 20 个区块共用同一套区块/卡片 ID 及 `jcc.private.cinema` 模块 ID；按官方 Rex 首页 HTML 卡片作者指南（`rex-home-widget`）说明，通过「导入首页列表」导入 `.rex` 包通常会新增一套首页并切换使用（特定宿主版本下同 ID 包是新增并存还是原地覆盖，**有待在 iOS 实机导入确认**）。
    - **Apple TV (tvOS · 原生巨幕版)**：导入 `dist/jcc-private-cinema-tvOS.rex`：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-tvOS.rex`
    - **`.fwd` 模块合集订阅**（可在模块订阅中添加，便于检查更新；合集同时列出 `jcc.private.cinema` (iOS) 与 `jcc.private.cinema.tv` (tvOS)，请仅启用/刷新匹配当前设备平台的模块）：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/cinema.fwd`
    - **仅加载数据模块**：也可直接导入 `dist/jcc.private.cinema.js` 或 `dist/jcc.private.cinema.tv.js`。
 2. **`v1.4.x` 升级与日常更新机制**：
-   - **新增板块需重导一次 `.rex`**：`v1.4.3` 新增 `cnPlatformCharts` 模块并在 `jcc-private-cinema-iOS-standard.rex` 末尾追加第 17–21 排共 5 个国内平台热榜（常规版总计 23 区块；暗夜大卡版与 tvOS 维持 18 区块，也可在 `homeBanner` 轮播或模块列表中手动选用 `cnPlatformCharts`）。需要新增首页行的常规版用户请使用上方固定 `.rex` 链接重新导入一次，并在模块管理中刷新 JS。
+   - **新增板块需重导一次 `.rex`（`v1.4.5` 必读）**：
+     - `v1.4.5` 响应 Issue #1 将定档专区拆分为「即将上映 · 电影」（`upcomingReleases` 固定传 `media_type="movie"`）、「即将开播 · 国产剧」（`upcomingCnDrama`）与「即将开播 · 外国剧」（`upcomingOverseasDrama`），模块总数增至 **20 个**（`homeBanner` 可选 **19** 大分类），三端首页布局升级为 **`20 · 25 · 20`** 区块（iOS 大卡 20 / iOS 常规 25 / tvOS 20，原 `v1.4.3` 追加的 5 个国内平台热榜顺延至常规版第 19–23 排）。
+     - **从 `v1.4.4` 及更早旧版 `.rex` 升级**：请务必在 Rex「导入首页列表」中粘贴上方对应设备的固定 `.rex` 直链**重新导入一次**（按官方指南导入会生成一套包含新排布的新版首页，切过去使用并按需移除旧首页即可）以获取第 17–18 排国产剧/外国剧定档行与第 16 排新标题「即将上映 · 电影」，并在模块管理中刷新 JS。
+     - **旧版 `.rex` 向后兼容**：若暂不重导旧 `.rex` 仅刷新 JS，`upcomingReleases` 仍保留默认 `media_type="all"`（支持 `all` / `movie` / `tv`）并自动切换为严格定档日期升序排列；同时也可在 `homeBanner` 轮播或模块列表中直接手动选用 `upcomingCnDrama` 与 `upcomingOverseasDrama`。
    - **日常 JS 引擎更新**：`.rex` 各栏目内置 `rex-scripts/` 兜底脚本并绑定了固定的 GitHub Raw `widgetURL`（同时在 `cinema.fwd` 中声明版本）。同构版本后续调整榜单或豆瓣逻辑时，可在 Rex 中尝试刷新更新（不重导 `.rex`）；其中内置脚本与远端 `widgetURL` 的实际覆盖优先级以 iOS / tvOS 宿主实机表现为准，且远端更新与 `icon.png` 加载均依赖设备可公开访问 `raw.githubusercontent.com`。
-   - **修改首页图标（`avatarData`）、栏目结构或 iOS 卡片样式时**：请直接用上方同一个固定 `.rex` 链接重新导入一次覆盖外观与布局。
+   - **修改首页图标（`avatarData`）、栏目结构或 iOS 卡片样式时**：通过「导入首页列表」粘贴 `.rex` 固定直链重新导入更新；按官方指南通常新增一套首页后切换启用并按需删除旧首页（同 ID 包是否触发原地覆盖需以真机表现为准）。
 
-## 3. 首页栏目一览（轮播 + 原生继续观看 + 16 大精品分类 + 常规版第 17–21 排国内平台热榜）
+## 3. 首页栏目一览（轮播 + 原生继续观看 + 18 大精品分类 + 常规版第 19–23 排国内平台热榜）
 
 | 顺序 | 栏目名称 | 模块 `functionName` | 说明与可调参数 |
 | :--- | :--- | :--- | :--- |
-| 顶部 | 首页轮播 · 自选分类 | `homeBanner` | 支持切换以下全部 17 个分类模块，默认 `recentTopRated`（高分口碑） |
+| 顶部 | 首页轮播 · 自选分类 | `homeBanner` | 支持切换以下全部 19 个分类模块，默认 `recentTopRated`（高分口碑）；通过 `belongTo` 按分类条件显隐 `cnPlatformCharts` 参数（`platform`/`media_type`）与定档参数（`upcoming_media_type`/`days_ahead`） |
 | 原生 | 继续观看 | — | Rex 原生观看进度行（`fullWidthWatchProgress` / `history`） |
 | 第 1 排 | 本周追更 · 正在热播 | `weeklyOnAir` | 过去7天有新集播出的热播剧与番剧；`scope`（`all` 剧集+动漫 / `drama` 仅剧集 / `anime` 仅番剧）、`min_votes` |
 | 第 2 排 | 高分口碑 · 近期必看 | `recentTopRated` | 近365天严格窗口高分电影/剧集（豆瓣+TMDB双源高分筛选，与轮播共享缓存）；`media_type`（`all`/`movie`/`tv`）、`min_votes` |
@@ -67,12 +70,14 @@ Rex/cinema/
 | 第 13 排 | 海外综艺 · 近期热门 | `overseasVarietyLatest` | 韩国/欧美/日本高口碑真人秀与访谈节目（`期` 单位）；`region`（`all`/`kr`/`western`/`jp`）、`min_votes`、`sort_mode` |
 | 第 14 排 | 儿童动画 · 近期热门 | `kidsAnimationLatest` | `min_votes`、`sort_mode` |
 | 第 15 排 | 高分经典 · 片荒必看 | `classicMasterpieces` | 严格距今 >1 年的历年高分经典电影/剧集；`media_type`、`genre`（全部/悬疑犯罪/科幻奇幻/剧情/喜剧/动画）、`daily_rotate`（`on` 每日轮换 / `off` 固定高分榜） |
-| 第 16 排 | 即将上线 · 近期定档 | `upcomingReleases` | 未来 30~90 天定档影片与剧集（按热度与临近定档时间综合排序，卡片展示 `明日上映`/`明日开播`/`MM.DD开播`，零豆瓣请求）；`media_type`、`days_ahead`（`30`/`45`/`90`） |
-| 第 17 排 *(仅 iOS 常规版)* | 腾讯视频 · 热门精选 | `cnPlatformCharts` | `platform="tencent"`, `media_type="all"`（Route A 腾讯公开热榜接口直连 + TMDB `with_networks=2007` 自动兜底，按原始榜序混排并注入豆瓣评分与集数） |
-| 第 18 排 *(仅 iOS 常规版)* | 爱奇艺 · 热门精选 | `cnPlatformCharts` | `platform="iqiyi"`, `media_type="all"`（Route A 爱奇艺热榜接口直连 + TMDB `with_networks=1330` 自动兜底） |
-| 第 19 排 *(仅 iOS 常规版)* | 优酷 · 热门精选 | `cnPlatformCharts` | `platform="youku"`, `media_type="all"`（Route A 优酷 SSR 榜单解析并过滤广告/VIP噪音 + TMDB `with_networks=1419` 自动兜底） |
-| 第 20 排 *(仅 iOS 常规版)* | 芒果 TV · 热门精选 | `cnPlatformCharts` | `platform="mgtv"`, `media_type="all"`（Route A 芒果片库热榜接口直连 + TMDB `with_networks=1631` 自动兜底） |
-| 第 21 排 *(仅 iOS 常规版)* | 哔哩哔哩 · 番剧与国创 | `cnPlatformCharts` | `platform="bilibili"`, `media_type="anime"`（Route A B站番剧 `season_type=1` 与国创 `4` 交错混排 + 后缀清洗与跨年续作校准 + TMDB `with_networks=1605` 自动兜底；模块本身亦支持 `all`/`tv`/`movie`/`variety` 切换） |
+| 第 16 排 | 即将上映 · 电影 | `upcomingReleases` | 首页布局默认传入 `media_type="movie"`，专显未来 30~90 天定档院线电影（严格按定档日期升序排列，卡片展示 `明日上映`/`MM.DD上映`，零豆瓣请求）；模块自身向后兼容 `media_type`（`all`/`movie`/`tv`）与 `days_ahead`（`30`/`45`/`90`） |
+| 第 17 排 | 即将开播 · 国产剧 | `upcomingCnDrama` | 未来 30~90 天即将定档开播或新季回归的国产剧（严格包含 `CN`/`HK`/`TW`/`MO` 及含华语合拍，排除动画，严格按定档日期升序排列，零豆瓣请求）；`days_ahead`（`30`/`45`/`90`） |
+| 第 18 排 | 即将开播 · 外国剧 | `upcomingOverseasDrama` | 未来 30~90 天即将定档开播或新季回归的海外剧集（严格排除 `CN`/`HK`/`TW`/`MO` 及合拍并剔除地区未知条目，排除动画，严格按定档日期升序排列，零豆瓣请求）；`days_ahead`（`30`/`45`/`90`） |
+| 第 19 排 *(仅 iOS 常规版)* | 腾讯视频 · 热门精选 | `cnPlatformCharts` | `platform="tencent"`, `media_type="all"`（Route A 腾讯公开热榜接口直连 + TMDB `with_networks=2007` 自动兜底，按原始榜序混排并注入豆瓣评分与集数） |
+| 第 20 排 *(仅 iOS 常规版)* | 爱奇艺 · 热门精选 | `cnPlatformCharts` | `platform="iqiyi"`, `media_type="all"`（Route A 爱奇艺热榜接口直连 + TMDB `with_networks=1330` 自动兜底） |
+| 第 21 排 *(仅 iOS 常规版)* | 优酷 · 热门精选 | `cnPlatformCharts` | `platform="youku"`, `media_type="all"`（Route A 优酷 SSR 榜单解析并过滤广告/VIP噪音 + TMDB `with_networks=1419` 自动兜底） |
+| 第 22 排 *(仅 iOS 常规版)* | 芒果 TV · 热门精选 | `cnPlatformCharts` | `platform="mgtv"`, `media_type="all"`（Route A 芒果片库热榜接口直连 + TMDB `with_networks=1631` 自动兜底） |
+| 第 23 排 *(仅 iOS 常规版)* | 哔哩哔哩 · 番剧与国创 | `cnPlatformCharts` | `platform="bilibili"`, `media_type="anime"`（Route A B站番剧 `season_type=1` 与国创 `4` 交错混排 + 后缀清洗与跨年续作校准 + TMDB `with_networks=1605` 自动兜底；模块本身亦支持 `all`/`tv`/`movie`/`variety` 切换） |
 
 ## 4. 本地修改、构建与验证（支持 `--base-url` 镜像构建）
 
@@ -91,6 +96,12 @@ node --check Rex/cinema/dist/jcc.private.cinema.tv.js
 python3 -BO Rex/cinema/build.py --base-url https://mirror.example.com/rex/dist --out-dir /tmp/rex-mirror
 REX_DIST_DIR=/tmp/rex-mirror REX_BASE_URL=https://mirror.example.com/rex/dist node Rex/cinema/test-cinema.js
 ```
+
+### `v1.4.5` 定档栏目拆分、严格按定档日期升序与无状态分片（Issue #1）
+- **定档三轨拆分与 `20 · 25 · 20` 全端布局（20 模块 / 19 轮播分类）**：解决 GitHub Issue #1 反馈的「即将上线」混合排序倒挂与华语/海外剧集混杂问题。将原第 16 排定档专区拆分为「即将上映 · 电影」（`upcomingReleases` 布局传入 `media_type="movie"`）、「即将开播 · 国产剧」（新增 `upcomingCnDrama`）与「即将开播 · 外国剧」（新增 `upcomingOverseasDrama`），三端总区块数升级为 **iOS 暗夜大卡 20 区块 / iOS 常规版 25 区块 / tvOS 巨幕版 20 区块**；`upcomingReleases` 在 `WidgetMetadata` 中仍保持 `media_type="all"` 默认值（支持 `all`/`movie`/`tv`）以全面兼容旧版 `.rex` 包与独立调用。
+- **华语（`CN/HK/TW/MO`）vs 海外严格二分与动画/未知地区治理**：`classifyUpcomingDramaRegion` 按「详情 `origin_country` → 详情 `production_countries` → 全球 Discover `origin_country` → 定向 Discover `origin_country`」优先级判定地区（不依赖 Discover 阶段预丢弃，即使 Discover 与详情地区冲突也能在详查后纠偏归入正确栏目）；`upcomingCnDrama` 同时融合 `with_origin_country: "CN|HK|TW|MO"` 定向双轨与全球双轨，归入任意包含 `CN`/`HK`/`TW`/`MO` 的剧集（含中港台及中外合拍），`upcomingOverseasDrama` 仅保留地区非空且完全不含 `CN`/`HK`/`TW`/`MO` 的海外剧集（含未标地区 `unknown` 条目均在两个拆分栏目中被剔除，仅在向后兼容的 `upcomingReleases` 中保留）。两个拆分剧集栏目除上行传参外还在本地二次过滤排除 `genre=16` 动画，而 `upcomingReleases` 保留动画兼容性。
+- **固定候选题池全量精查与严格定档日期升序**：废除旧版早停截断与热度权重混排。纯电影或纯剧集 `upcomingReleases` 精查与输出上限均为 **32 条**（最多 2 页 × 16 条）；拆分剧集 `upcomingCnDrama` 与 `upcomingOverseasDrama` 主池配额 **32 条** 并固定追加 **8 条**反向地区纠错核验槽（单次最多精查 **40 条**，最终截断输出上限 **32 条** / 最多 2 页）；混合 `media_type="all"` 精查与输出上限均为 **40 条**（最多 3 页，按 10 电影 + 10 新剧 + 20 回归剧配额分配并自动顺次补位）；超页（含超大整数 `page > 500`）直接返回 `[]` 且 **0 HTTP 请求**。全量精查所有入选候选后，**严格按定档日期升序**排列（同日依次按 `popularity` 降序 → `movie` 先于 `tv` → TMDB 数字 `id` 升序决胜）；详情明确改期出窗或已存在明确常规续播/S0/有效集号排期证据的条目直接淘汰，严禁回退使用 Discover 陈旧日期。
+- **`upcoming:v2` 无状态池缓存、完整性契约与 `homeBanner` 白名单透传**：定档缓存键去除了 `page` 维度（`upcoming:v2:<regionMode>:<mediaType>:d<daysAhead>:<today>`）。同一北京时间日期、相同且完整成功的 TMDB 上游响应下，不同 VM、乱序先翻第 2 页或并发冷启动均产出确定性、零重复、日期严格单调非降的分片；若 Discover 或详情发生局部失败，直接抛出可重试错误且不写入池或 Discover 缓存，杜绝不完整候选池恢复后产生跨页重复（若 TMDB 在两次请求间实际改档或变更上游榜序，无状态分页不提供绝对服务端快照锁定）。三定档栏目统一维持 `Tier 5` 后台优先级（被 `homeBanner` 选中时动态提权至 `Tier 0`）与零豆瓣请求（`warmDoubanPoolForCategory` 跳过）。`homeBanner` 新增带 `belongTo` 条件显隐的 `upcoming_media_type`（仅 `upcomingReleases`）与 `days_ahead`（仅 3 个定档栏目），并通过按分类白名单映射参数防止跨分类污染；旧版 `.rex` 用户需通过「导入首页列表」重新导入新版 `.rex` 以获取新增第 17–18 排。
 
 ### `v1.4.4` 官方 Rex 协议对齐与全面加固
 - **官方 Rex HTTP 协议与并发限流对齐**：`doubanRequestRaw` / `platformRequestRaw` 统一兼容官方 `Widget.http.request`（3–40s 秒级 `timeout`、`decodable: false`）、`statusCode` 与非 2xx 抛错状态码提取；对齐 IMDb POST 请求 3s/3.5s 等待预算（避免慢 HTTP 404 提前超时误触 30 分钟熔断）并修好真实宿主下豆瓣 403/429 限流退避；`CN_PLATFORM_SEM` 泄漏上限升至 30s 防止慢请求突破 3 并发；仅当平台主通道（含条目标题检索）与 TMDB 兜底全部失败时才向上抛出错误并写日志，局部成功或平台合法返回空榜时仍宽容返回结果。
@@ -144,7 +155,7 @@ REX_DIST_DIR=/tmp/rex-mirror REX_BASE_URL=https://mirror.example.com/rex/dist no
 - **tvOS 回退包 (`v1.2.5`)**：`https://raw.githubusercontent.com/JCC101/tools/backup/v1.2.5/Rex/cinema/dist/jcc-private-cinema-tvOS.rex`
 
 ### 回退操作注意与 Git 回退
-- **Rex 覆盖注意**：所有版本共用模块 ID（`jcc.private.cinema` / `jcc.private.cinema.tv`）；回退前请先暂停或移除指向 `main` 的 `cinema.fwd` 模块订阅（防止同 ID 模块被自动刷回 `v1.4.4`），再用上方对应链接重新导入覆盖原首页，刷新模块并在完全重启 Rex 后确认模块版本号已切回目标版本（`1.3.2` 或 `1.2.5`）。
+- **Rex 导入注意**：所有版本共用模块 ID（`jcc.private.cinema` / `jcc.private.cinema.tv`）；回退前请先暂停或移除指向 `main` 的 `cinema.fwd` 模块订阅（防止同 ID 模块被自动刷回 `v1.4.5`），再用上方对应链接通过「导入首页列表」导入目标版本（按官方指南通常新增一套目标版本的首页，切换过去并按需删除较高版本首页；同 ID 包实际新增或覆盖行为需以真机为准），刷新模块并在完全重启 Rex 后确认模块版本号已切回目标版本（`1.3.2` 或 `1.2.5`）。
 - **Git 仓库一键回退**：
   - 撤销 `main` 上的单次发布提交：`git revert <commit-sha>`
   - 或直接检出历史标签源码：`git checkout v1.3.2`（或 `git checkout v1.2.5`）

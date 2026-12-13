@@ -1,20 +1,20 @@
-// 私人影院数据模块 (jcc.private.cinema) v1.4.4 · iOS 暗夜极简版
+// 私人影院数据模块 (jcc.private.cinema) v1.4.5 · iOS 暗夜极简版
 // 作者：JCC101
 
 WidgetMetadata = {
   "id": "jcc.private.cinema",
   "title": "私人影院 (iOS)",
-  "description": "作者：JCC101｜v1.4.4 iOS 暗夜极简版：16大精品分类 + 国内五大流媒体平台热榜 + 全局防403豆瓣高命中引擎",
+  "description": "作者：JCC101｜v1.4.5 iOS 暗夜极简版：18大精品分类 + 国内五大流媒体平台热榜 + 全局防403豆瓣高命中引擎",
   "author": "JCC101",
   "site": "https://www.themoviedb.org",
   "icon": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/icon.png",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "requiredVersion": "0.0.1",
   "modules": [
     {
       "id": "homeBanner",
       "title": "首页轮播 · 自选分类",
-      "description": "自由选择 17 大片单栏目中的任意一个作为首页顶部轮播图",
+      "description": "自由选择 19 大片单栏目中的任意一个作为首页顶部轮播图",
       "requiresWebView": false,
       "cacheDuration": 600,
       "functionName": "homeBanner",
@@ -88,6 +88,14 @@ WidgetMetadata = {
             {
               "title": "即将上线 · 近期定档",
               "value": "upcomingReleases"
+            },
+            {
+              "title": "即将开播 · 国产剧",
+              "value": "upcomingCnDrama"
+            },
+            {
+              "title": "即将开播 · 外国剧",
+              "value": "upcomingOverseasDrama"
             },
             {
               "title": "国内流媒体 · 平台热榜",
@@ -165,6 +173,60 @@ WidgetMetadata = {
             {
               "title": "综艺",
               "value": "variety"
+            }
+          ]
+        },
+        {
+          "name": "upcoming_media_type",
+          "title": "定档类型",
+          "type": "enumeration",
+          "value": "all",
+          "belongTo": {
+            "paramName": "category",
+            "value": [
+              "upcomingReleases"
+            ]
+          },
+          "enumOptions": [
+            {
+              "title": "电影 + 剧集（默认）",
+              "value": "all"
+            },
+            {
+              "title": "即将上映电影",
+              "value": "movie"
+            },
+            {
+              "title": "即将开播/回归剧集",
+              "value": "tv"
+            }
+          ]
+        },
+        {
+          "name": "days_ahead",
+          "title": "定档窗口",
+          "type": "enumeration",
+          "value": "45",
+          "belongTo": {
+            "paramName": "category",
+            "value": [
+              "upcomingReleases",
+              "upcomingCnDrama",
+              "upcomingOverseasDrama"
+            ]
+          },
+          "enumOptions": [
+            {
+              "title": "未来 30 天",
+              "value": "30"
+            },
+            {
+              "title": "未来 45 天（推荐）",
+              "value": "45"
+            },
+            {
+              "title": "未来 90 天",
+              "value": "90"
             }
           ]
         }
@@ -914,7 +976,7 @@ WidgetMetadata = {
     {
       "id": "upcomingReleases",
       "title": "即将上线 · 近期定档",
-      "description": "未来 30~90 天即将上映的电影与定档开播/回归剧集（按热度与临近定档时间综合排序）",
+      "description": "未来 30~90 天即将上映的电影与定档开播/回归剧集（严格按定档日期升序排列，支持 media_type=all/movie/tv 向后兼容）",
       "requiresWebView": false,
       "cacheDuration": 1800,
       "functionName": "upcomingReleases",
@@ -943,6 +1005,76 @@ WidgetMetadata = {
               "value": "tv"
             }
           ]
+        },
+        {
+          "name": "days_ahead",
+          "title": "定档窗口",
+          "type": "enumeration",
+          "value": "45",
+          "enumOptions": [
+            {
+              "title": "未来 30 天",
+              "value": "30"
+            },
+            {
+              "title": "未来 45 天（推荐）",
+              "value": "45"
+            },
+            {
+              "title": "未来 90 天",
+              "value": "90"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upcomingCnDrama",
+      "title": "即将开播 · 国产剧",
+      "description": "未来 30~90 天即将定档开播或新季回归的国产剧（含中国大陆及港澳台与合拍，按定档日期升序）",
+      "requiresWebView": false,
+      "cacheDuration": 1800,
+      "functionName": "upcomingCnDrama",
+      "params": [
+        {
+          "name": "page",
+          "title": "页码",
+          "type": "page"
+        },
+        {
+          "name": "days_ahead",
+          "title": "定档窗口",
+          "type": "enumeration",
+          "value": "45",
+          "enumOptions": [
+            {
+              "title": "未来 30 天",
+              "value": "30"
+            },
+            {
+              "title": "未来 45 天（推荐）",
+              "value": "45"
+            },
+            {
+              "title": "未来 90 天",
+              "value": "90"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upcomingOverseasDrama",
+      "title": "即将开播 · 外国剧",
+      "description": "未来 30~90 天即将定档开播或新季回归的海外剧集（排除华语及合拍地区，按定档日期升序）",
+      "requiresWebView": false,
+      "cacheDuration": 1800,
+      "functionName": "upcomingOverseasDrama",
+      "params": [
+        {
+          "name": "page",
+          "title": "页码",
+          "type": "page"
         },
         {
           "name": "days_ahead",
@@ -1079,6 +1211,7 @@ const DOUBAN_ITEM_CACHE = new Map();
 const DOUBAN_POOL_INDEX = new Map();
 const DOUBAN_BATCH_LOADED = new Map();
 const CATEGORY_CACHE = new Map();
+const UPCOMING_DISCOVER_CACHE = new Map();
 const CATEGORY_PAGE_SEEN = new Map();
 const PERSIST_PAGE_SEEN_SAVE_CHAINS = new Map();
 const IN_FLIGHT = new Map();
@@ -1103,7 +1236,6 @@ const CATEGORY_PRIORITY_TIER = {
   jpKrDrama: 2,
   cnDrama: 3,
   cnMovie: 3,
-  upcoming: 3,
   hkTw: 4,
   overseasAnime: 4,
   cnAnime: 4,
@@ -1112,6 +1244,9 @@ const CATEGORY_PRIORITY_TIER = {
   overseasVariety: 5,
   kidsAnimation: 5,
   classicMasterpieces: 5,
+  upcoming: 5,
+  upcomingCnDrama: 5,
+  upcomingOverseasDrama: 5,
   cnPlatformCharts: 5
 };
 function resolveCategoryTier(catKey, opts) {
@@ -1663,6 +1798,16 @@ function parseSafePage(val) {
   return (Number.isSafeInteger(n) && n >= 1 && n <= 500) ? n : 1;
 }
 
+function parseUpcomingPage(val) {
+  const raw = val == null ? "" : String(val).trim();
+  if (!/^\d+$/.test(raw)) return 1;
+  const trimmed = raw.replace(/^0+/, "");
+  if (!trimmed) return 1;
+  if (trimmed.length > 3) return 501;
+  const n = parseInt(trimmed, 10);
+  return n > 500 ? 501 : n;
+}
+
 function parseSafeMinVotes(val, defaultVal) {
   if (val == null) return defaultVal;
   const raw = String(val).trim();
@@ -1693,6 +1838,37 @@ function normalizeValidISODate(val) {
   if (typeof val !== "string") return "";
   const iso = val.slice(0, 10);
   return isValidISODate(iso) ? iso : "";
+}
+
+const UPCOMING_CN_REGIONS = new Set(["CN", "HK", "TW", "MO"]);
+
+function normalizeCountryCodes(list) {
+  if (!Array.isArray(list) || list.length === 0) return [];
+  const out = [];
+  const seen = new Set();
+  for (let i = 0; i < list.length; i++) {
+    const raw = list[i];
+    if (typeof raw !== "string") continue;
+    const code = raw.trim().toUpperCase();
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    out.push(code);
+  }
+  return out;
+}
+
+function classifyUpcomingDramaRegion(rawItem, detailInfo, overrideDiscOrigins) {
+  const detOrigin = normalizeCountryCodes(detailInfo && detailInfo.originCountries);
+  const detProd = normalizeCountryCodes(detailInfo && detailInfo.productionCountries);
+  const rawOrigin = Array.isArray(overrideDiscOrigins)
+    ? normalizeCountryCodes(overrideDiscOrigins)
+    : normalizeCountryCodes(rawItem && rawItem.origin_country);
+  const codes = detOrigin.length > 0 ? detOrigin : (detProd.length > 0 ? detProd : rawOrigin);
+  if (codes.length === 0) return "unknown";
+  for (let i = 0; i < codes.length; i++) {
+    if (UPCOMING_CN_REGIONS.has(codes[i])) return "cn";
+  }
+  return "overseas";
 }
 
 function safeRatingNum(val) {
@@ -2078,9 +2254,12 @@ async function fetchDiscoverTracked(mediaType, queryParams, priority, tag) {
   const prio = (typeof prioVal === "number" && isFinite(prioVal)) ? prioVal : 0;
   const resp = await tmdbGetSafe(endpoint, queryParams, 4200, prio, tag);
   if (!resp || !Array.isArray(resp.results)) {
-    return { ok: false, results: [] };
+    return { ok: false, results: [], totalPages: 0 };
   }
-  return { ok: true, results: resp.results };
+  const totalPages = (typeof resp.total_pages === "number" && isFinite(resp.total_pages) && resp.total_pages >= 0)
+    ? Math.floor(resp.total_pages)
+    : null;
+  return { ok: true, results: resp.results, totalPages: totalPages };
 }
 
 async function fetchDiscover(mediaType, queryParams, priority) {
@@ -2766,6 +2945,8 @@ async function warmDoubanPoolForCategory(catKey, region, warmPriority, childFlig
       );
       break;
     case "upcoming":
+    case "upcomingCnDrama":
+    case "upcomingOverseasDrama":
       break;
     case "overseasMovie":
       tasks.push(
@@ -5048,9 +5229,33 @@ async function fetchTvDetailInfo(tvId, opts) {
       }
     }
 
+    const genreIds = Array.isArray(d.genres)
+      ? d.genres.map((g) => (g && typeof g.id === "number" && isFinite(g.id) && g.id > 0) ? Math.floor(g.id) : 0).filter(Boolean)
+      : [];
+    const hasEpScheduleField = (ep) => !!(
+      ep &&
+      (
+        normalizeValidISODate(ep.air_date) ||
+        (Number.isInteger(ep.season_number) && ep.season_number >= 0) ||
+        (Number.isInteger(ep.episode_number) && ep.episode_number > 0)
+      )
+    );
+    const hasAnySeasonAir = Array.isArray(d.seasons) && d.seasons.some((s) => s && !!normalizeValidISODate(s.air_date));
+    const hasDetailScheduleEvidence = !!(
+      firstAirDate ||
+      upcomingPremiereDate ||
+      hasEpScheduleField(nextEp) ||
+      hasEpScheduleField(lastEp) ||
+      hasAnySeasonAir
+    );
+
     const info = {
       imdbId: imdbId,
       isCN: isCN,
+      originCountries: normalizeCountryCodes(originCountries),
+      productionCountries: normalizeCountryCodes(prodCountries),
+      genreIds: genreIds,
+      hasDetailScheduleEvidence: hasDetailScheduleEvidence,
       isCanceled: status === "Canceled",
       networkIds: Array.isArray(d.networks)
         ? d.networks.map((n) => (n && n.id != null ? String(n.id) : "")).filter(Boolean)
@@ -7172,319 +7377,415 @@ async function queryClassicMasterpieces(options) {
 // 即将上线 · 近期定档（纯 TMDB 预告片单，零豆瓣开销）
 // ==============================================================================
 async function queryUpcomingReleases(options) {
-  const catTier = resolveCategoryTier("upcoming", options);
-  const mediaType = parseSafeEnum(options && options.mediaType, ["all", "movie", "tv"], "all");
+  const regionMode = parseSafeEnum(options && options.regionMode, ["all", "cn", "overseas"], "all");
+  const mediaType = regionMode === "all"
+    ? parseSafeEnum(options && options.mediaType, ["all", "movie", "tv"], "all")
+    : "tv";
+  const tvWithoutGenres = regionMode === "all"
+    ? "10763,10766,10764,10767"
+    : "16,10764,10767,10766,10763";
+  const catKey = regionMode === "cn"
+    ? "upcomingCnDrama"
+    : (regionMode === "overseas" ? "upcomingOverseasDrama" : "upcoming");
+  const catTier = resolveCategoryTier(catKey, options);
   const daysRaw = options && options.daysAhead ? String(options.daysAhead).trim() : "45";
   const daysAhead = (daysRaw === "30" || daysRaw === "45" || daysRaw === "90") ? parseInt(daysRaw, 10) : 45;
-  const page = parseSafePage(options && options.page);
-  const today = todayISO();
-  const seenKey = `upcoming:upcomingReleases:${mediaType}:d${daysAhead}`;
-  const flightKey = `${seenKey}:${today}:p${page}`;
+  const page = parseUpcomingPage(options && options.page);
+  const isMixed = mediaType === "all";
+  const maxItems = isMixed ? 40 : 32;
+  const maxPages = Math.ceil(maxItems / 16);
+  if (page > maxPages) return [];
 
-  const catCached = CATEGORY_CACHE.get(flightKey);
+  const today = todayISO();
+  const yest = shiftDateISO(today, -1);
+  const tomorrow = shiftDateISO(today, 1);
+  const futureEnd = shiftDateISO(today, daysAhead);
+  const poolFlightKey = `upcoming:v2:${regionMode}:${mediaType}:d${daysAhead}:${today}`;
+
+  const catCached = CATEGORY_CACHE.get(poolFlightKey);
   if (catCached && (Date.now() - catCached.ts) < (catCached.ttl || CATEGORY_TTL_MS)) {
-    return catCached.value;
+    return catCached.value.slice((page - 1) * 16, page * 16);
   }
 
-  const flightState = acquireCategoryFlight(flightKey, catTier);
-  return dedupeFlight(flightKey, async () => {
+  const flightState = acquireCategoryFlight(poolFlightKey, catTier);
+  const flightOutcome = await dedupeFlight(poolFlightKey, async () => {
     try {
-    const isMixed = mediaType === "all";
-    const yest = yesterdayISO();
-    const tomorrow = tomorrowISO();
-    const futureEnd = beijingDateShifted(daysAhead);
-    const wantMovie = (mediaType === "all" || mediaType === "movie");
-    const wantTv = (mediaType === "all" || mediaType === "tv");
+      const wantMovie = (mediaType === "all" || mediaType === "movie");
+      const wantTv = (mediaType === "all" || mediaType === "tv");
+      const pendingTrackCacheWrites = [];
 
-    const tasks = [];
-    if (wantMovie) {
-      tasks.push(
-        fetchDiscoverTracked("movie", {
-          language: "zh-CN",
-          include_adult: false,
-          page: page,
-          sort_by: "popularity.desc",
-          "primary_release_date.gte": tomorrow,
-          "primary_release_date.lte": futureEnd
-        }, () => flightState.tier, flightState.discTag).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "movie", raw: x, isBrandNew: false })) }))
-      );
-    }
-    if (wantTv) {
-      tasks.push(
-        fetchDiscoverTracked("tv", {
-          language: "zh-CN",
-          include_adult: false,
-          page: page,
-          sort_by: "popularity.desc",
-          without_genres: "10763,10766,10764,10767",
-          "first_air_date.gte": tomorrow,
-          "first_air_date.lte": futureEnd
-        }, () => flightState.tier, flightState.discTag).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x, isBrandNew: true })) })),
-        fetchDiscoverTracked("tv", {
-          language: "zh-CN",
-          include_adult: false,
-          page: page,
-          sort_by: "popularity.desc",
-          without_genres: "10763,10766,10764,10767",
-          "air_date.gte": tomorrow,
-          "air_date.lte": futureEnd
-        }, () => flightState.tier, flightState.discTag).then((r) => ({ ok: r.ok, list: r.results.map((x) => ({ mediaType: "tv", raw: x, isBrandNew: false })) }))
-      );
-    }
-
-    const outcomes = await Promise.all(tasks);
-    const hadDiscoverFailure = outcomes.some((o) => !o || !o.ok);
-
-    await waitForEarlierPages(seenKey, page);
-    const seqBeforeFilter = getMaxLowerPageSeq(seenKey, page);
-    const priorIds = getPriorSeenIds(seenKey, page);
-    const seen = new Set();
-    const movieEntries = [];
-    const tvBrandNew = [];
-    const tvReturning = [];
-    for (const o of outcomes) {
-      for (const entry of (o && o.list) || []) {
-        const it = entry && entry.raw;
-        if (!it || !it.id || !(it.poster_path || it.backdrop_path)) continue;
-        const uid = `${entry.mediaType}:${it.id}`;
-        if (priorIds.has(uid) || seen.has(uid)) continue;
-        if (entry.mediaType === "movie") {
-          const mvDate = normalizeValidISODate(it.release_date);
-          if (!mvDate || mvDate < tomorrow || mvDate > futureEnd) continue;
-          seen.add(uid);
-          movieEntries.push(entry);
-        } else {
-          const fa = normalizeValidISODate(it.first_air_date);
-          const brandNew = !!(entry.isBrandNew || (fa && fa >= tomorrow && fa <= futureEnd));
-          seen.add(uid);
-          if (brandNew) tvBrandNew.push({ mediaType: "tv", raw: it, isBrandNew: true });
-          else tvReturning.push({ mediaType: "tv", raw: it, isBrandNew: false });
+      const fetchDiscoverTrack = async (trackMediaType, baseQuery, isBrandNew, fromCnTrack) => {
+        const trackKind = trackMediaType === "movie" ? "mv" : (isBrandNew ? "bn" : "ret");
+        const trackOrigin = baseQuery.with_origin_country || "global";
+        const discCacheKey = `updisc:${trackMediaType}:${trackKind}:${today}:${tomorrow}:${futureEnd}:${baseQuery.without_genres || ""}:${trackOrigin}`;
+        const cachedTrack = cacheGet(UPCOMING_DISCOVER_CACHE, discCacheKey);
+        if (cachedTrack.hit && cachedTrack.value) {
+          return {
+            mediaType: trackMediaType,
+            isBrandNew,
+            fromCnTrack: !!fromCnTrack,
+            list: cachedTrack.value.slice(),
+            anyOk: true,
+            hadFailure: false
+          };
         }
-      }
-    }
-
-    movieEntries.sort((a, b) => Number(b.raw.popularity || 0) - Number(a.raw.popularity || 0));
-    tvBrandNew.sort((a, b) => Number(b.raw.popularity || 0) - Number(a.raw.popularity || 0));
-    tvReturning.sort((a, b) => Number(b.raw.popularity || 0) - Number(a.raw.popularity || 0));
-
-    let mvIdx = 0;
-    let bnIdx = 0;
-    let retIdx = 0;
-    const pickedEntries = [];
-    const pullFrom = (arr, getIdx, setIdx, limit) => {
-      let taken = 0;
-      let idx = getIdx();
-      while (idx < arr.length && taken < limit) {
-        pickedEntries.push(arr[idx]);
-        idx++;
-        taken++;
-      }
-      setIdx(idx);
-      return taken;
-    };
-
-    if (isMixed) {
-      pullFrom(movieEntries, () => mvIdx, (v) => { mvIdx = v; }, 10);
-      pullFrom(tvBrandNew, () => bnIdx, (v) => { bnIdx = v; }, 8);
-      pullFrom(tvReturning, () => retIdx, (v) => { retIdx = v; }, 6);
-      if (pickedEntries.length < 24) {
-        pullFrom(tvBrandNew, () => bnIdx, (v) => { bnIdx = v; }, 24 - pickedEntries.length);
-      }
-      if (pickedEntries.length < 24) {
-        pullFrom(tvReturning, () => retIdx, (v) => { retIdx = v; }, 24 - pickedEntries.length);
-      }
-      if (pickedEntries.length < 24) {
-        pullFrom(movieEntries, () => mvIdx, (v) => { mvIdx = v; }, 24 - pickedEntries.length);
-      }
-    } else if (wantTv) {
-      pullFrom(tvBrandNew, () => bnIdx, (v) => { bnIdx = v; }, 12);
-      pullFrom(tvReturning, () => retIdx, (v) => { retIdx = v; }, 12);
-      if (pickedEntries.length < 24) {
-        pullFrom(tvBrandNew, () => bnIdx, (v) => { bnIdx = v; }, 24 - pickedEntries.length);
-      }
-      if (pickedEntries.length < 24) {
-        pullFrom(tvReturning, () => retIdx, (v) => { retIdx = v; }, 24 - pickedEntries.length);
-      }
-    } else {
-      pullFrom(movieEntries, () => mvIdx, (v) => { mvIdx = v; }, 24);
-    }
-
-    const detailConc = flightState.tier === 0 ? 8 : 4;
-    const qualified = [];
-    let qualifiedTvCount = 0;
-    let qualifiedReturningTvCount = 0;
-    let hadNullDetail = false;
-    let inspectedCount = 0;
-
-    const qualifyUpcomingBatch = async (entries) => {
-      if (!entries.length) return;
-      const baseIdx = inspectedCount;
-      inspectedCount += entries.length;
-      const batchCands = entries.map((entry) => {
-        const mt = entry.mediaType;
-        const it = entry.raw;
+        const discFlightKey = `f_${discCacheKey}`;
+        registerFlightCaller(discFlightKey, () => flightState.tier, TMDB_GATE, flightState.childFlights);
+        const fetched = await dedupeFlight(discFlightKey, async () => {
+          const list = [];
+          let trackAnyOk = false;
+          let trackHadFailure = false;
+          const r1 = await fetchDiscoverTracked(
+            trackMediaType,
+            Object.assign({}, baseQuery, { page: 1 }),
+            () => readFlightPriority(discFlightKey, flightState.tier),
+            discFlightKey
+          );
+          if (!r1 || !r1.ok) {
+            trackHadFailure = true;
+            return { list, anyOk: false, hadFailure: true, fresh: false };
+          }
+          trackAnyOk = true;
+          for (let i = 0; i < r1.results.length; i++) list.push(r1.results[i]);
+          if (r1.results.length > 0 && (r1.totalPages === null || r1.totalPages >= 2)) {
+            const r2 = await fetchDiscoverTracked(
+              trackMediaType,
+              Object.assign({}, baseQuery, { page: 2 }),
+              () => readFlightPriority(discFlightKey, flightState.tier),
+              discFlightKey
+            );
+            if (!r2 || !r2.ok) {
+              trackHadFailure = true;
+            } else {
+              for (let i = 0; i < r2.results.length; i++) list.push(r2.results[i]);
+            }
+          }
+          return { list, anyOk: trackAnyOk, hadFailure: trackHadFailure, fresh: !trackHadFailure };
+        });
+        if (fetched && fetched.fresh && Array.isArray(fetched.list)) {
+          pendingTrackCacheWrites.push({ key: discCacheKey, list: fetched.list });
+        }
         return {
-          raw: it,
-          mediaType: mt,
-          isBrandNew: !!entry.isBrandNew,
-          title: mt === "tv" ? (it.name || it.original_name || "") : (it.title || it.original_title || ""),
-          orig: mt === "tv" ? (it.original_name || "") : (it.original_title || ""),
-          prePop: Number(it.popularity || 0)
+          mediaType: trackMediaType,
+          isBrandNew,
+          fromCnTrack: !!fromCnTrack,
+          list: fetched ? fetched.list : [],
+          anyOk: !!(fetched && fetched.anyOk),
+          hadFailure: !fetched || !!fetched.hadFailure
         };
-      });
-      const batchDets = await mapWithConcurrency(batchCands, detailConc, (c, idx) => {
-        const getDetPrio = () => 10 + flightState.tier * 10 + Math.floor((baseIdx + idx) / detailConc);
-        return c.mediaType === "tv"
-          ? fetchTvDetailInfo(c.raw.id, { priority: getDetPrio, skipSeasonScan: true, childFlights: flightState.childFlights })
-          : fetchMovieDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights });
-      });
-      for (let i = 0; i < batchCands.length; i++) {
-        const c = batchCands[i];
-        const det = batchDets[i];
-        if (!det) {
-          hadNullDetail = true;
-          continue;
-        }
-        let upDate = "";
-        if (c.mediaType === "movie") {
-          const rel = normalizeValidISODate(det.releaseDate || c.raw.release_date);
-          if (rel && rel >= tomorrow && rel <= futureEnd) upDate = rel;
+      };
+
+      const tasks = [];
+      if (wantMovie) {
+        tasks.push(
+          fetchDiscoverTrack("movie", {
+            language: "zh-CN",
+            include_adult: false,
+            sort_by: "popularity.desc",
+            "primary_release_date.gte": tomorrow,
+            "primary_release_date.lte": futureEnd
+          }, false, false)
+        );
+      }
+      if (wantTv) {
+        const makeTvBrandNewQuery = (withOrigin) => {
+          const q = {
+            language: "zh-CN",
+            include_adult: false,
+            sort_by: "popularity.desc",
+            without_genres: tvWithoutGenres,
+            "first_air_date.gte": tomorrow,
+            "first_air_date.lte": futureEnd
+          };
+          if (withOrigin) q.with_origin_country = withOrigin;
+          return q;
+        };
+        const makeTvReturningQuery = (withOrigin) => {
+          const q = {
+            language: "zh-CN",
+            include_adult: false,
+            sort_by: "popularity.desc",
+            without_genres: tvWithoutGenres,
+            "air_date.gte": tomorrow,
+            "air_date.lte": futureEnd
+          };
+          if (withOrigin) q.with_origin_country = withOrigin;
+          return q;
+        };
+        if (regionMode === "cn") {
+          tasks.push(
+            fetchDiscoverTrack("tv", makeTvBrandNewQuery("CN|HK|TW|MO"), true, true),
+            fetchDiscoverTrack("tv", makeTvReturningQuery("CN|HK|TW|MO"), false, true),
+            fetchDiscoverTrack("tv", makeTvBrandNewQuery(""), true, false),
+            fetchDiscoverTrack("tv", makeTvReturningQuery(""), false, false)
+          );
         } else {
-          if (det.isCanceled) continue;
-          const firstAir = normalizeValidISODate(det.firstAirDate || c.raw.first_air_date);
-          if (firstAir && firstAir >= tomorrow && firstAir <= futureEnd) {
-            upDate = firstAir;
-          } else if (det.upcomingPremiereDate && det.upcomingPremiereDate >= tomorrow && det.upcomingPremiereDate <= futureEnd) {
-            upDate = det.upcomingPremiereDate;
+          tasks.push(
+            fetchDiscoverTrack("tv", makeTvBrandNewQuery(""), true, false),
+            fetchDiscoverTrack("tv", makeTvReturningQuery(""), false, false)
+          );
+        }
+      }
+
+      const outcomes = await Promise.all(tasks);
+      const anyListOk = outcomes.some((o) => o && o.anyOk);
+      const hadDiscoverFailure = outcomes.some((o) => !o || o.hadFailure);
+
+      const mergeUniqueCodes = (target, codes) => {
+        for (let i = 0; i < codes.length; i++) {
+          if (target.indexOf(codes[i]) === -1) target.push(codes[i]);
+        }
+      };
+      const mergedByUid = new Map();
+      for (const o of outcomes) {
+        if (!o || !Array.isArray(o.list)) continue;
+        for (const it of o.list) {
+          const numId = Number(it && it.id);
+          if (!it || it.id === null || it.id === undefined || it.id === "" || !Number.isFinite(numId) || numId <= 0) continue;
+          const title = o.mediaType === "tv"
+            ? String(it.name || it.original_name || "").trim()
+            : String(it.title || it.original_title || "").trim();
+          if (!title) continue;
+          if (!(it.poster_path || it.backdrop_path)) continue;
+          const rawOrigins = o.mediaType === "tv" ? normalizeCountryCodes(it.origin_country) : [];
+          const rawGenreIds = (o.mediaType === "tv" && Array.isArray(it.genre_ids))
+            ? it.genre_ids.map((gid) => (typeof gid === "number" && isFinite(gid) && gid > 0) ? Math.floor(gid) : 0).filter(Boolean)
+            : [];
+          const uid = `${o.mediaType}:${numId}`;
+          const pop = Number.isFinite(Number(it.popularity)) ? Number(it.popularity) : 0;
+          const fa = o.mediaType === "tv" ? normalizeValidISODate(it.first_air_date) : "";
+          const entryIsBrandNew = o.mediaType === "tv" && !!(o.isBrandNew || (fa && fa >= tomorrow && fa <= futureEnd));
+          const prev = mergedByUid.get(uid);
+          if (!prev) {
+            const globalOrigins = o.fromCnTrack ? [] : rawOrigins.slice();
+            const cnOrigins = o.fromCnTrack ? rawOrigins.slice() : [];
+            const mergedGenreIds = [];
+            mergeUniqueCodes(mergedGenreIds, rawGenreIds);
+            mergedByUid.set(uid, {
+              mediaType: o.mediaType,
+              numId,
+              raw: it,
+              pop,
+              isBrandNew: entryIsBrandNew,
+              fromCnTrack: !!o.fromCnTrack,
+              globalOrigins,
+              cnOrigins,
+              mergedGenreIds
+            });
+          } else {
+            if (pop > prev.pop) {
+              prev.raw = it;
+              prev.pop = pop;
+            }
+            if (entryIsBrandNew) prev.isBrandNew = true;
+            if (o.fromCnTrack) prev.fromCnTrack = true;
+            mergeUniqueCodes(o.fromCnTrack ? prev.cnOrigins : prev.globalOrigins, rawOrigins);
+            mergeUniqueCodes(prev.mergedGenreIds, rawGenreIds);
           }
         }
-        if (!upDate) continue;
-        qualified.push({ c, det, upDate });
-        if (c.mediaType === "tv") {
-          qualifiedTvCount++;
-          if (!c.isBrandNew) qualifiedReturningTvCount++;
+      }
+
+      const movieEntries = [];
+      const tvBrandNew = [];
+      const tvReturning = [];
+      for (const entry of mergedByUid.values()) {
+        if (entry.mediaType === "movie") {
+          movieEntries.push(entry);
+        } else {
+          // 全球轨地区优先于 CN 定向轨作为 Discover 地区兜底，确保详情地区缺失时国产剧与外国剧严格互斥
+          const effOrigins = entry.globalOrigins.length > 0 ? entry.globalOrigins : entry.cnOrigins;
+          entry.effectiveDiscOrigins = effOrigins;
+          entry.rawLooksCn = effOrigins.some((c) => UPCOMING_CN_REGIONS.has(c));
+          if (entry.isBrandNew) tvBrandNew.push(entry);
+          else tvReturning.push(entry);
         }
       }
-    };
 
-    await qualifyUpcomingBatch(pickedEntries);
+      const cmpPool = (a, b) => {
+        if (b.pop !== a.pop) return b.pop - a.pop;
+        return a.numId - b.numId;
+      };
+      movieEntries.sort(cmpPool);
+      tvBrandNew.sort(cmpPool);
+      tvReturning.sort(cmpPool);
 
-    let backfillRound = 0;
-    let extraFetched = 0;
-    while (backfillRound < 2 && extraFetched < 16) {
-      const hasMoreTv = bnIdx < tvBrandNew.length || retIdx < tvReturning.length;
-      const hasMoreAny = mvIdx < movieEntries.length || hasMoreTv;
-      if (!hasMoreAny) break;
-      const needTotal = qualified.length < 16;
-      const needTvMix = isMixed && qualifiedTvCount < 6 && hasMoreTv;
-      const needReturningTv = wantTv && retIdx < tvReturning.length && qualifiedReturningTvCount < 2;
-      if (!needTotal && !needTvMix && !needReturningTv) break;
-
-      const batch = [];
-      const room = Math.min(8, 16 - extraFetched);
-      const takeInto = (arr, getIdx, setIdx) => {
+      let mvIdx = 0;
+      let bnIdx = 0;
+      let retIdx = 0;
+      const pickedEntries = [];
+      const pullFrom = (arr, getIdx, setIdx, limit) => {
+        let taken = 0;
         let idx = getIdx();
-        while (idx < arr.length && batch.length < room) {
-          batch.push(arr[idx]);
+        while (idx < arr.length && taken < limit) {
+          pickedEntries.push(arr[idx]);
           idx++;
+          taken++;
         }
         setIdx(idx);
+        return taken;
       };
-      if (needReturningTv) {
-        takeInto(tvReturning, () => retIdx, (v) => { retIdx = v; });
-        takeInto(tvBrandNew, () => bnIdx, (v) => { bnIdx = v; });
-        if (wantMovie) takeInto(movieEntries, () => mvIdx, (v) => { mvIdx = v; });
-      } else if (!wantMovie || needTvMix) {
-        takeInto(tvBrandNew, () => bnIdx, (v) => { bnIdx = v; });
-        takeInto(tvReturning, () => retIdx, (v) => { retIdx = v; });
-        if (wantMovie) takeInto(movieEntries, () => mvIdx, (v) => { mvIdx = v; });
+      const pickBalancedPair = (bnArr, retArr, limit, bnCap, retCap) => {
+        const out = [];
+        let iBn = 0;
+        let iRet = 0;
+        while (iBn < bnArr.length && iBn < bnCap && out.length < limit) out.push(bnArr[iBn++]);
+        while (iRet < retArr.length && iRet < retCap && out.length < limit) out.push(retArr[iRet++]);
+        while (iBn < bnArr.length && out.length < limit) out.push(bnArr[iBn++]);
+        while (iRet < retArr.length && out.length < limit) out.push(retArr[iRet++]);
+        return out;
+      };
+
+      if (isMixed) {
+        pullFrom(movieEntries, () => mvIdx, (v) => { mvIdx = v; }, 10);
+        pullFrom(tvBrandNew, () => bnIdx, (v) => { bnIdx = v; }, 10);
+        pullFrom(tvReturning, () => retIdx, (v) => { retIdx = v; }, 20);
+        if (pickedEntries.length < maxItems) {
+          pullFrom(tvReturning, () => retIdx, (v) => { retIdx = v; }, maxItems - pickedEntries.length);
+        }
+        if (pickedEntries.length < maxItems) {
+          pullFrom(tvBrandNew, () => bnIdx, (v) => { bnIdx = v; }, maxItems - pickedEntries.length);
+        }
+        if (pickedEntries.length < maxItems) {
+          pullFrom(movieEntries, () => mvIdx, (v) => { mvIdx = v; }, maxItems - pickedEntries.length);
+        }
+      } else if (regionMode === "cn" || regionMode === "overseas") {
+        const isPrimaryFn = regionMode === "cn"
+          ? ((e) => !!(e.fromCnTrack || e.rawLooksCn))
+          : ((e) => !e.rawLooksCn);
+        const primBn = tvBrandNew.filter(isPrimaryFn);
+        const primRet = tvReturning.filter(isPrimaryFn);
+        const secBn = tvBrandNew.filter((e) => !isPrimaryFn(e));
+        const secRet = tvReturning.filter((e) => !isPrimaryFn(e));
+        const primPicked = pickBalancedPair(primBn, primRet, maxItems, 16, 16);
+        for (let i = 0; i < primPicked.length; i++) pickedEntries.push(primPicked[i]);
+        // 统一反向纠错核验配额（至少 8 条），消除主池 31 条与 32 条间的边界突变
+        const secBudget = Math.max(maxItems - primPicked.length, 8);
+        const secHalf = Math.ceil(secBudget / 2);
+        const secFill = pickBalancedPair(secBn, secRet, secBudget, secHalf, secBudget - secHalf);
+        for (let i = 0; i < secFill.length; i++) pickedEntries.push(secFill[i]);
+      } else if (wantTv) {
+        pullFrom(tvBrandNew, () => bnIdx, (v) => { bnIdx = v; }, 16);
+        pullFrom(tvReturning, () => retIdx, (v) => { retIdx = v; }, 16);
+        if (pickedEntries.length < maxItems) {
+          pullFrom(tvBrandNew, () => bnIdx, (v) => { bnIdx = v; }, maxItems - pickedEntries.length);
+        }
+        if (pickedEntries.length < maxItems) {
+          pullFrom(tvReturning, () => retIdx, (v) => { retIdx = v; }, maxItems - pickedEntries.length);
+        }
       } else {
-        takeInto(movieEntries, () => mvIdx, (v) => { mvIdx = v; });
-        if (wantTv) {
-          takeInto(tvBrandNew, () => bnIdx, (v) => { bnIdx = v; });
-          takeInto(tvReturning, () => retIdx, (v) => { retIdx = v; });
+        pullFrom(movieEntries, () => mvIdx, (v) => { mvIdx = v; }, maxItems);
+      }
+
+      const detailConc = flightState.tier === 0 ? 8 : 4;
+      const qualified = [];
+      let hadNullDetail = false;
+      if (pickedEntries.length > 0) {
+        const cands = pickedEntries.map((entry) => {
+          const mt = entry.mediaType;
+          const it = entry.raw;
+          return {
+            raw: it,
+            mediaType: mt,
+            numId: entry.numId,
+            pop: entry.pop,
+            isBrandNew: !!entry.isBrandNew,
+            effectiveDiscOrigins: entry.effectiveDiscOrigins,
+            mergedGenreIds: entry.mergedGenreIds,
+            title: mt === "tv" ? (it.name || it.original_name || "") : (it.title || it.original_title || ""),
+            orig: mt === "tv" ? (it.original_name || "") : (it.original_title || ""),
+            prePop: entry.pop
+          };
+        });
+        const dets = await mapWithConcurrency(cands, detailConc, (c, idx) => {
+          const getDetPrio = () => 10 + flightState.tier * 10 + Math.floor(idx / detailConc);
+          return c.mediaType === "tv"
+            ? fetchTvDetailInfo(c.raw.id, { priority: getDetPrio, skipSeasonScan: true, childFlights: flightState.childFlights })
+            : fetchMovieDetailInfo(c.raw.id, { priority: getDetPrio, childFlights: flightState.childFlights });
+        });
+        for (let i = 0; i < cands.length; i++) {
+          const c = cands[i];
+          const det = dets[i];
+          if (!det) {
+            hadNullDetail = true;
+            continue;
+          }
+          let upDate = "";
+          if (c.mediaType === "movie") {
+            const detRel = normalizeValidISODate(det.releaseDate);
+            if (detRel) {
+              if (detRel >= tomorrow && detRel <= futureEnd) upDate = detRel;
+            } else {
+              const rawRel = normalizeValidISODate(c.raw.release_date);
+              if (rawRel && rawRel >= tomorrow && rawRel <= futureEnd) upDate = rawRel;
+            }
+          } else {
+            if (det.isCanceled) continue;
+            if (regionMode !== "all") {
+              if (classifyUpcomingDramaRegion(c.raw, det, c.effectiveDiscOrigins) !== regionMode) continue;
+              const detGenres = (det && Array.isArray(det.genreIds)) ? det.genreIds : [];
+              const discGenres = (c && Array.isArray(c.mergedGenreIds)) ? c.mergedGenreIds : [];
+              if (detGenres.indexOf(16) !== -1 || discGenres.indexOf(16) !== -1) continue;
+            }
+            const detFirstAir = normalizeValidISODate(det.firstAirDate);
+            const detPrem = normalizeValidISODate(det.upcomingPremiereDate);
+            if (detFirstAir && detFirstAir > today) {
+              if (detFirstAir >= tomorrow && detFirstAir <= futureEnd) upDate = detFirstAir;
+            } else if (detFirstAir && detFirstAir <= today) {
+              if (detPrem && detPrem >= tomorrow && detPrem <= futureEnd) upDate = detPrem;
+            } else if (detPrem) {
+              if (detPrem >= tomorrow && detPrem <= futureEnd) upDate = detPrem;
+            } else if (!det.hasDetailScheduleEvidence && c.isBrandNew) {
+              const rawFirstAir = normalizeValidISODate(c.raw.first_air_date);
+              if (rawFirstAir && rawFirstAir >= tomorrow && rawFirstAir <= futureEnd) upDate = rawFirstAir;
+            }
+          }
+          if (!upDate) continue;
+          qualified.push({ c, det, upDate });
         }
       }
-      if (!batch.length) break;
-      extraFetched += batch.length;
-      backfillRound++;
-      await qualifyUpcomingBatch(batch);
-    }
 
-    const mapped = qualified.map(({ c, det, upDate }) =>
-      Object.assign(
-        buildVideoItem(c, c.mediaType, det, null, {
+      const hadPartial = hadDiscoverFailure || hadNullDetail;
+      if (!anyListOk || hadPartial) {
+        throw new Error(formatUpstreamFailMessage("TMDB 定档片单请求失败"));
+      }
+
+      const mapped = qualified.map(({ c, det, upDate }) => ({
+        built: buildVideoItem(c, c.mediaType, det, null, {
           upcomingMode: true,
           upcomingDate: upDate,
           isMixed,
-          catKey: "upcoming",
+          catKey,
           today,
           yest,
           tomorrow
         }),
-        {
-          _isReturningTv: c.mediaType === "tv" && !c.isBrandNew,
-          _isTv: c.mediaType === "tv"
-        }
-      )
-    );
-    mapped.sort((a, b) => b._finalScore - a._finalScore);
+        _sortDate: upDate,
+        _pop: Number.isFinite(Number(c.raw.popularity)) ? Number(c.raw.popularity) : 0,
+        _mediaType: c.mediaType,
+        _numId: c.numId
+      }));
+      mapped.sort((a, b) => {
+        if (a._sortDate !== b._sortDate) return a._sortDate < b._sortDate ? -1 : 1;
+        if (b._pop !== a._pop) return b._pop - a._pop;
+        if (a._mediaType !== b._mediaType) return a._mediaType === "movie" ? -1 : 1;
+        return a._numId - b._numId;
+      });
 
-    const seqAfterBuild = getMaxLowerPageSeq(seenKey, page);
-    let lowerPageAdvanced = false;
-    let eligible = mapped;
-    if (page > 1 && seqAfterBuild > seqBeforeFilter) {
-      lowerPageAdvanced = true;
-      const latestPriorIds = getPriorSeenIds(seenKey, page);
-      eligible = mapped.filter((e) => !latestPriorIds.has(`${e.item.mediaType}:${String(e.item.id).replace(/^(?:tv|movie)\./, "")}`));
-    }
-    let selected = eligible.slice(0, 16);
-    if (eligible.length > 16) {
-      const promoteIntoSelected = (matchFn, minCount, canDisplaceFn) => {
-        let curCount = selected.filter(matchFn).length;
-        if (curCount >= minCount) return;
-        const inSelected = new Set(selected);
-        const extras = eligible.filter((e) => !inSelected.has(e) && matchFn(e));
-        for (const extra of extras) {
-          if (curCount >= minCount) break;
-          let displaceIdx = -1;
-          for (let i = selected.length - 1; i >= 0; i--) {
-            if (canDisplaceFn(selected[i])) {
-              displaceIdx = i;
-              break;
-            }
-          }
-          if (displaceIdx === -1) break;
-          selected[displaceIdx] = extra;
-          curCount++;
-        }
-      };
-      if (wantTv) {
-        promoteIntoSelected((e) => e._isReturningTv, 2, (e) => !e._isReturningTv);
+      const fullItems = mapped.slice(0, maxItems).map((e) => e.built.item);
+      for (let i = 0; i < pendingTrackCacheWrites.length; i++) {
+        const w = pendingTrackCacheWrites[i];
+        cacheSet(UPCOMING_DISCOVER_CACHE, w.key, w.list, CATEGORY_TTL_MS);
       }
-      if (isMixed) {
-        promoteIntoSelected((e) => e._isTv, 6, (e) => !e._isTv);
+      if (fullItems.length > 0) {
+        mapSetBounded(CATEGORY_CACHE, poolFlightKey, { ts: Date.now(), ttl: CATEGORY_TTL_MS, value: fullItems }, 120);
       }
-      selected.sort((a, b) => b._finalScore - a._finalScore);
-    }
-    let finalItems = selected.map((e) => e.item);
-    const hadDetailFailure = hadDiscoverFailure || hadNullDetail;
-    const cacheNow = Date.now();
-    if (finalItems.length > 0) {
-      if (!hadDetailFailure && !lowerPageAdvanced) {
-        mapSetBounded(CATEGORY_CACHE, flightKey, { ts: cacheNow, ttl: CATEGORY_TTL_MS, value: finalItems }, 120);
-      }
-      recordPageSeenIds(seenKey, page, finalItems.map((it) => `${it.mediaType}:${String(it.id).replace(/^(?:tv|movie)\./, "")}`), cacheNow);
-    }
-    const anyListOk = outcomes.some((o) => o && o.ok);
-    if (finalItems.length === 0 && !anyListOk) {
-      throw new Error(formatUpstreamFailMessage("TMDB 定档片单请求失败"));
-    }
-    return finalItems;
+      return fullItems;
     } finally {
-      releaseCategoryFlight(flightKey, flightState);
+      releaseCategoryFlight(poolFlightKey, flightState);
     }
   });
+
+  return flightOutcome.slice((page - 1) * 16, page * 16);
 }
 
 // ==============================================================================
@@ -9321,12 +9622,45 @@ async function classicMasterpieces(params = {}) {
   }
 }
 
+async function upcomingCnDrama(params = {}) {
+  try {
+    const p = (params && typeof params === "object") ? params : {};
+    return await queryUpcomingReleases({
+      page: p.page,
+      mediaType: "tv",
+      regionMode: "cn",
+      daysAhead: p.days_ahead,
+      priorityTier: p._priorityTier
+    });
+  } catch (error) {
+    console.error(`${LOG_PREFIX}[upcomingCnDrama] 失败:`, error && error.message ? error.message : error);
+    throw error;
+  }
+}
+
+async function upcomingOverseasDrama(params = {}) {
+  try {
+    const p = (params && typeof params === "object") ? params : {};
+    return await queryUpcomingReleases({
+      page: p.page,
+      mediaType: "tv",
+      regionMode: "overseas",
+      daysAhead: p.days_ahead,
+      priorityTier: p._priorityTier
+    });
+  } catch (error) {
+    console.error(`${LOG_PREFIX}[upcomingOverseasDrama] 失败:`, error && error.message ? error.message : error);
+    throw error;
+  }
+}
+
 async function upcomingReleases(params = {}) {
   try {
     const p = (params && typeof params === "object") ? params : {};
     return await queryUpcomingReleases({
       page: p.page,
       mediaType: p.media_type,
+      regionMode: "all",
       daysAhead: p.days_ahead,
       priorityTier: p._priorityTier
     });
@@ -9351,6 +9685,28 @@ async function cnPlatformCharts(params = {}) {
   }
 }
 
+const BANNER_PARAM_WHITELIST = {
+  weeklyOnAir: ["scope", "min_votes"],
+  recentTopRated: ["min_votes"],
+  overseasMovieLatest: ["min_votes", "sort_mode"],
+  overseasDramaLatest: ["region", "min_votes", "sort_mode"],
+  jpKrDramaLatest: ["region", "min_votes", "sort_mode"],
+  cnDramaLatest: ["min_votes", "sort_mode"],
+  cnMovieLatest: ["min_votes", "sort_mode"],
+  hkTwLatest: ["min_votes", "sort_mode"],
+  overseasAnimeLatest: ["region", "min_votes", "sort_mode"],
+  cnAnimeLatest: ["min_votes", "sort_mode"],
+  documentaryLatest: ["doc_type", "min_votes", "sort_mode"],
+  cnVarietyLatest: ["min_votes", "sort_mode"],
+  overseasVarietyLatest: ["region", "min_votes", "sort_mode"],
+  kidsAnimationLatest: ["min_votes", "sort_mode"],
+  classicMasterpieces: ["genre", "daily_rotate"],
+  upcomingCnDrama: ["days_ahead"],
+  upcomingOverseasDrama: ["days_ahead"],
+  upcomingReleases: ["days_ahead"],
+  cnPlatformCharts: ["platform", "media_type"]
+};
+
 async function homeBanner(params = {}) {
   try {
     const p = (params && typeof params === "object") ? params : {};
@@ -9370,6 +9726,8 @@ async function homeBanner(params = {}) {
       overseasVarietyLatest,
       kidsAnimationLatest,
       classicMasterpieces,
+      upcomingCnDrama,
+      upcomingOverseasDrama,
       upcomingReleases,
       cnPlatformCharts
     };
@@ -9379,19 +9737,17 @@ async function homeBanner(params = {}) {
       : "recentTopRated";
     const forwardParams = {
       page: p.page || 1,
-      min_votes: p.min_votes,
-      sort_mode: p.sort_mode,
-      doc_type: p.doc_type,
-      region: p.region,
-      scope: p.scope,
-      genre: p.genre,
-      daily_rotate: p.daily_rotate,
-      days_ahead: p.days_ahead,
       _priorityTier: 0
     };
-    if (category === "cnPlatformCharts") {
-      forwardParams.media_type = p.media_type;
-      forwardParams.platform = p.platform;
+    const allowedKeys = Object.prototype.hasOwnProperty.call(BANNER_PARAM_WHITELIST, category)
+      ? BANNER_PARAM_WHITELIST[category]
+      : [];
+    for (let i = 0; i < allowedKeys.length; i++) {
+      const k = allowedKeys[i];
+      if (p[k] !== undefined) forwardParams[k] = p[k];
+    }
+    if (category === "upcomingReleases" && p.upcoming_media_type !== undefined) {
+      forwardParams.media_type = p.upcoming_media_type;
     }
     const items = await handlers[category](forwardParams);
     const withBackdrop = items.filter((it) => !!it.backdropPath);

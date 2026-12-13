@@ -610,13 +610,13 @@
   },
   {
     "id": "row-16-upcoming",
-    "title": "即将上线 · 近期定档",
+    "title": "即将上映 · 电影",
     "items": [
       {
         "name": "私人影院 (iOS)",
         "functionId": "upcomingReleases",
         "widgetId": "jcc.private.cinema",
-        "title": "即将上线 · 近期定档",
+        "title": "即将上映 · 电影",
         "id": "row-16-upcoming-card",
         "subtitle": "",
         "htmlTemplate": "template-3.html",
@@ -627,8 +627,70 @@
         "params": [
           {
             "key": "media_type",
-            "value": "all"
+            "value": "movie"
           },
+          {
+            "key": "days_ahead",
+            "value": "45"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",
+        "iconUrl": "",
+        "style": "fullWidthPoster",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema"
+      }
+    ],
+    "isActive": true
+  },
+  {
+    "id": "row-17-upcoming-cn-drama",
+    "title": "即将开播 · 国产剧",
+    "items": [
+      {
+        "name": "私人影院 (iOS)",
+        "functionId": "upcomingCnDrama",
+        "widgetId": "jcc.private.cinema",
+        "title": "即将开播 · 国产剧",
+        "id": "row-17-upcoming-cn-drama-card",
+        "subtitle": "",
+        "htmlTemplate": "template-3.html",
+        "gridSize": [
+          -1,
+          2.3
+        ],
+        "params": [
+          {
+            "key": "days_ahead",
+            "value": "45"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.js",
+        "iconUrl": "",
+        "style": "fullWidthPoster",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema"
+      }
+    ],
+    "isActive": true
+  },
+  {
+    "id": "row-18-upcoming-overseas-drama",
+    "title": "即将开播 · 外国剧",
+    "items": [
+      {
+        "name": "私人影院 (iOS)",
+        "functionId": "upcomingOverseasDrama",
+        "widgetId": "jcc.private.cinema",
+        "title": "即将开播 · 外国剧",
+        "id": "row-18-upcoming-overseas-drama-card",
+        "subtitle": "",
+        "htmlTemplate": "template-3.html",
+        "gridSize": [
+          -1,
+          2.3
+        ],
+        "params": [
           {
             "key": "days_ahead",
             "value": "45"

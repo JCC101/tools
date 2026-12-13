@@ -23,7 +23,7 @@ try:
 except ImportError:
     fcntl = None
 
-VERSION = "1.4.4"
+VERSION = "1.4.5"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -313,7 +313,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
     description = (
         f"作者：{AUTHOR}｜v{VERSION} "
         + ("Apple TV 原生巨幕版" if is_tvos else "iOS 暗夜极简版")
-        + "：16大精品分类 + 国内五大流媒体平台热榜 + 全局防403豆瓣高命中引擎"
+        + "：18大精品分类 + 国内五大流媒体平台热榜 + 全局防403豆瓣高命中引擎"
     )
 
     banner_options = [
@@ -333,6 +333,8 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
         {"title": "儿童动画 · 近期热门", "value": "kidsAnimationLatest"},
         {"title": "高分经典 · 片荒必看", "value": "classicMasterpieces"},
         {"title": "即将上线 · 近期定档", "value": "upcomingReleases"},
+        {"title": "即将开播 · 国产剧", "value": "upcomingCnDrama"},
+        {"title": "即将开播 · 外国剧", "value": "upcomingOverseasDrama"},
         {"title": "国内流媒体 · 平台热榜", "value": "cnPlatformCharts"},
     ]
 
@@ -349,6 +351,16 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
         {"title": "电影", "value": "movie"},
         {"title": "动漫与番剧", "value": "anime"},
         {"title": "综艺", "value": "variety"},
+    ]
+    upcoming_media_type_options = [
+        {"title": "电影 + 剧集（默认）", "value": "all"},
+        {"title": "即将上映电影", "value": "movie"},
+        {"title": "即将开播/回归剧集", "value": "tv"},
+    ]
+    upcoming_days_ahead_options = [
+        {"title": "未来 30 天", "value": "30"},
+        {"title": "未来 45 天（推荐）", "value": "45"},
+        {"title": "未来 90 天", "value": "90"},
     ]
 
     def std_sort_param(is_movie: bool) -> dict:
@@ -377,7 +389,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
             {
                 "id": "homeBanner",
                 "title": "首页轮播 · 自选分类",
-                "description": "自由选择 17 大片单栏目中的任意一个作为首页顶部轮播图",
+                "description": "自由选择 19 大片单栏目中的任意一个作为首页顶部轮播图",
                 "requiresWebView": False,
                 "cacheDuration": 600,
                 "functionName": "homeBanner",
@@ -405,6 +417,25 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                         "value": "all",
                         "belongTo": {"paramName": "category", "value": ["cnPlatformCharts"]},
                         "enumOptions": cn_media_type_options,
+                    },
+                    {
+                        "name": "upcoming_media_type",
+                        "title": "定档类型",
+                        "type": "enumeration",
+                        "value": "all",
+                        "belongTo": {"paramName": "category", "value": ["upcomingReleases"]},
+                        "enumOptions": upcoming_media_type_options,
+                    },
+                    {
+                        "name": "days_ahead",
+                        "title": "定档窗口",
+                        "type": "enumeration",
+                        "value": "45",
+                        "belongTo": {
+                            "paramName": "category",
+                            "value": ["upcomingReleases", "upcomingCnDrama", "upcomingOverseasDrama"],
+                        },
+                        "enumOptions": upcoming_days_ahead_options,
                     },
                 ],
             },
@@ -737,7 +768,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
             {
                 "id": "upcomingReleases",
                 "title": "即将上线 · 近期定档",
-                "description": "未来 30~90 天即将上映的电影与定档开播/回归剧集（按热度与临近定档时间综合排序）",
+                "description": "未来 30~90 天即将上映的电影与定档开播/回归剧集（严格按定档日期升序排列，支持 media_type=all/movie/tv 向后兼容）",
                 "requiresWebView": False,
                 "cacheDuration": 1800,
                 "functionName": "upcomingReleases",
@@ -748,22 +779,50 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                         "title": "内容类型",
                         "type": "enumeration",
                         "value": "all",
-                        "enumOptions": [
-                            {"title": "电影 + 剧集（默认）", "value": "all"},
-                            {"title": "即将上映电影", "value": "movie"},
-                            {"title": "即将开播/回归剧集", "value": "tv"},
-                        ],
+                        "enumOptions": upcoming_media_type_options,
                     },
                     {
                         "name": "days_ahead",
                         "title": "定档窗口",
                         "type": "enumeration",
                         "value": "45",
-                        "enumOptions": [
-                            {"title": "未来 30 天", "value": "30"},
-                            {"title": "未来 45 天（推荐）", "value": "45"},
-                            {"title": "未来 90 天", "value": "90"},
-                        ],
+                        "enumOptions": upcoming_days_ahead_options,
+                    },
+                ],
+            },
+            {
+                "id": "upcomingCnDrama",
+                "title": "即将开播 · 国产剧",
+                "description": "未来 30~90 天即将定档开播或新季回归的国产剧（含中国大陆及港澳台与合拍，按定档日期升序）",
+                "requiresWebView": False,
+                "cacheDuration": 1800,
+                "functionName": "upcomingCnDrama",
+                "params": [
+                    {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "days_ahead",
+                        "title": "定档窗口",
+                        "type": "enumeration",
+                        "value": "45",
+                        "enumOptions": upcoming_days_ahead_options,
+                    },
+                ],
+            },
+            {
+                "id": "upcomingOverseasDrama",
+                "title": "即将开播 · 外国剧",
+                "description": "未来 30~90 天即将定档开播或新季回归的海外剧集（排除华语及合拍地区，按定档日期升序）",
+                "requiresWebView": False,
+                "cacheDuration": 1800,
+                "functionName": "upcomingOverseasDrama",
+                "params": [
+                    {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "days_ahead",
+                        "title": "定档窗口",
+                        "type": "enumeration",
+                        "value": "45",
+                        "enumOptions": upcoming_days_ahead_options,
                     },
                 ],
             },
@@ -985,10 +1044,10 @@ def validate_rex_package(
     expect_html: bool | None = None,
     expected_html_names: set[str] | None = None,
     expected_base_url: str = RAW_DIST_BASE,
-    expected_section_count: int = 18,
+    expected_section_count: int = 20,
 ) -> dict:
     _require(
-        expected_section_count in (18, 23),
+        expected_section_count in (20, 25),
         f"{rex_path.name}: unsupported expected_section_count={expected_section_count!r}",
     )
     expected_base = _normalize_base_url(expected_base_url)
@@ -1065,12 +1124,17 @@ def validate_rex_package(
         _require(not meta_obj.get("globalParams"), f"{expected_script_name}: unexpected globalParams")
         modules = meta_obj.get("modules")
         _require(
-            isinstance(modules, list) and len(modules) == 18,
-            f"{expected_script_name}: expected 18 modules, got {len(modules) if isinstance(modules, list) else type(modules).__name__}",
+            isinstance(modules, list) and len(modules) == 20,
+            f"{expected_script_name}: expected 20 modules, got {len(modules) if isinstance(modules, list) else type(modules).__name__}",
         )
 
         modules_by_fn = {}
+        seen_mod_ids: set[str] = set()
         for mod in modules:
+            mod_id = mod.get("id")
+            _require(isinstance(mod_id, str) and bool(mod_id.strip()), f"{expected_script_name}: empty module id")
+            _require(mod_id not in seen_mod_ids, f"{expected_script_name}: duplicate module id {mod_id}")
+            seen_mod_ids.add(mod_id)
             fn_name = mod.get("functionName")
             _require(isinstance(fn_name, str) and bool(fn_name), f"{expected_script_name}: empty module functionName")
             _require(fn_name not in modules_by_fn, f"{expected_script_name}: duplicate functionName {fn_name}")
@@ -1095,7 +1159,7 @@ def validate_rex_package(
         banner_params = {p.get("name"): p for p in modules_by_fn.get("homeBanner", {}).get("params", [])}
         banner_cat = banner_params.get("category", {})
         banner_opts = banner_cat.get("enumOptions", [])
-        _require(isinstance(banner_opts, list) and len(banner_opts) == 17, f"{expected_script_name}: invalid homeBanner enumOptions")
+        _require(isinstance(banner_opts, list) and len(banner_opts) == 19, f"{expected_script_name}: invalid homeBanner enumOptions")
         banner_vals: list[str] = []
         for opt in banner_opts:
             oval = opt.get("value")
@@ -1107,19 +1171,67 @@ def validate_rex_package(
         _require(len(banner_vals) == len(set(banner_vals)), f"{expected_script_name}: duplicate homeBanner category options")
         expected_banner_set = {fn for fn in modules_by_fn if fn != "homeBanner"}
         _require(set(banner_vals) == expected_banner_set, f"{expected_script_name}: homeBanner category set mismatch")
+        _require(
+            banner_cat.get("value") == "recentTopRated" and banner_cat.get("value") in banner_vals,
+            f"{expected_script_name}: invalid homeBanner category default {banner_cat.get('value')!r}",
+        )
         cn_params = {p.get("name"): p for p in modules_by_fn.get("cnPlatformCharts", {}).get("params", [])}
-        expected_belong = {"paramName": "category", "value": ["cnPlatformCharts"]}
-        for bp_name, exp_default in (("platform", "tencent"), ("media_type", "all")):
+        up_plist = modules_by_fn.get("upcomingReleases", {}).get("params", [])
+        up_params = {p.get("name"): p for p in up_plist}
+        _require(
+            isinstance(up_plist, list)
+            and len(up_plist) == 3
+            and set(up_params.keys()) == {"page", "media_type", "days_ahead"},
+            f"{expected_script_name}: upcomingReleases must declare exact params ['page', 'media_type', 'days_ahead']",
+        )
+        _require(up_params["page"].get("type") == "page", f"{expected_script_name}: upcomingReleases.page must have type 'page'")
+        _require(
+            up_params.get("media_type", {}).get("value") == "all"
+            and [o.get("value") for o in up_params.get("media_type", {}).get("enumOptions", [])] == ["all", "movie", "tv"],
+            f"{expected_script_name}: upcomingReleases.media_type params mismatch",
+        )
+        _require(
+            up_params.get("days_ahead", {}).get("value") == "45"
+            and [o.get("value") for o in up_params.get("days_ahead", {}).get("enumOptions", [])] == ["30", "45", "90"],
+            f"{expected_script_name}: upcomingReleases.days_ahead params mismatch",
+        )
+        for up_fn in ("upcomingCnDrama", "upcomingOverseasDrama"):
+            up_mod = modules_by_fn[up_fn]
+            _require(up_mod.get("requiresWebView") is False, f"{expected_script_name}: {up_fn}.requiresWebView must be False")
+            up_plist = up_mod.get("params", [])
+            up_pmap = {p.get("name"): p for p in up_plist}
+            _require(
+                isinstance(up_plist, list) and len(up_plist) == 2 and set(up_pmap.keys()) == {"page", "days_ahead"},
+                f"{expected_script_name}: {up_fn} must declare exact params ['page', 'days_ahead']",
+            )
+            _require(up_pmap["page"].get("type") == "page", f"{expected_script_name}: {up_fn}.page must have type 'page'")
+            da_param = up_pmap["days_ahead"]
+            _require(
+                da_param.get("type") == "enumeration" and da_param.get("value") == "45",
+                f"{expected_script_name}: {up_fn}.days_ahead must default to '45'",
+            )
+            _require(
+                da_param.get("enumOptions") == up_params.get("days_ahead", {}).get("enumOptions"),
+                f"{expected_script_name}: {up_fn}.days_ahead enumOptions mismatch vs upcomingReleases",
+            )
+        banner_conditional_specs = [
+            ("platform", "tencent", {"paramName": "category", "value": ["cnPlatformCharts"]}, cn_params.get("platform", {}).get("enumOptions"), "cnPlatformCharts"),
+            ("media_type", "all", {"paramName": "category", "value": ["cnPlatformCharts"]}, cn_params.get("media_type", {}).get("enumOptions"), "cnPlatformCharts"),
+            ("upcoming_media_type", "all", {"paramName": "category", "value": ["upcomingReleases"]}, up_params.get("media_type", {}).get("enumOptions"), "upcomingReleases"),
+            ("days_ahead", "45", {"paramName": "category", "value": ["upcomingReleases", "upcomingCnDrama", "upcomingOverseasDrama"]}, up_params.get("days_ahead", {}).get("enumOptions"), "upcomingReleases"),
+        ]
+        for bp_name, exp_default, exp_belong, exp_opts, src_mod in banner_conditional_specs:
             bp = banner_params.get(bp_name)
             _require(isinstance(bp, dict), f"{expected_script_name}: homeBanner missing {bp_name} param")
+            _require(bp.get("type") == "enumeration", f"{expected_script_name}: homeBanner.{bp_name} must be enumeration")
             _require(bp.get("value") == exp_default, f"{expected_script_name}: homeBanner.{bp_name} default mismatch")
             _require(
-                bp.get("belongTo") == expected_belong,
+                bp.get("belongTo") == exp_belong,
                 f"{expected_script_name}: homeBanner.{bp_name} belongTo mismatch: {bp.get('belongTo')!r}",
             )
             _require(
-                bp.get("enumOptions") == cn_params.get(bp_name, {}).get("enumOptions"),
-                f"{expected_script_name}: homeBanner.{bp_name} enumOptions mismatch vs cnPlatformCharts",
+                bp.get("enumOptions") == exp_opts,
+                f"{expected_script_name}: homeBanner.{bp_name} enumOptions mismatch vs {src_mod}",
             )
 
         layout = json.loads(zf.read("rex-layout.json").decode("utf-8"))
@@ -1186,9 +1298,12 @@ def validate_rex_package(
                 )
 
                 mod_params = {p.get("name"): p for p in modules_by_fn[fn].get("params", [])}
+                seen_lp_keys: set[str] = set()
                 for lp in item.get("params", []):
                     pkey = lp.get("key")
                     pval = lp.get("value")
+                    _require(pkey not in seen_lp_keys, f"{rex_path.name}: {fn} duplicate layout param {pkey!r}")
+                    seen_lp_keys.add(pkey)
                     _require(pkey in mod_params, f"{rex_path.name}: {fn} layout param {pkey!r} not in WidgetMetadata")
                     spec = mod_params[pkey]
                     if spec.get("type") == "enumeration":
@@ -1253,17 +1368,60 @@ def validate_rex_package(
             content_row_count == expected_content_rows,
             f"{rex_path.name}: expected {expected_content_rows} content rows, got {content_row_count}",
         )
-        if expected_section_count == 18:
+        sections_by_id = {sec.get("id"): sec for sec in layout}
+        upcoming_row_specs = [
+            ("row-16-upcoming", "row-16-upcoming-card", "upcomingReleases", "即将上映 · 电影", {"media_type": "movie", "days_ahead": "45"}),
+            ("row-17-upcoming-cn-drama", "row-17-upcoming-cn-drama-card", "upcomingCnDrama", "即将开播 · 国产剧", {"days_ahead": "45"}),
+            ("row-18-upcoming-overseas-drama", "row-18-upcoming-overseas-drama-card", "upcomingOverseasDrama", "即将开播 · 外国剧", {"days_ahead": "45"}),
+        ]
+        for req_sec_id, req_item_id, req_fn, req_title, req_params in upcoming_row_specs:
+            sec = sections_by_id.get(req_sec_id)
+            _require(sec is not None, f"{rex_path.name}: missing required section {req_sec_id}")
+            _require(
+                sec.get("title") == req_title,
+                f"{rex_path.name}: {req_sec_id} title mismatch: expected {req_title!r}, got {sec.get('title')!r}",
+            )
+            _require(sec.get("isActive") is True, f"{rex_path.name}: {req_sec_id} must have isActive=True")
+            sec_items = sec.get("items", [])
+            _require(len(sec_items) == 1, f"{rex_path.name}: {req_sec_id} must have exactly 1 item")
+            it = sec_items[0]
+            _require(
+                it.get("id") == req_item_id,
+                f"{rex_path.name}: {req_sec_id} item id mismatch: expected {req_item_id!r}, got {it.get('id')!r}",
+            )
+            _require(
+                it.get("title") == req_title,
+                f"{rex_path.name}: {req_sec_id} item title mismatch: expected {req_title!r}, got {it.get('title')!r}",
+            )
+            _require(
+                it.get("functionId") == req_fn,
+                f"{rex_path.name}: {req_sec_id} must use functionId {req_fn!r}, got {it.get('functionId')!r}",
+            )
+            param_map = {lp.get("key"): lp.get("value") for lp in it.get("params", [])}
+            _require(
+                param_map == req_params,
+                f"{rex_path.name}: {req_sec_id} params mismatch: expected {req_params!r}, got {param_map!r}",
+            )
+
+        if expected_section_count == 20:
             expected_fns = set(modules_by_fn.keys()) - {"cnPlatformCharts"}
             _require(
                 referenced_fns == expected_fns,
-                f"{rex_path.name}: 18-section layout must cover {sorted(expected_fns)}, missing={expected_fns - referenced_fns}, extra={referenced_fns - expected_fns}",
+                f"{rex_path.name}: 20-section layout must cover {sorted(expected_fns)}, missing={expected_fns - referenced_fns}, extra={referenced_fns - expected_fns}",
+            )
+            _require(
+                [sec.get("id") for sec in layout[-3:]] == [s[0] for s in upcoming_row_specs],
+                f"{rex_path.name}: last 3 sections must be {[s[0] for s in upcoming_row_specs]}",
             )
         else:
             expected_fns = set(modules_by_fn.keys())
             _require(
                 referenced_fns == expected_fns,
-                f"{rex_path.name}: 23-section layout must cover all 18 modules, missing={expected_fns - referenced_fns}",
+                f"{rex_path.name}: 25-section layout must cover all 20 modules, missing={expected_fns - referenced_fns}",
+            )
+            _require(
+                [sec.get("id") for sec in layout[-8:-5]] == [s[0] for s in upcoming_row_specs],
+                f"{rex_path.name}: sections 18-20 must be {[s[0] for s in upcoming_row_specs]}",
             )
             appended_rows = layout[-5:]
             expected_row_ids = [
@@ -1278,11 +1436,22 @@ def validate_rex_package(
                 f"{rex_path.name}: expected appended CN platform rows {expected_row_ids}, got {[sec.get('id') for sec in appended_rows]}",
             )
             cn_platforms: list[str] = []
-            for sec in appended_rows:
+            expected_cn_specs = [
+                ("row-17-cn-tencent", "row-17-cn-tencent-card", "tencent", "all"),
+                ("row-18-cn-iqiyi", "row-18-cn-iqiyi-card", "iqiyi", "all"),
+                ("row-19-cn-youku", "row-19-cn-youku-card", "youku", "all"),
+                ("row-20-cn-mgtv", "row-20-cn-mgtv-card", "mgtv", "all"),
+                ("row-21-cn-bilibili", "row-21-cn-bilibili-card", "bilibili", "anime"),
+            ]
+            for sec, (exp_row_id, exp_card_id, exp_plat, exp_mt) in zip(appended_rows, expected_cn_specs):
                 _require(sec.get("isActive") is True, f"{rex_path.name}: {sec.get('id')} must have isActive=True")
                 sec_items = sec.get("items", [])
                 _require(len(sec_items) == 1, f"{rex_path.name}: {sec.get('id')} must have exactly 1 item")
                 it = sec_items[0]
+                _require(
+                    it.get("id") == exp_card_id,
+                    f"{rex_path.name}: {exp_row_id} card id mismatch: expected {exp_card_id!r}, got {it.get('id')!r}",
+                )
                 _require(
                     it.get("functionId") == "cnPlatformCharts",
                     f"{rex_path.name}: {sec.get('id')} must use functionId 'cnPlatformCharts', got {it.get('functionId')!r}",
@@ -1295,11 +1464,15 @@ def validate_rex_package(
                     f"{rex_path.name}: {sec.get('id')} item metadata fields mismatch",
                 )
                 param_map = {lp.get("key"): lp.get("value") for lp in it.get("params", [])}
+                _require(
+                    param_map == {"platform": exp_plat, "media_type": exp_mt},
+                    f"{rex_path.name}: {exp_row_id} params mismatch: expected {{platform={exp_plat!r}, media_type={exp_mt!r}}}, got {param_map!r}",
+                )
                 cn_platforms.append(param_map.get("platform"))
             expected_platforms = ["tencent", "iqiyi", "youku", "mgtv", "bilibili"]
             _require(
                 cn_platforms == expected_platforms and len(set(cn_platforms)) == 5,
-                f"{rex_path.name}: appended rows 17-21 must cover all 5 distinct CN platforms {expected_platforms}, got {cn_platforms}",
+                f"{rex_path.name}: appended CN platform rows must cover all 5 distinct CN platforms {expected_platforms}, got {cn_platforms}",
             )
         html_members = sorted(n for n in names if n.startswith("rex-html/"))
         if expect_html is True or target_html_names is not None:
@@ -1450,7 +1623,7 @@ def _rewrite_layout_widget_urls(layout_obj: list, script_url: str) -> list:
 
 
 def _make_ios_standard_layout(layout_obj: list) -> list:
-    """Derive standard-size vertical-poster HTML card iOS layout (23 sections with 5 appended CN platform rows) from layout-ios.json."""
+    """Derive standard-size vertical-poster HTML card iOS layout (25 sections with 5 appended CN platform rows) from layout-ios.json."""
     for section in layout_obj:
         sec_id = section.get("id")
         for item in section.get("items", []):
@@ -1547,9 +1720,9 @@ def main(argv: list[str] | None = None) -> None:
             "script_name": "jcc.private.cinema.js",
             "rex_name": "jcc-private-cinema-iOS.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
-            "expected_section_count": 18,
+            "expected_section_count": 20,
             "home_title": "私人影院 (iOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜鎏金版：16大精品分类 + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜鎏金版：18大精品分类 + 防403豆瓣高命中 + 双源全集判定",
             "expect_html": True,
             "expected_html_names": set(HTML_TEMPLATE_SPECS.keys()),
             "html_files": {
@@ -1564,9 +1737,9 @@ def main(argv: list[str] | None = None) -> None:
             "rex_name": "jcc-private-cinema-iOS-standard.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
             "layout_transform": _make_ios_standard_layout,
-            "expected_section_count": 23,
+            "expected_section_count": 25,
             "home_title": "私人影院 (iOS 常规版)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 鎏金标准卡版：常规3列竖版海报 + 豆瓣/TMDB评分、集数与日期题材 + 16大精品分类 + 国内五大流媒体平台热榜",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 鎏金标准卡版：常规3列竖版海报 + 豆瓣/TMDB评分、集数与日期题材 + 18大精品分类 + 国内五大流媒体平台热榜",
             "expect_html": True,
             "expected_html_names": {"standard-poster.html"},
             "html_files": {"standard-poster.html": standard_card_html},
@@ -1577,9 +1750,9 @@ def main(argv: list[str] | None = None) -> None:
             "script_name": "jcc.private.cinema.tv.js",
             "rex_name": "jcc-private-cinema-tvOS.rex",
             "layout_file": SRC_DIR / "layout-tvos.json",
-            "expected_section_count": 18,
+            "expected_section_count": 20,
             "home_title": "私人影院 (tvOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：16大精品分类 + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：18大精品分类 + 防403豆瓣高命中 + 双源全集判定",
             "expect_html": False,
             "expected_html_names": set(),
             "html_files": {},
@@ -1673,7 +1846,7 @@ def main(argv: list[str] | None = None) -> None:
         fwd_stage = stage_dir / "cinema.fwd"
         fwd_payload = {
             "title": "私人影院 · JCC101",
-            "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：16大精品分类 + 国内五大流媒体平台热榜（TMDB + 豆瓣双源引擎）",
+            "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：18大精品分类 + 国内五大流媒体平台热榜（TMDB + 豆瓣双源引擎）",
             "icon": f"{base_url}/icon.png",
             "widgets": fwd_widgets,
         }
