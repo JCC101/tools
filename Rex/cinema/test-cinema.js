@@ -1709,11 +1709,17 @@ function runStandardPosterCheck(item, opts = {}) {
   const iosRexPath = path.join(distDir, "jcc-private-cinema-iOS.rex");
   const iosStandardRexPath = path.join(distDir, "jcc-private-cinema-iOS-standard.rex");
   const tvosRexPath = path.join(distDir, "jcc-private-cinema-tvOS.rex");
+  const iosLiteRexPath = path.join(distDir, "jcc-private-cinema-iOS-lite.rex");
+  const iosStandardLiteRexPath = path.join(distDir, "jcc-private-cinema-iOS-standard-lite.rex");
+  const tvosLiteRexPath = path.join(distDir, "jcc-private-cinema-tvOS-lite.rex");
   assert.ok(fs.existsSync(fwdPath), "dist/cinema.fwd missing");
   assert.ok(fs.existsSync(iconPath), "dist/icon.png missing");
   assert.ok(fs.existsSync(iosRexPath), "dist/jcc-private-cinema-iOS.rex missing");
   assert.ok(fs.existsSync(iosStandardRexPath), "dist/jcc-private-cinema-iOS-standard.rex missing");
   assert.ok(fs.existsSync(tvosRexPath), "dist/jcc-private-cinema-tvOS.rex missing");
+  assert.ok(fs.existsSync(iosLiteRexPath), "dist/jcc-private-cinema-iOS-lite.rex missing");
+  assert.ok(fs.existsSync(iosStandardLiteRexPath), "dist/jcc-private-cinema-iOS-standard-lite.rex missing");
+  assert.ok(fs.existsSync(tvosLiteRexPath), "dist/jcc-private-cinema-tvOS-lite.rex missing");
   const oldVersionedRex = fs.readdirSync(distDir).filter((f) => /^jcc-private-cinema-v.*\.rex$/.test(f));
   assert.equal(oldVersionedRex.length, 0, `unexpected versioned .rex artifacts left in dist/: ${oldVersionedRex.join(", ")}`);
   const iconHeader = fs.readFileSync(iconPath).subarray(0, 8);
@@ -4140,6 +4146,186 @@ function runStandardPosterCheck(item, opts = {}) {
     "rows 17-21 must cover all 5 distinct CN platforms"
   );
 
+  // 11G-lite. Verify 3 Lite .rex packages (7 core sections, embedded 20 modules / 19 banner options, HTML isolation)
+  const expectedLiteSectionFns = {
+    "home-banner": "homeBanner",
+    "home-continue": "",
+    "row-1-weekly-on-air": "weeklyOnAir",
+    "row-2-recent-top-rated": "recentTopRated",
+    "row-3-overseas-movie": "overseasMovieLatest",
+    "row-4-western-drama": "overseasDramaLatest",
+    "row-6-cn-drama": "cnDramaLatest"
+  };
+  const expectedLiteSectionIds = Object.keys(expectedLiteSectionFns);
+  const expectedLiteReferencedFns = Array.from(
+    new Set(Object.values(expectedLiteSectionFns).filter(Boolean))
+  ).sort();
+  const litePkgSpecs = [
+    {
+      label: "iOS-lite",
+      rexPath: iosLiteRexPath,
+      scriptName: "jcc.private.cinema.js",
+      scriptFile: IOS_JS,
+      widgetId: "jcc.private.cinema",
+      manifestVersion: 2,
+      homeTitle: "私人影院 (iOS 精简版)",
+      descTokens: ["v1.4.5", "精简版", "7排", "20模块", "暗夜鎏金精简版"],
+      expectedHtmlEntries: ["rex-html/template-1.html", "rex-html/template-3.html"],
+      contentHtmlSet: new Set(["template-1.html", "template-3.html"]),
+      expectedContentStyle: "fullWidthPoster",
+      expectedContentGridSize: [-1, 2.3]
+    },
+    {
+      label: "iOS-standard-lite",
+      rexPath: iosStandardLiteRexPath,
+      scriptName: "jcc.private.cinema.js",
+      scriptFile: IOS_JS,
+      widgetId: "jcc.private.cinema",
+      manifestVersion: 2,
+      homeTitle: "私人影院 (iOS 常规精简版)",
+      descTokens: ["v1.4.5", "精简版", "7排", "20模块", "鎏金标准卡精简版"],
+      expectedHtmlEntries: ["rex-html/standard-poster.html"],
+      contentHtmlSet: new Set(["standard-poster.html"]),
+      expectedContentStyle: "fullWidthPoster",
+      expectedContentGridSize: [-1, 2.3]
+    },
+    {
+      label: "tvOS-lite",
+      rexPath: tvosLiteRexPath,
+      scriptName: "jcc.private.cinema.tv.js",
+      scriptFile: TVOS_JS,
+      widgetId: "jcc.private.cinema.tv",
+      manifestVersion: 1,
+      homeTitle: "私人影院 (tvOS 精简版)",
+      descTokens: ["v1.4.5", "精简版", "7排", "20模块", "巨幕精简版"],
+      expectedHtmlEntries: [],
+      contentHtmlSet: null,
+      expectedContentStyle: "backdropFeature",
+      expectedContentGridSize: [-1, 2]
+    }
+  ];
+  for (const spec of litePkgSpecs) {
+    const pkg = inspectRex(spec.rexPath, spec.scriptName);
+    assert.equal(pkg.manifest.format, "video.fika.rex.home-package", `${spec.label}: manifest format mismatch`);
+    assert.equal(pkg.manifest.version, spec.manifestVersion, `${spec.label}: manifest.version mismatch`);
+    assert.equal(pkg.home.title, spec.homeTitle, `${spec.label}: home.title mismatch`);
+    assert.equal(pkg.home.isIndependent, false, `${spec.label}: home.isIndependent must be false`);
+    assert.equal(pkg.home.avatar, "avatar-22", `${spec.label}: home.avatar must be avatar-22`);
+    for (const tok of spec.descTokens) {
+      assert.ok(
+        typeof pkg.home.description === "string" && pkg.home.description.includes(tok),
+        `${spec.label}: home.description missing ${tok}`
+      );
+    }
+
+    assert.equal(
+      pkg.scriptText,
+      fs.readFileSync(spec.scriptFile, "utf8"),
+      `${spec.label}: scriptText must match ${path.basename(spec.scriptFile)} byte-for-byte`
+    );
+    assert.equal(pkg.meta.version, "1.4.5", `${spec.label}: meta.version must be 1.4.5`);
+    assert.equal(pkg.meta.modules.length, 20, `${spec.label}: must embed all 20 modules`);
+    assert.equal(pkg.meta.icon, `${EXPECTED_BASE_URL}/icon.png`, `${spec.label}: meta.icon mismatch`);
+    const hb = pkg.meta.modules.find((m) => m.functionName === "homeBanner");
+    assert.ok(hb, `${spec.label}: missing homeBanner module`);
+    assert.equal(hb.params.find((p) => p.name === "category").enumOptions.length, 19, `${spec.label}: homeBanner must have 19 options`);
+
+    assert.equal(pkg.layout.length, 7, `${spec.label}: layout.length must be 7`);
+    assert.deepEqual(pkg.layout.map((s) => s.id), expectedLiteSectionIds, `${spec.label}: section IDs mismatch`);
+
+    const referencedFns = new Set();
+    for (const sec of pkg.layout) {
+      assert.equal(sec.isActive, true, `${spec.label}: ${sec.id} must have isActive=true`);
+      assert.equal(sec.items.length, 1, `${spec.label}: ${sec.id} must have 1 item`);
+      const it = sec.items[0];
+      if (sec.id === "home-continue") {
+        assert.equal("htmlTemplate" in it, false, `${spec.label}: home-continue must omit htmlTemplate`);
+        assert.equal(it.style, "fullWidthWatchProgress");
+        assert.deepEqual(it.gridSize, [-1, 2]);
+        assert.deepEqual(it.params, [{ key: "type", value: "history" }]);
+        assert.equal(it.widgetURL, "");
+        assert.equal(it.functionId, expectedLiteSectionFns[sec.id]);
+        continue;
+      }
+      assert.equal(
+        it.functionId,
+        expectedLiteSectionFns[sec.id],
+        `${spec.label}: ${sec.id} functionId mismatch`
+      );
+      referencedFns.add(it.functionId);
+      assert.equal(it.widgetId, spec.widgetId, `${spec.label}: ${sec.id} widgetId mismatch`);
+      assert.equal(it.widgetBundleId, spec.widgetId, `${spec.label}: ${sec.id} widgetBundleId mismatch`);
+      assert.equal(
+        it.widgetURL,
+        `${EXPECTED_BASE_URL}/${spec.scriptName}`,
+        `${spec.label}: ${sec.id} widgetURL mismatch`
+      );
+      if (sec.id === "home-banner") {
+        assert.equal("htmlTemplate" in it, false, `${spec.label}: home-banner must omit htmlTemplate`);
+        assert.equal(it.style, "banner");
+        assert.deepEqual(it.gridSize, [-1, 3]);
+      } else {
+        assert.equal(it.style, spec.expectedContentStyle, `${spec.label}: ${sec.id} style mismatch`);
+        assert.deepEqual(it.gridSize, spec.expectedContentGridSize, `${spec.label}: ${sec.id} gridSize mismatch`);
+        if (sec.id === "row-4-western-drama") {
+          assert.ok(
+            Array.isArray(it.params) && it.params.some((lp) => lp.key === "region" && lp.value === "western"),
+            `${spec.label}: row-4-western-drama must keep region=western`
+          );
+        }
+        if (spec.contentHtmlSet === null) {
+          assert.equal("htmlTemplate" in it, false, `${spec.label}: ${sec.id} must omit htmlTemplate`);
+        } else {
+          assert.ok(spec.contentHtmlSet.has(it.htmlTemplate), `${spec.label}: ${sec.id} unexpected htmlTemplate ${it.htmlTemplate}`);
+          assert.ok(pkg.names.includes(`rex-html/${it.htmlTemplate}`), `${spec.label}: ${sec.id} missing rex-html/${it.htmlTemplate}`);
+        }
+      }
+    }
+    assert.deepEqual(
+      Array.from(referencedFns).sort(),
+      expectedLiteReferencedFns,
+      `${spec.label}: referenced functionIds mismatch`
+    );
+
+    const actualHtmlEntries = pkg.names.filter((n) => n.startsWith("rex-html/")).sort();
+    assert.deepEqual(actualHtmlEntries, spec.expectedHtmlEntries, `${spec.label}: rex-html entries mismatch`);
+
+    if (spec.label === "iOS-lite") {
+      assert.ok(!pkg.names.includes("rex-html/template-2.html"), "iOS-lite must NOT bundle template-2.html");
+      assert.deepEqual(
+        Array.from(new Set(pkg.layout.slice(2).map((s) => s.items[0].htmlTemplate))).sort(),
+        ["template-1.html", "template-3.html"],
+        "iOS-lite content rows must reference both template-1.html and template-3.html"
+      );
+      for (const tpl of ["template-1.html", "template-3.html"]) {
+        assertHtmlSafetyAndGildedStyle(tpl, readPackagedTemplate(tpl, spec.rexPath), { requireArtworkMeta: true });
+      }
+    } else if (spec.label === "iOS-standard-lite") {
+      const stdLiteHtml = readPackagedTemplate("standard-poster.html", spec.rexPath);
+      const { scriptSource: stdLiteJs } = assertHtmlSafetyAndGildedStyle("standard-poster.html", stdLiteHtml, {
+        requireArtworkMeta: false,
+        expectedWidgetContent: "type=poster-full"
+      });
+      assert.ok(/<head>[\s\S]*<\/head>/i.test(stdLiteHtml), "iOS-standard-lite standard-poster.html missing <head>");
+      assert.ok(/<meta\s+charset=["']utf-8["']>/i.test(stdLiteHtml), "iOS-standard-lite standard-poster.html missing charset meta");
+      assert.ok(/<meta\s+name=["']viewport["']\s+content=/i.test(stdLiteHtml), "iOS-standard-lite standard-poster.html missing viewport meta");
+      assert.ok(/<meta\s+name=["']author["']\s+content=["']JCC101["']/i.test(stdLiteHtml), "iOS-standard-lite standard-poster.html missing author meta");
+      assert.ok(!/__[A-Z0-9_]+__/.test(stdLiteHtml), "iOS-standard-lite standard-poster.html has unresolved placeholders");
+      new vm.Script(stdLiteJs, { filename: "standard-poster.html" });
+      assert.equal(
+        stdLiteHtml,
+        readPackagedTemplate("standard-poster.html", iosStandardRexPath),
+        "iOS-standard-lite standard-poster.html must match iOS-standard"
+      );
+    } else {
+      assert.equal(actualHtmlEntries.length, 0, "tvOS-lite must contain 0 rex-html/ entries");
+      assert.ok(
+        pkg.layout.every((s) => s.items.every((it) => !("htmlTemplate" in it))),
+        "tvOS-lite items must omit htmlTemplate"
+      );
+    }
+  }
+
   // 11H. VM sandbox tests for rex-html/standard-poster.html extracted from jcc-private-cinema-iOS-standard.rex
   {
     const assertZeroVerticalClipping = (t, layout, label) => {
@@ -4956,6 +5142,9 @@ function runStandardPosterCheck(item, opts = {}) {
         "      if layout_mut and nm == 'rex-layout.json':",
         "        data = json.dumps(layout_mut(json.loads(data.decode())), ensure_ascii=False).encode()",
         "      zout.writestr(nm, data)",
+        "def check(cond, msg=''):",
+        "  if not cond:",
+        "    raise AssertionError(msg)",
         "def assert_rejects(label, rex_file, **kw):",
         "  try:",
         "    bmod.validate_rex_package(rex_file, 2, 'jcc.private.cinema.js', expected_base_url=sys.argv[3], **kw)",
@@ -4967,12 +5156,12 @@ function runStandardPosterCheck(item, opts = {}) {
         "  bad_rex = td / 'bad.rex'",
         "  write_tampered(bad_rex, script_mut=lambda txt: txt.replace('\"value\": \"upcomingReleases\"', '\"value\": \"recentTopRated\"', 1))",
         "  err = assert_rejects('dup banner', bad_rex)",
-        "  assert 'duplicate' in err, err",
+        "  check('duplicate' in err, err)",
         "  bad_std = td / 'bad_std.rex'",
         "  def tamper_std(lay): lay[-1]['items'][0]['params'][0]['value'] = 'tencent'; return lay",
         "  write_tampered(bad_std, layout_mut=tamper_std, base_rex=std_rex)",
         "  err_std = assert_rejects('std platform', bad_std, expect_html=True, expected_html_names={'standard-poster.html'}, expected_section_count=25)",
-        "  assert 'platform' in err_std.lower(), err_std",
+        "  check('platform' in err_std.lower(), err_std)",
         "  def mutate_meta(txt, fn):",
         "    m = re.search(r'(WidgetMetadata\\s*=\\s*)(\\{[\\s\\S]*?\\n\\});', txt)",
         "    obj = json.loads(m.group(2))",
@@ -4982,15 +5171,15 @@ function runStandardPosterCheck(item, opts = {}) {
         "    p_tamper = td / f'bad_{mod_fn}.rex'",
         "    write_tampered(p_tamper, script_mut=lambda txt, f=mod_fn: mutate_meta(txt, lambda o: next(x for x in o['modules'] if x['functionName'] == f)['params'][1].update({'value': '30'})))",
         "    err_m = assert_rejects(f'tampered {mod_fn} params', p_tamper)",
-        "    assert mod_fn in err_m, err_m",
+        "    check(mod_fn in err_m, err_m)",
         "  bad_belong_days = td / 'bad_belong_days.rex'",
         "  write_tampered(bad_belong_days, script_mut=lambda txt: mutate_meta(txt, lambda o: next(p for p in next(m for m in o['modules'] if m['functionName'] == 'homeBanner')['params'] if p['name'] == 'days_ahead').update({'belongTo': {'paramName': 'category', 'value': ['upcomingReleases']}})))",
         "  err_bd = assert_rejects('homeBanner.days_ahead belongTo', bad_belong_days)",
-        "  assert 'belongTo' in err_bd, err_bd",
+        "  check('belongTo' in err_bd, err_bd)",
         "  bad_belong_up = td / 'bad_belong_up.rex'",
         "  write_tampered(bad_belong_up, script_mut=lambda txt: mutate_meta(txt, lambda o: next(p for p in next(m for m in o['modules'] if m['functionName'] == 'homeBanner')['params'] if p['name'] == 'upcoming_media_type').update({'belongTo': {'paramName': 'category', 'value': ['upcomingCnDrama']}})))",
         "  err_bu = assert_rejects('homeBanner.upcoming_media_type belongTo', bad_belong_up)",
-        "  assert 'belongTo' in err_bu, err_bu",
+        "  check('belongTo' in err_bu, err_bu)",
         "  for drop_id in ('row-17-upcoming-cn-drama', 'row-18-upcoming-overseas-drama'):",
         "    bad_row = td / f'missing_{drop_id}.rex'",
         "    write_tampered(bad_row, layout_mut=lambda lay, did=drop_id: [s for s in lay if s.get('id') != did])",
@@ -5000,7 +5189,7 @@ function runStandardPosterCheck(item, opts = {}) {
         "      return [dict(s, id=f'{did}-tampered') if s.get('id') == did else s for s in lay]",
         "    write_tampered(bad_renamed, layout_mut=rename_sec)",
         "    err_r = assert_rejects(f'renamed {drop_id}', bad_renamed)",
-        "    assert drop_id in err_r, err_r",
+        "    check(drop_id in err_r, err_r)",
         "  bad_dup_lp = td / 'bad_dup_lp.rex'",
         "  def add_dup_lp(lay):",
         "    out = []",
@@ -5013,25 +5202,25 @@ function runStandardPosterCheck(item, opts = {}) {
         "    return out",
         "  write_tampered(bad_dup_lp, layout_mut=add_dup_lp)",
         "  err_dlp = assert_rejects('dup layout param', bad_dup_lp)",
-        "  assert 'duplicate' in err_dlp, err_dlp",
+        "  check('duplicate' in err_dlp, err_dlp)",
         "  bad_title_up = td / 'bad_title_up.rex'",
         "  def mut_up_title(lay):",
         "    return [dict(s, title='错误定档标题') if s.get('id') == 'row-16-upcoming' else s for s in lay]",
         "  write_tampered(bad_title_up, layout_mut=mut_up_title)",
         "  err_tu = assert_rejects('wrong upcoming title', bad_title_up)",
-        "  assert 'title' in err_tu, err_tu",
+        "  check('title' in err_tu, err_tu)",
         "  bad_dup_modid = td / 'bad_dup_modid.rex'",
         "  write_tampered(bad_dup_modid, script_mut=lambda txt: mutate_meta(txt, lambda o: next(m for m in o['modules'] if m['functionName'] == 'upcomingOverseasDrama').update({'id': 'upcomingCnDrama'})))",
         "  err_dmi = assert_rejects('dup module id', bad_dup_modid)",
-        "  assert 'duplicate module id' in err_dmi, err_dmi",
+        "  check('duplicate module id' in err_dmi, err_dmi)",
         "  bad_hb_def = td / 'bad_hb_def.rex'",
         "  write_tampered(bad_hb_def, script_mut=lambda txt: mutate_meta(txt, lambda o: next(p for p in next(m for m in o['modules'] if m['functionName'] == 'homeBanner')['params'] if p['name'] == 'category').update({'value': 'nonExistentCat'})))",
         "  err_hbd = assert_rejects('bad homeBanner category default', bad_hb_def)",
-        "  assert 'default' in err_hbd, err_hbd",
+        "  check('default' in err_hbd, err_hbd)",
         "  bad_drop_up_page = td / 'bad_drop_up_page.rex'",
         "  write_tampered(bad_drop_up_page, script_mut=lambda txt: mutate_meta(txt, lambda o: next(m for m in o['modules'] if m['functionName'] == 'upcomingReleases').update({'params': [p for p in next(m for m in o['modules'] if m['functionName'] == 'upcomingReleases')['params'] if p['name'] != 'page']})))",
         "  err_dup = assert_rejects('drop upcomingReleases page param', bad_drop_up_page)",
-        "  assert 'upcomingReleases' in err_dup, err_dup",
+        "  check('upcomingReleases' in err_dup, err_dup)",
         "  bad_std_card = td / 'bad_std_card.rex'",
         "  def tamper_std_card(lay):",
         "    lay2 = [dict(s) for s in lay]",
@@ -5039,7 +5228,7 @@ function runStandardPosterCheck(item, opts = {}) {
         "    return lay2",
         "  write_tampered(bad_std_card, layout_mut=tamper_std_card, base_rex=std_rex)",
         "  err_sc = assert_rejects('tampered std platform card id', bad_std_card, expect_html=True, expected_html_names={'standard-poster.html'}, expected_section_count=25)",
-        "  assert 'card id' in err_sc, err_sc",
+        "  check('card id' in err_sc, err_sc)",
         "print('DUP_BANNER_REJECTED_OK')"
       ].join("\n"),
       path.join(BASE_DIR, "build.py"),
@@ -5050,6 +5239,129 @@ function runStandardPosterCheck(item, opts = {}) {
     { encoding: "utf8" }
   );
   assert.ok(dupBannerCheck.includes("DUP_BANNER_REJECTED_OK"));
+
+  // 12I-lite. build.py validate_rex_package validates the 3 Lite .rex packages and rejects Lite layout/HTML tampering
+  const liteTamperCheck = execFileSync(
+    "python3",
+    [
+      "-BO",
+      "-c",
+      [
+        "import importlib.util, json, sys, tempfile, zipfile",
+        "from pathlib import Path",
+        "spec = importlib.util.spec_from_file_location('bmod', sys.argv[1])",
+        "bmod = importlib.util.module_from_spec(spec)",
+        "spec.loader.exec_module(bmod)",
+        "ios_lite, ios_std_lite, tvos_lite, ios_full = (Path(p) for p in sys.argv[2:6])",
+        "base_url = sys.argv[6]",
+        "icon_bytes = Path(sys.argv[7]).read_bytes()",
+        "def check(cond, msg=''):",
+        "  if not cond:",
+        "    raise AssertionError(msg)",
+        "for rex_p, mver, sc_name, exp_html, exp_html_names in [",
+        "  (ios_lite, 2, 'jcc.private.cinema.js', True, {'template-1.html', 'template-3.html'}),",
+        "  (ios_std_lite, 2, 'jcc.private.cinema.js', True, {'standard-poster.html'}),",
+        "  (tvos_lite, 1, 'jcc.private.cinema.tv.js', False, set()),",
+        "]:",
+        "  bmod.validate_rex_package(",
+        "    rex_p, mver, sc_name,",
+        "    expected_icon_bytes=icon_bytes,",
+        "    expect_html=exp_html,",
+        "    expected_html_names=exp_html_names,",
+        "    expected_base_url=base_url,",
+        "    expected_section_count=len(bmod.LITE_SECTION_IDS),",
+        "    expected_section_ids=bmod.LITE_SECTION_IDS,",
+        "    expected_referenced_fns=bmod.LITE_REFERENCED_FNS,",
+        "    expected_section_fns=bmod.LITE_SECTION_FNS,",
+        "  )",
+        "def write_tampered_lite(base_rex, out_path, layout_mut=None, extra_entries=None):",
+        "  with zipfile.ZipFile(base_rex, 'r') as zin, zipfile.ZipFile(out_path, 'w') as zout:",
+        "    for nm in zin.namelist():",
+        "      data = zin.read(nm)",
+        "      if layout_mut and nm == 'rex-layout.json':",
+        "        data = json.dumps(layout_mut(json.loads(data.decode('utf-8'))), ensure_ascii=False).encode('utf-8')",
+        "      zout.writestr(nm, data)",
+        "    if extra_entries:",
+        "      for nm, data in extra_entries.items():",
+        "        zout.writestr(nm, data)",
+        "def assert_rejects_lite(label, rex_file, mver=2, sc_name='jcc.private.cinema.js', expected_section_fns=bmod.LITE_SECTION_FNS, **kw):",
+        "  try:",
+        "    bmod.validate_rex_package(",
+        "      rex_file, mver, sc_name,",
+        "      expected_base_url=base_url,",
+        "      expected_section_count=len(bmod.LITE_SECTION_IDS),",
+        "      expected_section_ids=bmod.LITE_SECTION_IDS,",
+        "      expected_referenced_fns=bmod.LITE_REFERENCED_FNS,",
+        "      expected_section_fns=expected_section_fns,",
+        "      **kw,",
+        "    )",
+        "    raise SystemExit(f'expected ValueError for {label}')",
+        "  except ValueError as e:",
+        "    return str(e)",
+        "def swap_movie_cn(lay):",
+        "  out = json.loads(json.dumps(lay))",
+        "  s_mv = next(s for s in out if s.get('id') == 'row-3-overseas-movie')",
+        "  s_cn = next(s for s in out if s.get('id') == 'row-6-cn-drama')",
+        "  i_mv, i_cn = s_mv['items'][0], s_cn['items'][0]",
+        "  i_mv['functionId'], i_cn['functionId'] = i_cn['functionId'], i_mv['functionId']",
+        "  i_mv['params'], i_cn['params'] = i_cn['params'], i_mv['params']",
+        "  return out",
+        "with zipfile.ZipFile(ios_full, 'r') as zfull:",
+        "  tpl2_bytes = zfull.read('rex-html/template-2.html')",
+        "with tempfile.TemporaryDirectory() as td:",
+        "  td = Path(td)",
+        "  bad_missing = td / 'lite_missing.rex'",
+        "  write_tampered_lite(ios_lite, bad_missing, layout_mut=lambda lay: [s for s in lay if s.get('id') != 'row-6-cn-drama'])",
+        "  err_m = assert_rejects_lite('missing lite section', bad_missing, expect_html=True, expected_html_names={'template-1.html', 'template-3.html'})",
+        "  check('expected 7 layout sections' in err_m, err_m)",
+        "  bad_renamed = td / 'lite_renamed.rex'",
+        "  write_tampered_lite(ios_lite, bad_renamed, layout_mut=lambda lay: [dict(s, id='row-6-cn-drama-tampered') if s.get('id') == 'row-6-cn-drama' else s for s in lay])",
+        "  err_r = assert_rejects_lite('renamed lite section', bad_renamed, expect_html=True, expected_html_names={'template-1.html', 'template-3.html'})",
+        "  check('section IDs mismatch' in err_r, err_r)",
+        "  bad_tv_renamed = td / 'tvos_lite_renamed.rex'",
+        "  write_tampered_lite(tvos_lite, bad_tv_renamed, layout_mut=lambda lay: [dict(s, id='row-1-tampered') if s.get('id') == 'row-1-weekly-on-air' else s for s in lay])",
+        "  err_tvr = assert_rejects_lite('tvos renamed lite section', bad_tv_renamed, mver=1, sc_name='jcc.private.cinema.tv.js', expect_html=False, expected_html_names=set())",
+        "  check('section IDs mismatch' in err_tvr, err_tvr)",
+        "  bad_extra_html = td / 'lite_extra_html.rex'",
+        "  write_tampered_lite(ios_lite, bad_extra_html, extra_entries={'rex-html/template-2.html': tpl2_bytes})",
+        "  err_eh1 = assert_rejects_lite('unreferenced template-2 with expanded expected_html_names', bad_extra_html, expect_html=True, expected_html_names={'template-1.html', 'template-2.html', 'template-3.html'})",
+        "  check('must match layout-referenced templates' in err_eh1, err_eh1)",
+        "  err_eh2 = assert_rejects_lite('unreferenced template-2 with strict expected_html_names', bad_extra_html, expect_html=True, expected_html_names={'template-1.html', 'template-3.html'})",
+        "  check('expected rex-html entries' in err_eh2, err_eh2)",
+        "  err_eh3 = assert_rejects_lite('unreferenced template-2 with expect_html=None', bad_extra_html, expect_html=None, expected_html_names=None)",
+        "  check('must match layout-referenced templates' in err_eh3, err_eh3)",
+        "  bad_fn = td / 'lite_mutated_fn.rex'",
+        "  write_tampered_lite(ios_std_lite, bad_fn, layout_mut=lambda lay: [dict(s, items=[dict(s['items'][0], functionId='cnMovieLatest')]) if s.get('id') == 'row-6-cn-drama' else s for s in lay])",
+        "  err_fn_map = assert_rejects_lite('mutated content row functionId (per-section)', bad_fn, expect_html=True, expected_html_names={'standard-poster.html'})",
+        "  check('functionId mismatch' in err_fn_map, err_fn_map)",
+        "  err_fn_set = assert_rejects_lite('mutated content row functionId (set-only)', bad_fn, expect_html=True, expected_html_names={'standard-poster.html'}, expected_section_fns=None)",
+        "  check('referenced_fns mismatch' in err_fn_set, err_fn_set)",
+        "  for lbl_sw, rex_sw, mver_sw, sc_sw, eh_sw, ehn_sw in [",
+        "    ('iOS-lite', ios_lite, 2, 'jcc.private.cinema.js', True, {'template-1.html', 'template-3.html'}),",
+        "    ('iOS-standard-lite', ios_std_lite, 2, 'jcc.private.cinema.js', True, {'standard-poster.html'}),",
+        "    ('tvOS-lite', tvos_lite, 1, 'jcc.private.cinema.tv.js', False, set()),",
+        "  ]:",
+        "    bad_swap = td / f'lite_swap_{lbl_sw}.rex'",
+        "    write_tampered_lite(rex_sw, bad_swap, layout_mut=swap_movie_cn)",
+        "    err_sw = assert_rejects_lite(f'swapped row-3/row-6 in {lbl_sw}', bad_swap, mver=mver_sw, sc_name=sc_sw, expect_html=eh_sw, expected_html_names=ehn_sw)",
+        "    check('functionId mismatch' in err_sw and 'row-3-overseas-movie' in err_sw, err_sw)",
+        "  bad_inactive = td / 'lite_inactive.rex'",
+        "  write_tampered_lite(ios_lite, bad_inactive, layout_mut=lambda lay: [dict(s, isActive=False) if s.get('id') == 'row-4-western-drama' else s for s in lay])",
+        "  err_ia = assert_rejects_lite('inactive lite section', bad_inactive, expect_html=True, expected_html_names={'template-1.html', 'template-3.html'})",
+        "  check('isActive=True' in err_ia, err_ia)",
+        "print('LITE_VALIDATION_OK')"
+      ].join("\n"),
+      path.join(BASE_DIR, "build.py"),
+      iosLiteRexPath,
+      iosStandardLiteRexPath,
+      tvosLiteRexPath,
+      iosRexPath,
+      EXPECTED_BASE_URL,
+      iconPath
+    ],
+    { encoding: "utf8" }
+  );
+  assert.ok(liteTamperCheck.includes("LITE_VALIDATION_OK"));
 
   // --------------------------------------------------------------------------
   // 13. v1.4.2 joint-review regressions (13A-13K)

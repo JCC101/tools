@@ -1,6 +1,6 @@
 # 私人影院 · Rex 双端首页配置包（iOS & tvOS）
 
-基于仓库内 [SKILL.md](../SKILL.md) 规范及参考首页包结构定制的个人片单方案，提供 **iOS 暗夜鎏金大卡版**（自定义 HTML 2:3 / 16:9 / 4:3 大卡，20 个区块）、**iOS 鎏金常规小卡版**（自定义 HTML 常规 3 列竖版海报卡，25 个区块：18 大分类 + 国内五大流媒体平台热榜）与 **tvOS 原生巨幕版**（大屏横卡，20 个区块）三套 `.rex` 整合包，共用同一套 TMDB + 防 403 豆瓣双源片单引擎（`v1.4.3` 起新增 `cnPlatformCharts` 国内五大平台实时热榜直连与 TMDB `with_networks` 自动兜底，`v1.4.5` 将定档专区拆分为电影/国产剧/外国剧三轨并采用严格定档日期升序与无状态分片），零配置开箱即用，并支持固定 `.rex` 链接、远端 GitHub Raw `widgetURL` 及 `cinema.fwd` 模块订阅在线更新。
+基于仓库内 [SKILL.md](../SKILL.md) 规范及参考首页包结构定制的个人片单方案，提供 3 套完整版 `.rex` 整合包——**iOS 暗夜鎏金大卡版**（自定义 HTML 2:3 / 16:9 / 4:3 大卡，20 个区块）、**iOS 鎏金常规小卡版**（自定义 HTML 常规 3 列竖版海报卡，25 个区块：18 大分类 + 国内五大流媒体平台热榜）与 **tvOS 原生巨幕版**（大屏横卡，20 个区块），并额外提供对应的 3 套**精简自主版（Lite）** `.rex` 首页包——`jcc-private-cinema-iOS-lite.rex`（iOS 暗夜鎏金精简版，7 区块）、`jcc-private-cinema-iOS-standard-lite.rex`（iOS 鎏金常规精简版，7 区块）与 `jcc-private-cinema-tvOS-lite.rex`（tvOS 巨幕精简版，7 区块），默认仅保留 7 个核心区块并完整内置全部 20 个导出模块脚本供按需自加。6 套首页包共用同一套 TMDB + 防 403 豆瓣双源片单引擎（`v1.4.3` 起新增 `cnPlatformCharts` 国内五大平台实时热榜直连与 TMDB `with_networks` 自动兜底，`v1.4.5` 将定档专区拆分为电影/国产剧/外国剧三轨并采用严格定档日期升序与无状态分片），零配置开箱即用，并支持固定 `.rex` 链接、远端 GitHub Raw `widgetURL` 及 `cinema.fwd` 模块订阅在线更新。
 
 ## 1. 目录结构
 
@@ -19,13 +19,16 @@ Rex/cinema/
 │       └── standard-poster.html     # 鎏金常规 3 列竖版海报卡模板（type=poster-full，供 iOS 常规小卡版使用）
 ├── smoke-live.js                    # 可选真实网络豆瓣接口冒烟脚本（需手工执行，离线 test 不联网）
 └── dist/
-    ├── cinema.fwd                   # ForwardWidget 订阅合集索引（指向远端最新 JS 与图标）
-    ├── icon.png                     # 模块 256×256 自托管图标
-    ├── jcc.private.cinema.js          # iOS 独立数据模块（20 个导出函数）
-    ├── jcc.private.cinema.tv.js       # tvOS 独立数据模块（20 个导出函数）
-    ├── jcc-private-cinema-iOS.rex          # 固定链接 iOS 暗夜鎏金大卡版首页包（20 区块，内置 2:3 / 16:9 / 4:3 鎏金 HTML 卡片 + 远端 widgetURL）
-    ├── jcc-private-cinema-iOS-standard.rex # 固定链接 iOS 鎏金常规小卡版首页包（25 区块：18 精品分类 + 5 大平台热榜，内置 standard-poster.html + 远端 widgetURL）
-    └── jcc-private-cinema-tvOS.rex         # 固定链接 tvOS 原生巨幕版首页包（20 区块，内绑远端 widgetURL）
+    ├── cinema.fwd                               # ForwardWidget 订阅合集索引（指向远端最新 JS 与图标）
+    ├── icon.png                                 # 模块 256×256 自托管图标
+    ├── jcc.private.cinema.js                    # iOS 独立数据模块（20 个导出函数）
+    ├── jcc.private.cinema.tv.js                 # tvOS 独立数据模块（20 个导出函数）
+    ├── jcc-private-cinema-iOS.rex               # 固定链接 iOS 暗夜鎏金大卡版首页包（20 区块，内置 2:3 / 16:9 / 4:3 鎏金 HTML 卡片 + 远端 widgetURL）
+    ├── jcc-private-cinema-iOS-lite.rex          # 固定链接 iOS 暗夜鎏金精简版首页包（7 区块，仅打包被引用的 template-1.html 与 template-3.html，内置全量 20 模块脚本 + 远端 widgetURL）
+    ├── jcc-private-cinema-iOS-standard.rex      # 固定链接 iOS 鎏金常规小卡版首页包（25 区块：18 精品分类 + 5 大平台热榜，内置 standard-poster.html + 远端 widgetURL）
+    ├── jcc-private-cinema-iOS-standard-lite.rex # 固定链接 iOS 鎏金常规精简版首页包（7 区块，内置 standard-poster.html 与全量 20 模块脚本 + 远端 widgetURL）
+    ├── jcc-private-cinema-tvOS.rex              # 固定链接 tvOS 原生巨幕版首页包（20 区块，内绑远端 widgetURL）
+    └── jcc-private-cinema-tvOS-lite.rex         # 固定链接 tvOS 巨幕精简版首页包（7 区块，内置全量 20 模块脚本 + 远端 widgetURL）
 ```
 
 ## 2. 导入到 Rex 与在线更新
@@ -41,7 +44,17 @@ Rex/cinema/
    - **`.fwd` 模块合集订阅**（可在模块订阅中添加，便于检查更新；合集同时列出 `jcc.private.cinema` (iOS) 与 `jcc.private.cinema.tv` (tvOS)，请仅启用/刷新匹配当前设备平台的模块）：
      `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/cinema.fwd`
    - **仅加载数据模块**：也可直接导入 `dist/jcc.private.cinema.js` 或 `dist/jcc.private.cinema.tv.js`。
-2. **`v1.4.x` 升级与日常更新机制**：
+2. **精简自主版 `.rex`（默认 7 排核心，其余模块按需自加）**：
+   - **iPhone / iPad (iOS / iPadOS · 暗夜鎏金精简版，7 区块)**：导入 `dist/jcc-private-cinema-iOS-lite.rex`（`manifest v2`，仅打包被引用的 `template-1.html` 与 `template-3.html` 鎏金大卡模板）：
+     `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-iOS-lite.rex`
+   - **iPhone / iPad (iOS / iPadOS · 鎏金常规精简版，7 区块)**：导入 `dist/jcc-private-cinema-iOS-standard-lite.rex`（`manifest v2`，内置 `standard-poster.html` 常规 3 列竖版鎏金海报卡模板）：
+     `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-iOS-standard-lite.rex`
+   - **Apple TV (tvOS · 巨幕精简版，7 区块)**：导入 `dist/jcc-private-cinema-tvOS-lite.rex`（`manifest v1`，原生巨幕样式）：
+     `https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc-private-cinema-tvOS-lite.rex`
+   - **默认 7 个核心区块**：首页轮播（支持自选全部 19 个分类）、继续观看、本周追更 · 正在热播、高分口碑 · 近期必看、海外电影 · 近期热门、欧美剧 · 近期热门、国产剧 · 近期热门。
+   - **完整内置全量 20 模块脚本**：三套精简版均共用同一套脚本引擎（`jcc.private.cinema` / `jcc.private.cinema.tv`）与 `cinema.fwd` 订阅，脚本库仍**完整内置全部 20 个导出模块**，可在 Rex 首页编辑中随时手动添加任意模块（如日韩剧、国产电影、港台影视、动漫、纪录片、综艺、高分经典、定档三轨及 `cnPlatformCharts` 国内五大平台热榜）。
+   - **重要样式提示**：`tvOS 精简版`在 Rex 中手动添加模块时与原版原生巨幕视觉完全一致；而两个 `iOS` 精简版由于受当前 Rex 客户端限制（「向现有首页直接追加 HTML 卡片尚无操作入口」），默认 7 排之外由用户在客户端手动「+ 添加」的新行将采用 Rex 原生卡片样式展示（如需全套鎏金 HTML 卡片排布，请直接导入完整版 `.rex`）。
+3. **`v1.4.x` 升级与日常更新机制**：
    - **新增板块需重导一次 `.rex`（`v1.4.5` 必读）**：
      - `v1.4.5` 响应 Issue #1 将定档专区拆分为「即将上映 · 电影」（`upcomingReleases` 固定传 `media_type="movie"`）、「即将开播 · 国产剧」（`upcomingCnDrama`）与「即将开播 · 外国剧」（`upcomingOverseasDrama`），模块总数增至 **20 个**（`homeBanner` 可选 **19** 大分类），三端首页布局升级为 **`20 · 25 · 20`** 区块（iOS 大卡 20 / iOS 常规 25 / tvOS 20，原 `v1.4.3` 追加的 5 个国内平台热榜顺延至常规版第 19–23 排）。
      - **从 `v1.4.4` 及更早旧版 `.rex` 升级**：请务必在 Rex「导入首页列表」中粘贴上方对应设备的固定 `.rex` 直链**重新导入一次**（按官方指南导入会生成一套包含新排布的新版首页，切过去使用并按需移除旧首页即可）以获取第 17–18 排国产剧/外国剧定档行与第 16 排新标题「即将上映 · 电影」，并在模块管理中刷新 JS。

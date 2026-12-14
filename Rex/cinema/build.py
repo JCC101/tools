@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+import copy
 import hashlib
 import json
 import math
@@ -33,6 +34,18 @@ HTML_BASE_TEMPLATE = HTML_DIR / "card-template.html"
 HTML_STANDARD_TEMPLATE = HTML_DIR / "standard-poster.html"
 DIST_DIR = BASE_DIR / "dist"
 CUSTOM_ICON_PATH = SRC_DIR / "icon.png"
+
+LITE_SECTION_FNS: dict[str, str | None] = {
+    "home-banner": "homeBanner",
+    "home-continue": None,
+    "row-1-weekly-on-air": "weeklyOnAir",
+    "row-2-recent-top-rated": "recentTopRated",
+    "row-3-overseas-movie": "overseasMovieLatest",
+    "row-4-western-drama": "overseasDramaLatest",
+    "row-6-cn-drama": "cnDramaLatest",
+}
+LITE_SECTION_IDS = tuple(LITE_SECTION_FNS.keys())
+LITE_REFERENCED_FNS = {fn for fn in LITE_SECTION_FNS.values() if fn is not None}
 
 _COVER_POSTER_FIRST_JS = (
     "    var rawList=[item.posterPath,item.detailPoster,item.coverUrl,item.backdropPath];\n"
@@ -1045,11 +1058,47 @@ def validate_rex_package(
     expected_html_names: set[str] | None = None,
     expected_base_url: str = RAW_DIST_BASE,
     expected_section_count: int = 20,
+    expected_section_ids: list[str] | tuple[str, ...] | None = None,
+    expected_referenced_fns: set[str] | None = None,
+    expected_section_fns: dict[str, str | None] | None = None,
 ) -> dict:
-    _require(
-        expected_section_count in (20, 25),
-        f"{rex_path.name}: unsupported expected_section_count={expected_section_count!r}",
-    )
+    if expected_section_ids is not None:
+        expected_id_list = list(expected_section_ids)
+        _require(
+            len(expected_id_list) >= 3,
+            f"{rex_path.name}: expected_section_ids must contain at least 3 sections, got {len(expected_id_list)}",
+        )
+        _require(
+            all(isinstance(sid, str) and bool(sid) for sid in expected_id_list),
+            f"{rex_path.name}: expected_section_ids must contain non-empty strings",
+        )
+        _require(
+            len(set(expected_id_list)) == len(expected_id_list),
+            f"{rex_path.name}: duplicate entries in expected_section_ids",
+        )
+        _require(
+            expected_section_count == len(expected_id_list),
+            f"{rex_path.name}: expected_section_count={expected_section_count!r} does not match len(expected_section_ids)={len(expected_id_list)}",
+        )
+        if expected_section_fns is not None:
+            _require(
+                isinstance(expected_section_fns, dict),
+                f"{rex_path.name}: expected_section_fns must be a dict",
+            )
+            _require(
+                set(expected_section_fns.keys()) == set(expected_id_list),
+                f"{rex_path.name}: expected_section_fns keys must match expected_section_ids",
+            )
+    else:
+        _require(
+            expected_section_fns is None,
+            f"{rex_path.name}: expected_section_fns requires expected_section_ids",
+        )
+        expected_id_list = None
+        _require(
+            expected_section_count in (20, 25),
+            f"{rex_path.name}: unsupported expected_section_count={expected_section_count!r}",
+        )
     expected_base = _normalize_base_url(expected_base_url)
     if expect_html is True:
         target_html_names: set[str] | None = (
@@ -1368,112 +1417,140 @@ def validate_rex_package(
             content_row_count == expected_content_rows,
             f"{rex_path.name}: expected {expected_content_rows} content rows, got {content_row_count}",
         )
-        sections_by_id = {sec.get("id"): sec for sec in layout}
-        upcoming_row_specs = [
-            ("row-16-upcoming", "row-16-upcoming-card", "upcomingReleases", "即将上映 · 电影", {"media_type": "movie", "days_ahead": "45"}),
-            ("row-17-upcoming-cn-drama", "row-17-upcoming-cn-drama-card", "upcomingCnDrama", "即将开播 · 国产剧", {"days_ahead": "45"}),
-            ("row-18-upcoming-overseas-drama", "row-18-upcoming-overseas-drama-card", "upcomingOverseasDrama", "即将开播 · 外国剧", {"days_ahead": "45"}),
-        ]
-        for req_sec_id, req_item_id, req_fn, req_title, req_params in upcoming_row_specs:
-            sec = sections_by_id.get(req_sec_id)
-            _require(sec is not None, f"{rex_path.name}: missing required section {req_sec_id}")
+        if expected_id_list is not None:
+            actual_section_ids = [sec.get("id") for sec in layout]
             _require(
-                sec.get("title") == req_title,
-                f"{rex_path.name}: {req_sec_id} title mismatch: expected {req_title!r}, got {sec.get('title')!r}",
+                actual_section_ids == expected_id_list,
+                f"{rex_path.name}: layout section IDs mismatch: expected {expected_id_list}, got {actual_section_ids}",
             )
-            _require(sec.get("isActive") is True, f"{rex_path.name}: {req_sec_id} must have isActive=True")
-            sec_items = sec.get("items", [])
-            _require(len(sec_items) == 1, f"{rex_path.name}: {req_sec_id} must have exactly 1 item")
-            it = sec_items[0]
-            _require(
-                it.get("id") == req_item_id,
-                f"{rex_path.name}: {req_sec_id} item id mismatch: expected {req_item_id!r}, got {it.get('id')!r}",
-            )
-            _require(
-                it.get("title") == req_title,
-                f"{rex_path.name}: {req_sec_id} item title mismatch: expected {req_title!r}, got {it.get('title')!r}",
-            )
-            _require(
-                it.get("functionId") == req_fn,
-                f"{rex_path.name}: {req_sec_id} must use functionId {req_fn!r}, got {it.get('functionId')!r}",
-            )
-            param_map = {lp.get("key"): lp.get("value") for lp in it.get("params", [])}
-            _require(
-                param_map == req_params,
-                f"{rex_path.name}: {req_sec_id} params mismatch: expected {req_params!r}, got {param_map!r}",
-            )
-
-        if expected_section_count == 20:
-            expected_fns = set(modules_by_fn.keys()) - {"cnPlatformCharts"}
-            _require(
-                referenced_fns == expected_fns,
-                f"{rex_path.name}: 20-section layout must cover {sorted(expected_fns)}, missing={expected_fns - referenced_fns}, extra={referenced_fns - expected_fns}",
-            )
-            _require(
-                [sec.get("id") for sec in layout[-3:]] == [s[0] for s in upcoming_row_specs],
-                f"{rex_path.name}: last 3 sections must be {[s[0] for s in upcoming_row_specs]}",
-            )
+            for sec in layout:
+                _require(
+                    sec.get("isActive") is True,
+                    f"{rex_path.name}: section {sec.get('id')!r} must have isActive=True",
+                )
+            if expected_section_fns is not None:
+                for sec in layout:
+                    sec_id = sec.get("id")
+                    exp_fn = expected_section_fns[sec_id]
+                    sec_items = sec.get("items", [])
+                    _require(len(sec_items) == 1, f"{rex_path.name}: section {sec_id!r} must have exactly 1 item")
+                    actual_fn = sec_items[0].get("functionId") or None
+                    _require(
+                        actual_fn == exp_fn,
+                        f"{rex_path.name}: section {sec_id!r} functionId mismatch: expected {exp_fn!r}, got {actual_fn!r}",
+                    )
+            if expected_referenced_fns is not None:
+                _require(
+                    referenced_fns == expected_referenced_fns,
+                    f"{rex_path.name}: referenced_fns mismatch: expected {sorted(expected_referenced_fns)}, got {sorted(referenced_fns)}",
+                )
         else:
-            expected_fns = set(modules_by_fn.keys())
-            _require(
-                referenced_fns == expected_fns,
-                f"{rex_path.name}: 25-section layout must cover all 20 modules, missing={expected_fns - referenced_fns}",
-            )
-            _require(
-                [sec.get("id") for sec in layout[-8:-5]] == [s[0] for s in upcoming_row_specs],
-                f"{rex_path.name}: sections 18-20 must be {[s[0] for s in upcoming_row_specs]}",
-            )
-            appended_rows = layout[-5:]
-            expected_row_ids = [
-                "row-17-cn-tencent",
-                "row-18-cn-iqiyi",
-                "row-19-cn-youku",
-                "row-20-cn-mgtv",
-                "row-21-cn-bilibili",
+            sections_by_id = {sec.get("id"): sec for sec in layout}
+            upcoming_row_specs = [
+                ("row-16-upcoming", "row-16-upcoming-card", "upcomingReleases", "即将上映 · 电影", {"media_type": "movie", "days_ahead": "45"}),
+                ("row-17-upcoming-cn-drama", "row-17-upcoming-cn-drama-card", "upcomingCnDrama", "即将开播 · 国产剧", {"days_ahead": "45"}),
+                ("row-18-upcoming-overseas-drama", "row-18-upcoming-overseas-drama-card", "upcomingOverseasDrama", "即将开播 · 外国剧", {"days_ahead": "45"}),
             ]
-            _require(
-                [sec.get("id") for sec in appended_rows] == expected_row_ids,
-                f"{rex_path.name}: expected appended CN platform rows {expected_row_ids}, got {[sec.get('id') for sec in appended_rows]}",
-            )
-            cn_platforms: list[str] = []
-            expected_cn_specs = [
-                ("row-17-cn-tencent", "row-17-cn-tencent-card", "tencent", "all"),
-                ("row-18-cn-iqiyi", "row-18-cn-iqiyi-card", "iqiyi", "all"),
-                ("row-19-cn-youku", "row-19-cn-youku-card", "youku", "all"),
-                ("row-20-cn-mgtv", "row-20-cn-mgtv-card", "mgtv", "all"),
-                ("row-21-cn-bilibili", "row-21-cn-bilibili-card", "bilibili", "anime"),
-            ]
-            for sec, (exp_row_id, exp_card_id, exp_plat, exp_mt) in zip(appended_rows, expected_cn_specs):
-                _require(sec.get("isActive") is True, f"{rex_path.name}: {sec.get('id')} must have isActive=True")
+            for req_sec_id, req_item_id, req_fn, req_title, req_params in upcoming_row_specs:
+                sec = sections_by_id.get(req_sec_id)
+                _require(sec is not None, f"{rex_path.name}: missing required section {req_sec_id}")
+                _require(
+                    sec.get("title") == req_title,
+                    f"{rex_path.name}: {req_sec_id} title mismatch: expected {req_title!r}, got {sec.get('title')!r}",
+                )
+                _require(sec.get("isActive") is True, f"{rex_path.name}: {req_sec_id} must have isActive=True")
                 sec_items = sec.get("items", [])
-                _require(len(sec_items) == 1, f"{rex_path.name}: {sec.get('id')} must have exactly 1 item")
+                _require(len(sec_items) == 1, f"{rex_path.name}: {req_sec_id} must have exactly 1 item")
                 it = sec_items[0]
                 _require(
-                    it.get("id") == exp_card_id,
-                    f"{rex_path.name}: {exp_row_id} card id mismatch: expected {exp_card_id!r}, got {it.get('id')!r}",
+                    it.get("id") == req_item_id,
+                    f"{rex_path.name}: {req_sec_id} item id mismatch: expected {req_item_id!r}, got {it.get('id')!r}",
                 )
                 _require(
-                    it.get("functionId") == "cnPlatformCharts",
-                    f"{rex_path.name}: {sec.get('id')} must use functionId 'cnPlatformCharts', got {it.get('functionId')!r}",
+                    it.get("title") == req_title,
+                    f"{rex_path.name}: {req_sec_id} item title mismatch: expected {req_title!r}, got {it.get('title')!r}",
                 )
                 _require(
-                    it.get("name") == "私人影院 (iOS)"
-                    and it.get("count") == 0
-                    and it.get("iconUrl") == ""
-                    and it.get("subtitle") == "",
-                    f"{rex_path.name}: {sec.get('id')} item metadata fields mismatch",
+                    it.get("functionId") == req_fn,
+                    f"{rex_path.name}: {req_sec_id} must use functionId {req_fn!r}, got {it.get('functionId')!r}",
                 )
                 param_map = {lp.get("key"): lp.get("value") for lp in it.get("params", [])}
                 _require(
-                    param_map == {"platform": exp_plat, "media_type": exp_mt},
-                    f"{rex_path.name}: {exp_row_id} params mismatch: expected {{platform={exp_plat!r}, media_type={exp_mt!r}}}, got {param_map!r}",
+                    param_map == req_params,
+                    f"{rex_path.name}: {req_sec_id} params mismatch: expected {req_params!r}, got {param_map!r}",
                 )
-                cn_platforms.append(param_map.get("platform"))
-            expected_platforms = ["tencent", "iqiyi", "youku", "mgtv", "bilibili"]
-            _require(
-                cn_platforms == expected_platforms and len(set(cn_platforms)) == 5,
-                f"{rex_path.name}: appended CN platform rows must cover all 5 distinct CN platforms {expected_platforms}, got {cn_platforms}",
-            )
+
+            if expected_section_count == 20:
+                expected_fns = set(modules_by_fn.keys()) - {"cnPlatformCharts"}
+                _require(
+                    referenced_fns == expected_fns,
+                    f"{rex_path.name}: 20-section layout must cover {sorted(expected_fns)}, missing={expected_fns - referenced_fns}, extra={referenced_fns - expected_fns}",
+                )
+                _require(
+                    [sec.get("id") for sec in layout[-3:]] == [s[0] for s in upcoming_row_specs],
+                    f"{rex_path.name}: last 3 sections must be {[s[0] for s in upcoming_row_specs]}",
+                )
+            else:
+                expected_fns = set(modules_by_fn.keys())
+                _require(
+                    referenced_fns == expected_fns,
+                    f"{rex_path.name}: 25-section layout must cover all 20 modules, missing={expected_fns - referenced_fns}",
+                )
+                _require(
+                    [sec.get("id") for sec in layout[-8:-5]] == [s[0] for s in upcoming_row_specs],
+                    f"{rex_path.name}: sections 18-20 must be {[s[0] for s in upcoming_row_specs]}",
+                )
+                appended_rows = layout[-5:]
+                expected_row_ids = [
+                    "row-17-cn-tencent",
+                    "row-18-cn-iqiyi",
+                    "row-19-cn-youku",
+                    "row-20-cn-mgtv",
+                    "row-21-cn-bilibili",
+                ]
+                _require(
+                    [sec.get("id") for sec in appended_rows] == expected_row_ids,
+                    f"{rex_path.name}: expected appended CN platform rows {expected_row_ids}, got {[sec.get('id') for sec in appended_rows]}",
+                )
+                cn_platforms: list[str] = []
+                expected_cn_specs = [
+                    ("row-17-cn-tencent", "row-17-cn-tencent-card", "tencent", "all"),
+                    ("row-18-cn-iqiyi", "row-18-cn-iqiyi-card", "iqiyi", "all"),
+                    ("row-19-cn-youku", "row-19-cn-youku-card", "youku", "all"),
+                    ("row-20-cn-mgtv", "row-20-cn-mgtv-card", "mgtv", "all"),
+                    ("row-21-cn-bilibili", "row-21-cn-bilibili-card", "bilibili", "anime"),
+                ]
+                for sec, (exp_row_id, exp_card_id, exp_plat, exp_mt) in zip(appended_rows, expected_cn_specs):
+                    _require(sec.get("isActive") is True, f"{rex_path.name}: {sec.get('id')} must have isActive=True")
+                    sec_items = sec.get("items", [])
+                    _require(len(sec_items) == 1, f"{rex_path.name}: {sec.get('id')} must have exactly 1 item")
+                    it = sec_items[0]
+                    _require(
+                        it.get("id") == exp_card_id,
+                        f"{rex_path.name}: {exp_row_id} card id mismatch: expected {exp_card_id!r}, got {it.get('id')!r}",
+                    )
+                    _require(
+                        it.get("functionId") == "cnPlatformCharts",
+                        f"{rex_path.name}: {sec.get('id')} must use functionId 'cnPlatformCharts', got {it.get('functionId')!r}",
+                    )
+                    _require(
+                        it.get("name") == "私人影院 (iOS)"
+                        and it.get("count") == 0
+                        and it.get("iconUrl") == ""
+                        and it.get("subtitle") == "",
+                        f"{rex_path.name}: {sec.get('id')} item metadata fields mismatch",
+                    )
+                    param_map = {lp.get("key"): lp.get("value") for lp in it.get("params", [])}
+                    _require(
+                        param_map == {"platform": exp_plat, "media_type": exp_mt},
+                        f"{rex_path.name}: {exp_row_id} params mismatch: expected {{platform={exp_plat!r}, media_type={exp_mt!r}}}, got {param_map!r}",
+                    )
+                    cn_platforms.append(param_map.get("platform"))
+                expected_platforms = ["tencent", "iqiyi", "youku", "mgtv", "bilibili"]
+                _require(
+                    cn_platforms == expected_platforms and len(set(cn_platforms)) == 5,
+                    f"{rex_path.name}: appended CN platform rows must cover all 5 distinct CN platforms {expected_platforms}, got {cn_platforms}",
+                )
         html_members = sorted(n for n in names if n.startswith("rex-html/"))
         if expect_html is True or target_html_names is not None:
             expected_member_paths = sorted(f"rex-html/{name}" for name in target_html_names)
@@ -1483,6 +1560,12 @@ def validate_rex_package(
             )
         elif expect_html is False:
             _require(len(html_members) == 0, f"{rex_path.name}: unexpected rex-html templates in native package: {html_members}")
+        if expected_id_list is not None and html_members:
+            bundled_html_names = {hm.removeprefix("rex-html/") for hm in html_members}
+            _require(
+                set(tpl_bindings.keys()) == bundled_html_names,
+                f"{rex_path.name}: bundled HTML templates {sorted(bundled_html_names)} must match layout-referenced templates {sorted(tpl_bindings.keys())}",
+            )
 
         has_node = bool(shutil.which("node"))
         for hm in html_members:
@@ -1622,8 +1705,8 @@ def _rewrite_layout_widget_urls(layout_obj: list, script_url: str) -> list:
     return layout_obj
 
 
-def _make_ios_standard_layout(layout_obj: list) -> list:
-    """Derive standard-size vertical-poster HTML card iOS layout (25 sections with 5 appended CN platform rows) from layout-ios.json."""
+def _apply_standard_poster_cards(layout_obj: list) -> list:
+    """Apply standard-poster.html card settings to content rows while keeping home-banner and home-continue native."""
     for section in layout_obj:
         sec_id = section.get("id")
         for item in section.get("items", []):
@@ -1638,6 +1721,12 @@ def _make_ios_standard_layout(layout_obj: list) -> list:
             item["style"] = "fullWidthPoster"
             item["gridSize"] = [-1, 2.3]
             item["htmlTemplate"] = "standard-poster.html"
+    return layout_obj
+
+
+def _make_ios_standard_layout(layout_obj: list) -> list:
+    """Derive standard-size vertical-poster HTML card iOS layout (25 sections with 5 appended CN platform rows) from layout-ios.json."""
+    _apply_standard_poster_cards(layout_obj)
 
     cn_platform_rows = [
         ("row-17-cn-tencent", "腾讯视频 · 热门精选", "row-17-cn-tencent-card", "tencent", "all"),
@@ -1676,6 +1765,34 @@ def _make_ios_standard_layout(layout_obj: list) -> list:
             }
         )
     return layout_obj
+
+
+def _make_lite_layout(layout_obj: list, section_ids: tuple[str, ...] = LITE_SECTION_IDS) -> list:
+    """Deep-copy and filter layout_obj to strictly preserve the requested section_ids order."""
+    if not isinstance(layout_obj, list):
+        raise ValueError(f"layout_obj must be a list, got {type(layout_obj).__name__}")
+    req_ids = list(section_ids)
+    if len(set(req_ids)) != len(req_ids):
+        raise ValueError("duplicate section IDs in section_ids")
+    required = set(req_ids)
+    matched: dict[str, dict] = {}
+    for section in layout_obj:
+        if not isinstance(section, dict):
+            continue
+        sec_id = section.get("id")
+        if isinstance(sec_id, str) and sec_id in required:
+            if sec_id in matched:
+                raise ValueError(f"duplicate required section id in layout: {sec_id!r}")
+            matched[sec_id] = section
+    missing = [sid for sid in req_ids if sid not in matched]
+    if missing:
+        raise ValueError(f"missing required section ids in layout: {missing}")
+    return [copy.deepcopy(matched[sid]) for sid in req_ids]
+
+
+def _make_ios_standard_lite_layout(layout_obj: list) -> list:
+    """Derive standard-size vertical-poster HTML card iOS Lite layout (7 sections) from layout-ios.json."""
+    return _apply_standard_poster_cards(_make_lite_layout(layout_obj))
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -1753,6 +1870,60 @@ def main(argv: list[str] | None = None) -> None:
             "expected_section_count": 20,
             "home_title": "私人影院 (tvOS)",
             "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：18大精品分类 + 防403豆瓣高命中 + 双源全集判定",
+            "expect_html": False,
+            "expected_html_names": set(),
+            "html_files": {},
+        },
+        {
+            "platform": "ios",
+            "manifest_version": 2,
+            "script_name": "jcc.private.cinema.js",
+            "rex_name": "jcc-private-cinema-iOS-lite.rex",
+            "layout_file": SRC_DIR / "layout-ios.json",
+            "layout_transform": _make_lite_layout,
+            "expected_section_count": len(LITE_SECTION_IDS),
+            "expected_section_ids": LITE_SECTION_IDS,
+            "expected_referenced_fns": LITE_REFERENCED_FNS,
+            "expected_section_fns": LITE_SECTION_FNS,
+            "home_title": "私人影院 (iOS 精简版)",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜鎏金精简版：默认7排核心片单，内置全量20模块按需自由添加",
+            "expect_html": True,
+            "expected_html_names": {"template-1.html", "template-3.html"},
+            "html_files": {
+                tpl_name: render_html_template(tpl_name, base_card_html)
+                for tpl_name in ("template-1.html", "template-3.html")
+            },
+        },
+        {
+            "platform": "ios",
+            "manifest_version": 2,
+            "script_name": "jcc.private.cinema.js",
+            "rex_name": "jcc-private-cinema-iOS-standard-lite.rex",
+            "layout_file": SRC_DIR / "layout-ios.json",
+            "layout_transform": _make_ios_standard_lite_layout,
+            "expected_section_count": len(LITE_SECTION_IDS),
+            "expected_section_ids": LITE_SECTION_IDS,
+            "expected_referenced_fns": LITE_REFERENCED_FNS,
+            "expected_section_fns": LITE_SECTION_FNS,
+            "home_title": "私人影院 (iOS 常规精简版)",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 鎏金标准卡精简版：默认7排核心片单，内置全量20模块按需自由添加",
+            "expect_html": True,
+            "expected_html_names": {"standard-poster.html"},
+            "html_files": {"standard-poster.html": standard_card_html},
+        },
+        {
+            "platform": "tvos",
+            "manifest_version": 1,
+            "script_name": "jcc.private.cinema.tv.js",
+            "rex_name": "jcc-private-cinema-tvOS-lite.rex",
+            "layout_file": SRC_DIR / "layout-tvos.json",
+            "layout_transform": _make_lite_layout,
+            "expected_section_count": len(LITE_SECTION_IDS),
+            "expected_section_ids": LITE_SECTION_IDS,
+            "expected_referenced_fns": LITE_REFERENCED_FNS,
+            "expected_section_fns": LITE_SECTION_FNS,
+            "home_title": "私人影院 (tvOS 精简版)",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕精简版：默认7排核心片单，内置全量20模块按需自由添加",
             "expect_html": False,
             "expected_html_names": set(),
             "html_files": {},
@@ -1838,6 +2009,9 @@ def main(argv: list[str] | None = None) -> None:
                 expected_html_names=spec["expected_html_names"],
                 expected_base_url=base_url,
                 expected_section_count=spec["expected_section_count"],
+                expected_section_ids=spec.get("expected_section_ids"),
+                expected_referenced_fns=spec.get("expected_referenced_fns"),
+                expected_section_fns=spec.get("expected_section_fns"),
             )
             expected_metas[meta_obj["id"]] = meta_obj
             rex_swaps.append((rex_stage, out_dir / spec["rex_name"]))
