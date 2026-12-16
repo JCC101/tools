@@ -263,21 +263,21 @@ function classicMasterpieces(params = {}) {
 function upcomingCnDrama(params = {}) {
   return runEntry("upcomingCnDrama", () => {
     const p = safeParamsObj(params);
-    return queryUpcomingReleases({ page: p.page, mediaType: "tv", regionMode: "cn", daysAhead: p.days_ahead, priorityTier: p._priorityTier });
+    return queryUpcomingReleases({ page: p.page, mediaType: "tv", regionMode: "cn", daysAhead: p.days_ahead, recentDays: p.recent_days, priorityTier: p._priorityTier });
   });
 }
 
 function upcomingOverseasDrama(params = {}) {
   return runEntry("upcomingOverseasDrama", () => {
     const p = safeParamsObj(params);
-    return queryUpcomingReleases({ page: p.page, mediaType: "tv", regionMode: "overseas", daysAhead: p.days_ahead, priorityTier: p._priorityTier });
+    return queryUpcomingReleases({ page: p.page, mediaType: "tv", regionMode: "overseas", daysAhead: p.days_ahead, recentDays: p.recent_days, priorityTier: p._priorityTier });
   });
 }
 
 function upcomingReleases(params = {}) {
   return runEntry("upcomingReleases", () => {
     const p = safeParamsObj(params);
-    return queryUpcomingReleases({ page: p.page, mediaType: p.media_type, regionMode: "all", daysAhead: p.days_ahead, priorityTier: p._priorityTier });
+    return queryUpcomingReleases({ page: p.page, mediaType: p.media_type, regionMode: "all", daysAhead: p.days_ahead, recentDays: p.recent_days, priorityTier: p._priorityTier });
   });
 }
 
@@ -349,6 +349,9 @@ function homeBanner(params = {}) {
     }
     if (category === "upcomingReleases" && p.upcoming_media_type !== undefined) {
       forwardParams.media_type = p.upcoming_media_type;
+    }
+    if (category === "upcomingReleases" || category === "upcomingCnDrama" || category === "upcomingOverseasDrama") {
+      forwardParams.recent_days = "0";
     }
     const items = await BANNER_HANDLERS[category](forwardParams);
     const withBackdrop = items.filter((it) => !!it.backdropPath);

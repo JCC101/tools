@@ -840,12 +840,18 @@ function mountHtmlCardSandbox(templateName, scriptSource, elementIds, item, opts
     }
   };
   if (opts.canOpen !== undefined) RexWidget.canOpen = opts.canOpen;
+  const SandboxDate = (typeof opts.nowMs === "number")
+    ? class extends Date {
+        constructor(...a) { super(...(a.length ? a : [opts.nowMs])); }
+        static now() { return opts.nowMs; }
+      }
+    : Date;
   const domSandbox = {
     window: { RexWidget },
     document: { getElementById: (id) => elements[id] },
     setTimeout: (fn, ms) => { const id = nextTimerId++; activeTimers.set(id, { fn, ms: Number(ms) || 0 }); return id; },
     clearTimeout: (id) => { activeTimers.delete(id); },
-    Date, Math, Promise, Array, String, RegExp, isNaN, isFinite
+    Date: SandboxDate, Math, Promise, Array, String, RegExp, isNaN, isFinite
   };
   vm.runInNewContext(scriptSource, domSandbox, { filename: templateName });
   assert.ok(typeof contentCb === "function" && typeof layoutCb === "function" && typeof artworkCb === "function");
@@ -898,7 +904,7 @@ function runStandardPosterCheck(item, opts = {}) {
   const ios = createCatalogSandbox(IOS_JS);
   const metaIos = ios.ctx.WidgetMetadata;
   assert.equal(metaIos.id, "jcc.private.cinema");
-  assert.equal(metaIos.version, "1.5.0");
+  assert.equal(metaIos.version, "1.5.1");
   assert.ok(!metaIos.globalParams, "globalParams must be omitted");
   assert.equal(metaIos.modules.length, 20);
   for (const mod of metaIos.modules) {
@@ -949,7 +955,7 @@ function runStandardPosterCheck(item, opts = {}) {
   const tvos = createCatalogSandbox(TVOS_JS);
   const metaTv = tvos.ctx.WidgetMetadata;
   assert.equal(metaTv.id, "jcc.private.cinema.tv");
-  assert.equal(metaTv.version, "1.5.0");
+  assert.equal(metaTv.version, "1.5.1");
   assert.equal(metaTv.modules.length, 20);
   for (const mod of metaTv.modules) {
     assert.equal(typeof tvos.ctx[mod.functionName], "function");
@@ -1059,13 +1065,18 @@ function runStandardPosterCheck(item, opts = {}) {
   for (const [rexPathPkg, scriptNm, expSections] of [[iosRexPath, "jcc.private.cinema.js", 20], [iosStandardRexPath, "jcc.private.cinema.js", 25], [tvosRexPath, "jcc.private.cinema.tv.js", 20]]) {
     const pkg = inspectRex(rexPathPkg, scriptNm);
     assert.equal(pkg.layout.length, expSections);
-    assert.equal(pkg.meta.version, "1.5.0");
+    assert.equal(pkg.meta.version, "1.5.1");
     assert.equal(pkg.meta.modules.length, 20);
     const hb = pkg.meta.modules.find((m) => m.functionName === "homeBanner");
     assert.equal(hb.params.find((p) => p.name === "category").enumOptions.length, 19);
     assert.deepEqual(hb.params.find((p) => p.name === "days_ahead").belongTo, {
       paramName: "category", value: ["upcomingReleases", "upcomingCnDrama", "upcomingOverseasDrama"]
     });
+    for (const upFn of ["upcomingReleases", "upcomingCnDrama", "upcomingOverseasDrama"]) {
+      const rdP = pkg.meta.modules.find((m) => m.functionName === upFn).params.find((p) => p.name === "recent_days");
+      assert.equal(rdP.value, "15");
+      assert.deepEqual(rdP.enumOptions.map((o) => o.value), ["0", "15", "30"]);
+    }
   }
   const stdPkg = inspectRex(iosStandardRexPath, "jcc.private.cinema.js");
   assert.deepEqual(stdPkg.names.filter((n) => n.startsWith("rex-html/")).sort(), ["rex-html/standard-poster.html"]);
@@ -1217,6 +1228,21 @@ function runStandardPosterCheck(item, opts = {}) {
   const tFut120 = runHtmlTemplateCheck("template-3.html", { id: 39903, type: "tmdb", mediaType: "movie", title: "未来电影", releaseDate: bjDateShift(10), posterPath: "/p3.jpg", genreTitle: `${bjDateShift(10).slice(5).replace("-", ".")}上映 · 科幻` });
   tFut120.triggerLayout({ width: 160, height: 120 });
   assert.equal(tFut120.elements.meta.style.display, "block");
+  for (const [tagLabel, expectFresh] of [
+    ["今日已上映 · 科幻", true],
+    ["今日已开播 · 剧情", true],
+    ["今日开播 · 剧情", true],
+    [`${DAYS_10_AGO.slice(5).replace("-", ".")}已上映 · 科幻`, false],
+    [`${DAYS_10_AGO.slice(5).replace("-", ".")}已开播 · 悬疑`, false]
+  ]) {
+    const tRec120 = runHtmlTemplateCheck("template-3.html", {
+      id: 39905, type: "tmdb", mediaType: tagLabel.includes("上映") ? "movie" : "tv",
+      title: "近期已播", releaseDate: expectFresh ? TODAY : DAYS_10_AGO, posterPath: "/pr.jpg", genreTitle: tagLabel
+    });
+    tRec120.triggerLayout({ width: 160, height: 120 });
+    assert.equal(tRec120.elements.meta.style.display, "block");
+    assert.equal(tRec120.elements.meta.className.includes("is-fresh"), expectFresh);
+  }
 
   // standard-poster.html checks
   const assertZeroClip = (t, lay, lbl) => {
@@ -1259,6 +1285,39 @@ function runStandardPosterCheck(item, opts = {}) {
   await delay(5);
   assert.equal(sp.elements.notice.style.display, "block");
   assert.equal(sp.elements.meta.style.display, "none");
+  {
+    const spRec = runStandardPosterCheck({
+      id: 98009, type: "tmdb", mediaType: "tv", title: "今日已开播剧", posterPath: "/p9.jpg",
+      releaseDate: TODAY, rating: 7.9, genreTitle: "今日已开播 · 剧情"
+    }, { layout: iosLay });
+    assert.equal(spRec.elements.rateBadge.textContent, "7.9");
+    assert.equal(spRec.elements.meta.textContent, "• 今日已开播");
+    assertZeroClip(spRec, iosLay, "iOS 1x recent today tv");
+    spRec.triggerLayout(ipadLay);
+    assert.equal(spRec.elements.meta.textContent, "• 今日已开播 · 剧情");
+    spRec.triggerLayout(iosLay13);
+    assert.equal(spRec.elements.meta.textContent, "• 今日已开播");
+    assertZeroClip(spRec, iosLay13, "iOS 1.3x recent today tv");
+    spRec.triggerLayout(iosLay);
+    spRec.triggerContent([{ id: 98013, type: "tmdb", mediaType: "movie", title: "今日已映片", posterPath: "/p13.jpg", releaseDate: TODAY, genreTitle: "今日已上映 · 科幻" }]);
+    assert.equal(spRec.elements.meta.textContent, "• 今日已上映");
+    spRec.triggerLayout(ipadLay);
+    assert.equal(spRec.elements.meta.textContent, "• 今日已上映 · 科幻");
+    spRec.triggerLayout(iosLay);
+    spRec.triggerContent([{ id: 98010, type: "tmdb", mediaType: "movie", title: "已映片", posterPath: "/p10.jpg", releaseDate: DAYS_10_AGO, genreTitle: `${DAYS_10_AGO.slice(5).replace("-", ".")}已上映 · 科幻` }]);
+    assert.equal(spRec.elements.meta.textContent, `${DAYS_10_AGO.slice(5).replace("-", ".")} 已上映`);
+    spRec.triggerLayout(ipadLay);
+    assert.equal(spRec.elements.meta.textContent, `${DAYS_10_AGO.slice(5).replace("-", ".")} 已上映 · 科幻`);
+    const spNy = runStandardPosterCheck({
+      id: 98011, type: "tmdb", mediaType: "tv", title: "跨年已开播剧", posterPath: "/p11.jpg",
+      releaseDate: "2026-12-31", genreTitle: "2026.12.31已开播 · 剧情"
+    }, { layout: iosLay, nowMs: Date.UTC(2027, 0, 5, 12, 0, 0) });
+    assert.equal(spNy.elements.meta.textContent, "26.12.31 已开播");
+    spNy.triggerLayout(iosLay13);
+    assert.equal(spNy.elements.meta.textContent, "12.31 已开播");
+    spNy.triggerContent([{ id: 98012, type: "tmdb", mediaType: "movie", title: "旧片", posterPath: "/p12.jpg", releaseDate: "2014-11-07", genreTitle: "2014.11.07上映 · 科幻" }]);
+    assert.equal(spNy.elements.meta.textContent, "2014 · 科幻");
+  }
 
   // Also verify backdropPaths multi-entry fallback, onArtworkChanged retry cap (2), & rating normalization
   {
@@ -2636,6 +2695,428 @@ function runStandardPosterCheck(item, opts = {}) {
     await regBox.runUntilIdle(10000);
     assert.deepEqual(Array.from(await cnRegP, (x) => x.id), [73001, 73002]);
     assert.deepEqual(Array.from(await ovRegP, (x) => x.id), [73003]);
+  }
+
+  // Upcoming recent-tail (v1.5.1): boundaries, conservative season rules, lazy 3-4p pagination, failure isolation, homeBanner off, & tvOS tags
+  {
+    const dec16Ms = Date.UTC(2026, 11, 16, 12, 0, 0);
+    const inRange = (d, gte, lte) => !!d && (!gte || d >= gte) && (!lte || d <= lte);
+    const recHandler = ({ futureMovies = [], futureTvs = [], recentMovies = [], recentTvs = [], tvDetails = {} } = {}) => (p, prm) => {
+      if (p === "discover/movie") {
+        const pg = Number(prm.page || 1), gte = prm["primary_release_date.gte"], lte = prm["primary_release_date.lte"];
+        const matched = futureMovies.concat(recentMovies).filter((m) => inRange(m.release_date, gte, lte));
+        return { page: pg, total_pages: 1, results: pg === 1 ? matched : [] };
+      }
+      if (p === "discover/tv") {
+        const pg = Number(prm.page || 1), gte = prm["first_air_date.gte"] || prm["air_date.gte"], lte = prm["first_air_date.lte"] || prm["air_date.lte"];
+        const all = futureTvs.concat(recentTvs).filter((t) => {
+          if (prm.with_origin_country && !(t.origin_country || []).includes("CN")) return false;
+          if (prm.without_genres && prm.without_genres.split(",").some((g) => (t.genre_ids || []).includes(Number(g)))) return false;
+          const ev = prm["first_air_date.gte"] ? t.first_air_date : (t._airDate || t.first_air_date);
+          return inRange(ev, gte, lte);
+        });
+        return { page: pg, total_pages: 1, results: pg === 1 ? all : [] };
+      }
+      if (p.startsWith("movie/")) {
+        const id = Number(p.split("/")[1]);
+        const m = futureMovies.concat(recentMovies).find((x) => x.id === id);
+        return m ? { id, origin_country: ["US"], genres: (m.genre_ids || [878]).map((g) => ({ id: g })), release_date: m.release_date } : null;
+      }
+      if (p.startsWith("tv/")) {
+        const id = Number(p.split("/")[1]);
+        if (Object.prototype.hasOwnProperty.call(tvDetails, id)) return tvDetails[id];
+        const t = futureTvs.concat(recentTvs).find((x) => x.id === id);
+        return t ? {
+          id, origin_country: t.origin_country || ["CN"], genres: (t.genre_ids || [18]).map((g) => ({ id: g })),
+          first_air_date: t.first_air_date, status: "Returning Series",
+          seasons: [{ season_number: 1, episode_count: 16, air_date: t.first_air_date }]
+        } : null;
+      }
+      return { results: [] };
+    };
+
+    // Window [today-14, today] vs [today-29, today], sort order, tie-breaker, cross-segment UID dedupe & season validation
+    const futMvs = [{ id: 81001, title: "明映", release_date: "2026-12-17", popularity: 90, poster_path: "/81001.jpg", genre_ids: [878] }];
+    const recMvs = [
+      { id: 81010, title: "今映低热", release_date: "2026-12-16", popularity: 20, poster_path: "/81010.jpg", genre_ids: [878] },
+      { id: 81011, title: "今映高热", release_date: "2026-12-16", popularity: 80, poster_path: "/81011.jpg", genre_ids: [878] },
+      { id: 81012, title: "15天内边界电影", release_date: "2026-12-02", popularity: 50, poster_path: "/81012.jpg", genre_ids: [18] },
+      { id: 81013, title: "第16天超界电影", release_date: "2026-12-01", popularity: 95, poster_path: "/81013.jpg", genre_ids: [18] },
+      { id: 81014, title: "30天内边界电影", release_date: "2026-11-17", popularity: 60, poster_path: "/81014.jpg", genre_ids: [18] },
+      { id: 81015, title: "第31天超界电影", release_date: "2026-11-16", popularity: 99, poster_path: "/81015.jpg", genre_ids: [18] }
+    ];
+    const futTvs = [
+      { id: 81020, name: "跨段重复剧", origin_country: ["CN"], first_air_date: "2026-12-14", _airDate: "2027-01-10", popularity: 90, poster_path: "/81020.jpg" }
+    ];
+    const recTvs = [
+      { id: 81021, name: "今播新国剧", origin_country: ["CN"], genre_ids: [18], first_air_date: "2026-12-16", popularity: 40, poster_path: "/81021.jpg" },
+      { id: 81022, name: "S2新季含E2", origin_country: ["CN"], genre_ids: [80], first_air_date: "2024-01-01", _airDate: "2026-12-12", popularity: 70, poster_path: "/81022.jpg" },
+      { id: 81023, name: "无季日S2E1", origin_country: ["CN"], genre_ids: [18], first_air_date: "2025-03-01", _airDate: "2026-12-11", popularity: 65, poster_path: "/81023.jpg" },
+      { id: 81024, name: "常规连载S2E12", origin_country: ["CN"], first_air_date: "2024-01-01", _airDate: "2026-12-15", popularity: 99, poster_path: "/81024.jpg" },
+      { id: 81025, name: "无季日S2E5", origin_country: ["CN"], first_air_date: "2025-01-01", _airDate: "2026-12-15", popularity: 98, poster_path: "/81025.jpg" },
+      { id: 81026, name: "仅S0特别篇", origin_country: ["CN"], first_air_date: "2024-01-01", _airDate: "2026-12-15", popularity: 97, poster_path: "/81026.jpg" },
+      { id: 81027, name: "S2E1改期未来", origin_country: ["CN"], first_air_date: "2024-01-01", _airDate: "2026-12-14", popularity: 96, poster_path: "/81027.jpg" },
+      { id: 81028, name: "已取消剧", origin_country: ["CN"], first_air_date: "2026-12-14", _airDate: "2026-12-14", popularity: 95, poster_path: "/81028.jpg" },
+      { id: 81029, name: "海外已开播", origin_country: ["US"], first_air_date: "2026-12-13", _airDate: "2026-12-13", popularity: 85, poster_path: "/81029.jpg" },
+      { id: 81030, name: "国漫番外", origin_country: ["CN"], genre_ids: [16], first_air_date: "2026-12-13", popularity: 88, poster_path: "/81030.jpg" }
+    ];
+    const recTvDets = {
+      81020: { id: 81020, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2026-12-14", status: "Returning Series", next_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-01-10" }, seasons: [{ season_number: 1, episode_count: 10, air_date: "2026-12-14" }, { season_number: 2, episode_count: 10, air_date: "2027-01-10" }] },
+      81021: { id: 81021, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2026-12-16", status: "Returning Series", last_episode_to_air: { season_number: 1, episode_number: 2, air_date: "2026-12-16" }, seasons: [{ season_number: 1, episode_count: 24, air_date: "2026-12-16" }] },
+      81022: { id: 81022, origin_country: ["CN"], genres: [{ id: 80 }], first_air_date: "2024-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 2, air_date: "2026-12-12" }, seasons: [{ season_number: 1, episode_count: 12, air_date: "2024-01-01" }, { season_number: 2, episode_count: 12, air_date: "2026-12-10" }] },
+      81023: { id: 81023, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2025-03-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2026-12-11" }, seasons: [{ season_number: 1, episode_count: 12, air_date: "2025-03-01" }, { season_number: 2, episode_count: 12, air_date: null }] },
+      81024: { id: 81024, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2024-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 12, air_date: "2026-12-15" }, seasons: [{ season_number: 2, episode_count: 24, air_date: "2026-09-20" }] },
+      81025: { id: 81025, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2025-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 5, air_date: "2026-12-15" }, seasons: [{ season_number: 2, episode_count: 16, air_date: null }] },
+      81026: { id: 81026, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2024-01-01", status: "Ended", last_episode_to_air: { season_number: 0, episode_number: 1, air_date: "2026-12-15" }, seasons: [{ season_number: 0, episode_count: 1, air_date: "2026-12-15" }, { season_number: 1, episode_count: 12, air_date: "2024-01-01" }] },
+      81027: { id: 81027, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2024-01-01", status: "Returning Series", next_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-01-05" }, seasons: [{ season_number: 1, episode_count: 10, air_date: "2024-01-01" }, { season_number: 2, episode_count: 10, air_date: "2026-12-14" }] },
+      81028: { id: 81028, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2026-12-14", status: "Canceled", seasons: [{ season_number: 1, episode_count: 8, air_date: "2026-12-14" }] },
+      81029: { id: 81029, origin_country: ["US"], genres: [{ id: 18 }], first_air_date: "2026-12-13", status: "Returning Series", last_episode_to_air: { season_number: 1, episode_number: 1, air_date: "2026-12-13" }, seasons: [{ season_number: 1, episode_count: 8, air_date: "2026-12-13" }] },
+      81030: { id: 81030, origin_country: ["CN"], genres: [{ id: 16 }], first_air_date: "2026-12-13", status: "Returning Series", seasons: [{ season_number: 1, episode_count: 12, air_date: "2026-12-13" }] }
+    };
+    const rBox = createVirtualClockSandbox(IOS_JS, {
+      startMs: dec16Ms, storage: null, tmdbDelayMs: 1,
+      onTmdbGet: recHandler({ futureMovies: futMvs, futureTvs: futTvs, recentMovies: recMvs, recentTvs: recTvs, tvDetails: recTvDets }),
+      onHttpGet: () => { throw new Error("upcoming recent must make 0 Douban calls"); },
+      onHttpPost: emptyImdbPost
+    });
+    const rMov15P = rBox.ctx.upcomingReleases({ media_type: "movie", days_ahead: "45", recent_days: "15" });
+    const rMov30P = rBox.ctx.upcomingReleases({ media_type: "movie", days_ahead: "45", recent_days: "30" });
+    const rCn15P = rBox.ctx.upcomingCnDrama({ days_ahead: "45", recent_days: "15" });
+    const rOv15P = rBox.ctx.upcomingOverseasDrama({ days_ahead: "45", recent_days: "15" });
+    const rMix15P = rBox.ctx.upcomingReleases({ media_type: "all", days_ahead: "45", recent_days: "15" });
+    await rBox.runUntilIdle(10000);
+    const [rMov15, rMov30, rCn15, rOv15, rMix15] = await Promise.all([rMov15P, rMov30P, rCn15P, rOv15P, rMix15P]);
+    assert.deepEqual(Array.from(rMov15, (x) => x.id), [81001, 81011, 81010, 81012]);
+    assert.equal(rMov15[1].genreTitle, "今日已上映 · 科幻");
+    assert.equal(rMov15[3].genreTitle, "12.02已上映 · 剧情");
+    const tRealTodayMov120 = runHtmlTemplateCheck("template-3.html", rMov15[1]);
+    tRealTodayMov120.triggerLayout({ width: 160, height: 120 });
+    assert.equal(tRealTodayMov120.elements.meta.style.display, "block");
+    assert.ok(tRealTodayMov120.elements.meta.className.includes("is-fresh"));
+    assert.deepEqual(Array.from(rMov30, (x) => x.id), [81001, 81011, 81010, 81012, 81013, 81014]);
+    assert.deepEqual(Array.from(rCn15, (x) => x.id), [81020, 81021, 81023, 81022]);
+    assert.equal(rCn15[1].genreTitle, "今日已开播 · 剧情");
+    assert.equal(rCn15[2].releaseDate, "2026-12-11");
+    assert.equal(rCn15[2].genreTitle, "12.11已开播 · 剧情");
+    assert.equal(rCn15[3].releaseDate, "2026-12-10");
+    assert.equal(rCn15[3].genreTitle, "12.10已开播 · 犯罪");
+    assert.deepEqual(Array.from(rOv15, (x) => x.id), [81029]);
+    assert.equal(rMix15.filter((x) => x.id === "tv.81020").length, 1);
+
+    // Lazy tail: 32 future items => p1 & p2 make 0 recent discover calls; p3 loads tail (maxPages=1, details<=16)
+    const mk32Mvs = Array.from({ length: 32 }, (_, i) => ({ id: 82000 + i, title: `F${i}`, release_date: shiftIsoDate("2026-12-17", i), popularity: 500 - i, poster_path: `/f${i}.jpg` }));
+    const mk20RecMvs = Array.from({ length: 20 }, (_, i) => ({ id: 82100 + i, title: `R${i}`, release_date: shiftIsoDate("2026-12-16", -(i % 10)), popularity: 400 - i, poster_path: `/r${i}.jpg` }));
+    const lazyHandler = (failRecent = false) => (p, prm) => {
+      if (p === "discover/movie") {
+        const gte = prm["primary_release_date.gte"];
+        if (gte <= "2026-12-16") {
+          if (failRecent) return null;
+          return { page: prm.page, total_pages: 3, results: prm.page === 1 ? mk20RecMvs : [] };
+        }
+        return { page: prm.page, total_pages: 2, results: prm.page === 1 ? mk32Mvs.slice(0, 16) : mk32Mvs.slice(16) };
+      }
+      if (p.startsWith("movie/")) {
+        const id = Number(p.split("/")[1]);
+        const item = mk32Mvs.concat(mk20RecMvs).find((x) => x.id === id);
+        return item ? { id, origin_country: ["US"], release_date: item.release_date } : null;
+      }
+      return { results: [] };
+    };
+    const lazyBox = createVirtualClockSandbox(IOS_JS, { startMs: dec16Ms, storage: null, tmdbDelayMs: 1, onTmdbGet: lazyHandler(false), onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost });
+    const lp1P = lazyBox.ctx.upcomingReleases({ media_type: "movie", page: 1 });
+    const lp2P = lazyBox.ctx.upcomingReleases({ media_type: "movie", page: 2 });
+    await lazyBox.runUntilIdle(10000);
+    const [lp1, lp2] = await Promise.all([lp1P, lp2P]);
+    assert.equal(lp1.length, 16); assert.equal(lp2.length, 16);
+    assert.equal(lazyBox.tmdbCalls.filter((c) => c.path === "discover/movie" && c.params["primary_release_date.lte"] === "2026-12-16").length, 0);
+    const detPreP3 = lazyBox.tmdbCalls.filter((c) => c.path.startsWith("movie/")).length;
+    const lp3P = lazyBox.ctx.upcomingReleases({ media_type: "movie", page: 3 });
+    await lazyBox.runUntilIdle(10000);
+    const lp3 = await lp3P;
+    assert.equal(lp3.length, 16);
+    assert.equal(lazyBox.tmdbCalls.filter((c) => c.path === "discover/movie" && c.params["primary_release_date.lte"] === "2026-12-16").length, 1);
+    assert.ok(lazyBox.tmdbCalls.filter((c) => c.path.startsWith("movie/")).length - detPreP3 <= 16);
+    assert.equal(new Set(lp1.concat(lp2, lp3).map((x) => x.id)).size, 48);
+    // Out-of-range page 4 single-track or recent_days="0" page 3 make 0 tail calls
+    const beforeDisabled = lazyBox.tmdbCalls.length;
+    assert.deepEqual(Array.from(await lazyBox.ctx.upcomingReleases({ media_type: "movie", page: 4 })), []);
+    assert.deepEqual(Array.from(await lazyBox.ctx.upcomingReleases({ media_type: "movie", page: 3, recent_days: "0" })), []);
+    assert.equal(lazyBox.tmdbCalls.length, beforeDisabled);
+
+    // Partial fill: 6 future + 14 recent across p1 & p2, p3 makes 0 tail calls and returns []
+    const partBox = createVirtualClockSandbox(IOS_JS, {
+      startMs: dec16Ms, storage: null, tmdbDelayMs: 1,
+      onTmdbGet: recHandler({ futureMovies: mk32Mvs.slice(0, 6), recentMovies: mk20RecMvs.slice(0, 14) }),
+      onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost
+    });
+    const pp1P = partBox.ctx.upcomingReleases({ media_type: "movie", page: 1 });
+    const pp2P = partBox.ctx.upcomingReleases({ media_type: "movie", page: 2 });
+    await partBox.runUntilIdle(10000);
+    const [pp1, pp2] = await Promise.all([pp1P, pp2P]);
+    assert.equal(pp1.length, 16); assert.equal(pp2.length, 4);
+    assert.equal(new Set(pp1.concat(pp2).map((x) => x.id)).size, 20);
+    const preP3Part = partBox.tmdbCalls.length;
+    assert.deepEqual(Array.from(await partBox.ctx.upcomingReleases({ media_type: "movie", page: 3 })), []);
+    assert.equal(partBox.tmdbCalls.length, preP3Part);
+
+    // Failure isolation: mixed p1 degrades to future items without caching failed tail; pure-tail p3 rejects without caching & recovers
+    let failTail = true;
+    const failMixBox = createVirtualClockSandbox(IOS_JS, {
+      startMs: dec16Ms, storage: null, tmdbDelayMs: 1,
+      onTmdbGet: (p, prm) => (p === "discover/movie" && prm["primary_release_date.lte"] === "2026-12-16" && failTail)
+        ? null : recHandler({ futureMovies: mk32Mvs.slice(0, 6), recentMovies: mk20RecMvs.slice(0, 10) })(p, prm),
+      onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost
+    });
+    const degP1P = failMixBox.ctx.upcomingReleases({ media_type: "movie", page: 1 });
+    await failMixBox.runUntilIdle(10000);
+    assert.equal((await degP1P).length, 6);
+    failTail = false;
+    const recP1P = failMixBox.ctx.upcomingReleases({ media_type: "movie", page: 1 });
+    await failMixBox.runUntilIdle(10000);
+    assert.equal((await recP1P).length, 16);
+
+    let failPure = true;
+    const failPureBox = createVirtualClockSandbox(IOS_JS, { startMs: dec16Ms, storage: null, tmdbDelayMs: 1, onTmdbGet: (p, prm) => lazyHandler(failPure)(p, prm), onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost });
+    const fp3P = failPureBox.ctx.upcomingReleases({ media_type: "movie", page: 3 });
+    await failPureBox.runUntilIdle(10000);
+    await assert.rejects(() => fp3P);
+    failPure = false;
+    const okP3P = failPureBox.ctx.upcomingReleases({ media_type: "movie", page: 3 });
+    await failPureBox.runUntilIdle(10000);
+    assert.equal((await okP3P).length, 16);
+
+    // homeBanner forces recent_days="0" (returns 3 future only & 0 recent discover calls)
+    const hbUpBox = createVirtualClockSandbox(IOS_JS, {
+      startMs: dec16Ms, storage: null, tmdbDelayMs: 1,
+      onTmdbGet: recHandler({ futureTvs: futTvs, recentTvs: recTvs.slice(0, 3), tvDetails: recTvDets }),
+      onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost
+    });
+    const hbUpP = hbUpBox.ctx.homeBanner({ category: "upcomingCnDrama" });
+    await hbUpBox.runUntilIdle(10000);
+    const hbUp = await hbUpP;
+    assert.deepEqual(Array.from(hbUp, (x) => x.id), [81020]);
+    assert.equal(hbUpBox.tmdbCalls.filter((c) => c.path === "discover/tv" && (c.params["first_air_date.lte"] === "2026-12-16" || c.params["air_date.lte"] === "2026-12-16")).length, 0);
+
+    // tvOS recent-tail labels
+    const tvRecBox = createVirtualClockSandbox(TVOS_JS, {
+      startMs: dec16Ms, storage: null, tmdbDelayMs: 1,
+      onTmdbGet: recHandler({ futureMovies: futMvs, recentMovies: recMvs.slice(0, 3), futureTvs: futTvs, recentTvs: recTvs.slice(0, 2), tvDetails: recTvDets }),
+      onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost
+    });
+    const tvMovP = tvRecBox.ctx.upcomingReleases({ media_type: "movie", recent_days: "15" });
+    const tvCnP = tvRecBox.ctx.upcomingCnDrama({ recent_days: "15" });
+    await tvRecBox.runUntilIdle(10000);
+    const [tvMov, tvCn] = await Promise.all([tvMovP, tvCnP]);
+    assert.equal(tvMov[1].genreTitle, "今日已上映 · 科幻");
+    assert.equal(tvMov[3].genreTitle, "12.02已上映 · 剧情");
+    assert.equal(tvMov[3].rating, undefined);
+    assert.equal(tvCn[1].genreTitle, "今日已开播 · 剧情");
+    assert.equal(tvCn[2].genreTitle, "12.10已开播 · 犯罪");
+    assert.equal(tvCn[2].durationText, undefined);
+
+    // H1: weeklyOnAir TV_DETAIL_CACHE warm-up + scannedFutureSeasonDates must not diverge cross-VM upcoming pagination
+    const jan05Ms = Date.UTC(2027, 0, 5, 12, 0, 0);
+    const h1FutTvs = [
+      { id: 90101, name: "未来A", origin_country: ["US"], first_air_date: "2027-01-07", popularity: 900, poster_path: "/90101.jpg", genre_ids: [18] },
+      { id: 90102, name: "未来B", origin_country: ["US"], first_air_date: "2027-01-08", popularity: 890, poster_path: "/90102.jpg", genre_ids: [18] }
+    ];
+    const h1RecTvs = Array.from({ length: 16 }, (_, i) => ({
+      id: 90110 + i, name: `近期海外_${i}`, origin_country: ["US"],
+      first_air_date: i === 0 ? "2025-01-01" : "2027-01-05", _airDate: "2027-01-05",
+      popularity: 500 - i * 10, poster_path: `/9011_${i}.jpg`, genre_ids: [18]
+    }));
+    const h1Mock = (p, prm) => {
+      if (p === "discover/tv") {
+        const gte = prm["first_air_date.gte"] || prm["air_date.gte"];
+        const lte = prm["first_air_date.lte"] || prm["air_date.lte"];
+        const all = h1FutTvs.concat(h1RecTvs).filter((t) => {
+          const ev = prm["first_air_date.gte"] ? t.first_air_date : (t._airDate || t.first_air_date);
+          return ev >= gte && ev <= lte;
+        });
+        return { page: prm.page, total_pages: 1, results: Number(prm.page || 1) === 1 ? all : [] };
+      }
+      if (p === "tv/90110") {
+        return {
+          id: 90110, origin_country: ["US"], genres: [{ id: 18 }], first_air_date: "2025-01-01",
+          status: "Returning Series",
+          seasons: [
+            { season_number: 1, episode_count: 10, air_date: "2025-01-01" },
+            { season_number: 2, episode_count: 10, air_date: "2027-01-05" }
+          ]
+        };
+      }
+      if (p === "tv/90110/season/2") return { episodes: [{ episode_number: 1, air_date: "2027-04-07" }] };
+      if (p.startsWith("tv/")) {
+        const id = Number(p.split("/")[1]);
+        const t = h1FutTvs.concat(h1RecTvs).find((x) => x.id === id);
+        return t ? {
+          id, origin_country: ["US"], genres: [{ id: 18 }], first_air_date: t.first_air_date,
+          status: "Returning Series", seasons: [{ season_number: 1, episode_count: 10, air_date: t.first_air_date }]
+        } : null;
+      }
+      return { results: [] };
+    };
+    const h1WarmBox = createVirtualClockSandbox(IOS_JS, { startMs: jan05Ms, storage: null, tmdbDelayMs: 1, onTmdbGet: h1Mock, onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost });
+    const h1ColdBox = createVirtualClockSandbox(IOS_JS, { startMs: jan05Ms, storage: null, tmdbDelayMs: 1, onTmdbGet: h1Mock, onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost });
+    const h1RefBox = createVirtualClockSandbox(IOS_JS, { startMs: jan05Ms, storage: null, tmdbDelayMs: 1, onTmdbGet: h1Mock, onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost });
+    const wPre = h1WarmBox.ctx.weeklyOnAir({});
+    await h1WarmBox.runUntilIdle(10000);
+    await wPre;
+    assert.ok(h1WarmBox.tmdbCalls.some((c) => c.path === "tv/90110/season/2"));
+    const wp1P = h1WarmBox.ctx.upcomingOverseasDrama({ page: 1 });
+    const cp2P = h1ColdBox.ctx.upcomingOverseasDrama({ page: 2 });
+    const rp1P = h1RefBox.ctx.upcomingOverseasDrama({ page: 1 });
+    const rp2P = h1RefBox.ctx.upcomingOverseasDrama({ page: 2 });
+    await Promise.all([h1WarmBox.runUntilIdle(10000), h1ColdBox.runUntilIdle(10000), h1RefBox.runUntilIdle(10000)]);
+    const [wp1, cp2, rp1, rp2] = await Promise.all([wp1P, cp2P, rp1P, rp2P]);
+    assert.deepEqual(Array.from(wp1, (x) => x.id), Array.from(rp1, (x) => x.id));
+    assert.deepEqual(Array.from(cp2, (x) => x.id), Array.from(rp2, (x) => x.id));
+    assert.equal(new Set(wp1.concat(cp2).map((x) => x.id)).size, 18);
+    assert.ok(wp1.concat(cp2).some((x) => x.id === 90110));
+
+    // M1 & M2: S0-only exclusion, S1 past-season conflict, first_air_date=null + S1E1 today, future/null lastEp on 0-ep season, & future S2E1 lastEp conflict
+    const edgeTvs = [
+      { id: 90201, name: "仅S0特辑", origin_country: ["CN"], first_air_date: "2027-01-05", popularity: 90, poster_path: "/90201.jpg", genre_ids: [18] },
+      { id: 90202, name: "旧S1今日E6", origin_country: ["CN"], first_air_date: "2027-01-05", popularity: 89, poster_path: "/90202.jpg", genre_ids: [18] },
+      { id: 90203, name: "空首播日S1E1", origin_country: ["CN"], first_air_date: "2027-01-05", popularity: 88, poster_path: "/90203.jpg", genre_ids: [18] },
+      { id: 90301, name: "零集未来E2", origin_country: ["CN"], first_air_date: "2025-01-01", _airDate: "2026-12-31", popularity: 87, poster_path: "/90301.jpg", genre_ids: [18] },
+      { id: 90302, name: "零集空日E2", origin_country: ["CN"], first_air_date: "2025-01-01", _airDate: "2026-12-31", popularity: 86, poster_path: "/90302.jpg", genre_ids: [18] },
+      { id: 90303, name: "未来S2E1冲突", origin_country: ["CN"], first_air_date: "2025-01-01", _airDate: "2026-12-31", popularity: 85, poster_path: "/90303.jpg", genre_ids: [18] }
+    ];
+    const edgeDets = {
+      90201: { id: 90201, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2027-01-05", status: "Returning Series", last_episode_to_air: { season_number: 0, episode_number: 1, air_date: "2027-01-05" }, seasons: [{ season_number: 0, episode_count: 1, air_date: "2027-01-05" }] },
+      90202: { id: 90202, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2027-01-05", status: "Returning Series", last_episode_to_air: { season_number: 1, episode_number: 6, air_date: "2027-01-05" }, seasons: [{ season_number: 1, episode_count: 10, air_date: "2024-01-01" }] },
+      90203: { id: 90203, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: null, status: "Returning Series", last_episode_to_air: { season_number: 1, episode_number: 1, air_date: "2027-01-05" }, seasons: [{ season_number: 1, episode_count: 12, air_date: "2027-01-05" }] },
+      90301: { id: 90301, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2025-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 2, air_date: "2027-01-13" }, seasons: [{ season_number: 1, episode_count: 10, air_date: "2025-01-01" }, { season_number: 2, episode_count: 0, air_date: "2026-12-31" }] },
+      90302: { id: 90302, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2025-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 2, air_date: null }, seasons: [{ season_number: 1, episode_count: 10, air_date: "2025-01-01" }, { season_number: 2, episode_count: 0, air_date: "2026-12-31" }] },
+      90303: { id: 90303, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2025-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-01-13" }, seasons: [{ season_number: 1, episode_count: 10, air_date: "2025-01-01" }, { season_number: 2, episode_count: 10, air_date: "2026-12-31" }] }
+    };
+    const m12Box = createVirtualClockSandbox(IOS_JS, {
+      startMs: jan05Ms, storage: null, tmdbDelayMs: 1,
+      onTmdbGet: recHandler({ recentTvs: edgeTvs, tvDetails: edgeDets }),
+      onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost
+    });
+    const m12P = m12Box.ctx.upcomingCnDrama({});
+    await m12Box.runUntilIdle(10000);
+    const m12Out = await m12P;
+    assert.deepEqual(Array.from(m12Out, (x) => x.id), [90203]);
+    assert.equal(m12Out[0].genreTitle, "今日已开播 · 剧情");
+
+    // M3: Beijing midnight crossing (start 2027-01-05 23:59:59.999 BJ, tmdbDelayMs=3, S2E1 2027-01-06) freezes entry today
+    const m3Mock = recHandler({
+      futureTvs: [{ id: 90399, name: "跨零点新季", origin_country: ["CN"], first_air_date: "2025-01-01", _airDate: "2027-01-06", popularity: 99, poster_path: "/90399.jpg", genre_ids: [18] }],
+      tvDetails: { 90399: { id: 90399, origin_country: ["CN"], genres: [{ id: 18 }], first_air_date: "2025-01-01", status: "Returning Series", next_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-01-06" }, seasons: [{ season_number: 1, episode_count: 10, air_date: "2025-01-01" }, { season_number: 2, episode_count: 12, air_date: "2027-01-06" }] } }
+    });
+    const m3Box = createVirtualClockSandbox(IOS_JS, {
+      startMs: Date.UTC(2027, 0, 5, 15, 59, 59, 999), storage: null, tmdbDelayMs: 3,
+      onTmdbGet: m3Mock, onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost
+    });
+    const m3P = m3Box.ctx.upcomingCnDrama({});
+    await m3Box.runUntilIdle(10000);
+    const m3Out = await m3P;
+    assert.deepEqual(Array.from(m3Out, (x) => x.id), [90399]);
+    assert.equal(m3Out[0].genreTitle, "明日开播 · 剧情");
+
+    // Mixed 4-page (56 items = 40 future + 16 recent) & 3 independent stateless VMs for single-track 3 pages (48 items)
+    const mixFutTvs = Array.from({ length: 30 }, (_, i) => ({ id: 83100 + i, name: `MF${i}`, origin_country: ["US"], first_air_date: shiftIsoDate("2026-12-17", i), popularity: 600 - i, poster_path: `/mf${i}.jpg` }));
+    const mixHandler = recHandler({ futureMovies: mk32Mvs.slice(0, 10), futureTvs: mixFutTvs, recentMovies: mk20RecMvs.slice(0, 6), recentTvs: Array.from({ length: 10 }, (_, i) => ({ id: 83200 + i, name: `MR${i}`, origin_country: ["US"], first_air_date: shiftIsoDate("2026-12-16", -i), popularity: 300 - i, poster_path: `/mr${i}.jpg` })) });
+    const mix4Box = createVirtualClockSandbox(IOS_JS, { startMs: dec16Ms, storage: null, tmdbDelayMs: 1, onTmdbGet: mixHandler, onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost });
+    const mp1P = mix4Box.ctx.upcomingReleases({ media_type: "all", page: 1 });
+    const mp2P = mix4Box.ctx.upcomingReleases({ media_type: "all", page: 2 });
+    const mp3P = mix4Box.ctx.upcomingReleases({ media_type: "all", page: 3 });
+    const mp4P = mix4Box.ctx.upcomingReleases({ media_type: "all", page: 4 });
+    const mp5P = mix4Box.ctx.upcomingReleases({ media_type: "all", page: 5 });
+    await mix4Box.runUntilIdle(10000);
+    const [mp1, mp2, mp3, mp4, mp5] = await Promise.all([mp1P, mp2P, mp3P, mp4P, mp5P]);
+    assert.deepEqual([mp1.length, mp2.length, mp3.length, mp4.length, mp5.length], [16, 16, 16, 8, 0]);
+    assert.equal(new Set(mp1.concat(mp2, mp3, mp4).map((x) => x.id)).size, 56);
+
+    const svmBoxes = [1, 2, 3].map(() => createVirtualClockSandbox(IOS_JS, { startMs: dec16Ms, storage: null, tmdbDelayMs: 1, onTmdbGet: lazyHandler(false), onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost }));
+    const svmPs = svmBoxes.map((b, idx) => b.ctx.upcomingReleases({ media_type: "movie", page: idx + 1 }));
+    await Promise.all(svmBoxes.map((b) => b.runUntilIdle(10000)));
+    const svmRes = await Promise.all(svmPs);
+    assert.deepEqual(svmRes.map((r) => r.length), [16, 16, 16]);
+    assert.equal(new Set(svmRes.flat().map((x) => x.id)).size, 48);
+
+    // Reject abnormal TMDB detail bodies ({ success: false, status_code: 34 }, {}, bool/array/float/mismatched id, or float reqId) without caching
+    const badIds = {
+      "tv/90403": true, "tv/90404": [42], "tv/90405": 1.5, "tv/90406": 99999,
+      "movie/90407": true, "movie/90408": 1.5, "movie/90409": 99999,
+      "tv/1.5": 42, "movie/1.5": 42
+    };
+    const badDetBox = createVirtualClockSandbox(IOS_JS, {
+      startMs: dec16Ms, storage: null, tmdbDelayMs: 1,
+      onTmdbGet: (p, prm) => {
+        if (p === "discover/tv") return { page: 1, total_pages: 1, results: prm["first_air_date.gte"] && prm["first_air_date.gte"] > "2026-12-16" ? [{ id: 90401, name: "错体剧", origin_country: ["CN"], first_air_date: "2026-12-20", popularity: 50, poster_path: "/bad.jpg" }] : [] };
+        if (p === "discover/movie") return { page: 1, total_pages: 1, results: [{ id: 2.5, title: "浮影", release_date: "2026-12-20", popularity: 99, poster_path: "/flt.jpg" }, { id: 90402, title: "空体影", release_date: "2026-12-20", popularity: 50, poster_path: "/badm.jpg" }] };
+        if (p === "tv/90401") return { success: false, status_code: 34, status_message: "The resource you requested could not be found." };
+        if (p === "movie/90402") return {};
+        if (Object.prototype.hasOwnProperty.call(badIds, p)) return { id: badIds[p], origin_country: ["CN"], first_air_date: "2026-12-20", release_date: "2026-12-20" };
+        return { results: [] };
+      },
+      onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost
+    });
+    const badTvP = badDetBox.ctx.upcomingCnDrama({});
+    const badMvP = badDetBox.ctx.upcomingReleases({ media_type: "movie" });
+    const badChecks = Object.keys(badIds).map((ep) => ep.startsWith("tv/")
+      ? badDetBox.ctx.fetchTvDetailInfo(Number(ep.split("/")[1]), { skipSeasonScan: true })
+      : badDetBox.ctx.fetchMovieDetailInfo(Number(ep.split("/")[1])));
+    await badDetBox.runUntilIdle(10000);
+    await assert.rejects(() => badTvP);
+    await assert.rejects(() => badMvP);
+    assert.ok((await Promise.all(badChecks)).every((v) => v === null));
+    assert.ok(!badDetBox.tmdbCalls.some((c) => c.path === "movie/2.5"));
+    assert.equal(badDetBox.evalInSandbox("TV_DETAIL_CACHE.size + MOVIE_DETAIL_CACHE.size + CATEGORY_CACHE.size"), 0);
+
+    // M1-R2, M2-R2, M1-R3 & future special-only dual-platform (iOS & tvOS) across all 3 upcoming entries
+    for (const bundleJs of [IOS_JS, TVOS_JS]) {
+      for (const [entryFn, regionCode, extraPrm] of [
+        ["upcomingCnDrama", "CN", {}],
+        ["upcomingOverseasDrama", "US", {}],
+        ["upcomingReleases", "CN", { media_type: "all" }]
+      ]) {
+        const r2Tvs = [
+          { id: 90501, name: "无季S2E1今+S0明", origin_country: [regionCode], first_air_date: "2025-01-01", _airDate: "2027-01-05", popularity: 95, poster_path: "/90501.jpg", genre_ids: [18] },
+          { id: 90502, name: "无季S0昨+S2E1今", origin_country: [regionCode], first_air_date: "2025-01-01", _airDate: "2027-01-05", popularity: 94, poster_path: "/90502.jpg", genre_ids: [18] },
+          { id: 90503, name: "仅S0今+零集占位S1", origin_country: [regionCode], first_air_date: "2027-01-05", _airDate: "2027-01-05", popularity: 99, poster_path: "/90503.jpg", genre_ids: [18] },
+          { id: 90504, name: "空季日next今E1+last明E2", origin_country: [regionCode], first_air_date: "2024-01-01", _airDate: "2027-01-05", popularity: 93, poster_path: "/90504.jpg", genre_ids: [18] },
+          { id: 90505, name: "S2明+last明E1无next", origin_country: [regionCode], first_air_date: "2024-01-01", _airDate: "2027-01-06", popularity: 92, poster_path: "/90505.jpg", genre_ids: [18] },
+          { id: 90506, name: "空季last04E1+next05E2", origin_country: [regionCode], first_air_date: "2024-01-01", _airDate: "2027-01-05", popularity: 90, poster_path: "/90506.jpg", genre_ids: [18] },
+          { id: 90507, name: "空季last05E1+next05E2", origin_country: [regionCode], first_air_date: "2024-01-01", _airDate: "2027-01-05", popularity: 91, poster_path: "/90507.jpg", genre_ids: [18] },
+          { id: 90508, name: "无季last04E1+next05E2", origin_country: [regionCode], first_air_date: "2024-01-01", _airDate: "2027-01-05", popularity: 89, poster_path: "/90508.jpg", genre_ids: [18] },
+          { id: 90509, name: "未来仅S0特辑", origin_country: [regionCode], first_air_date: "2027-01-06", _airDate: "2027-01-06", popularity: 98, poster_path: "/90509.jpg", genre_ids: [18] }
+        ];
+        const r2Dets = {
+          90501: { id: 90501, origin_country: [regionCode], genres: [{ id: 18 }], first_air_date: "2025-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-01-05" }, next_episode_to_air: { season_number: 0, episode_number: 1, air_date: "2027-01-06" }, seasons: [] },
+          90502: { id: 90502, origin_country: [regionCode], genres: [{ id: 18 }], first_air_date: "2025-01-01", status: "Returning Series", last_episode_to_air: { season_number: 0, episode_number: 1, air_date: "2027-01-04" }, next_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-01-05" }, seasons: [] },
+          90503: { id: 90503, origin_country: [regionCode], genres: [{ id: 18 }], first_air_date: "2027-01-05", status: "Returning Series", last_episode_to_air: { season_number: 0, episode_number: 1, air_date: "2027-01-05" }, seasons: [{ season_number: 0, episode_count: 1, air_date: "2027-01-05" }, { season_number: 1, episode_count: 0, air_date: null }] },
+          90504: { id: 90504, origin_country: [regionCode], genres: [{ id: 18 }], first_air_date: "2024-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 2, air_date: "2027-01-06" }, next_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-01-05" }, seasons: [{ season_number: 1, episode_count: 10, air_date: "2024-01-01" }, { season_number: 2, episode_count: 12, air_date: null }] },
+          90505: { id: 90505, origin_country: [regionCode], genres: [{ id: 18 }], first_air_date: "2024-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-01-06" }, seasons: [{ season_number: 1, episode_count: 10, air_date: "2024-01-01" }, { season_number: 2, episode_count: 12, air_date: "2027-01-06" }] },
+          90506: { id: 90506, origin_country: [regionCode], genres: [{ id: 18 }], first_air_date: "2024-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-01-04" }, next_episode_to_air: { season_number: 2, episode_number: 2, air_date: "2027-01-05" }, seasons: [{ season_number: 1, episode_count: 10, air_date: "2024-01-01" }, { season_number: 2, episode_count: 12, air_date: null }] },
+          90507: { id: 90507, origin_country: [regionCode], genres: [{ id: 18 }], first_air_date: "2024-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-01-05" }, next_episode_to_air: { season_number: 2, episode_number: 2, air_date: "2027-01-05" }, seasons: [{ season_number: 1, episode_count: 10, air_date: "2024-01-01" }, { season_number: 2, episode_count: 12, air_date: null }] },
+          90508: { id: 90508, origin_country: [regionCode], genres: [{ id: 18 }], first_air_date: "2024-01-01", status: "Returning Series", last_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-01-04" }, next_episode_to_air: { season_number: 2, episode_number: 2, air_date: "2027-01-05" }, seasons: [] },
+          90509: { id: 90509, origin_country: [regionCode], genres: [{ id: 18 }], first_air_date: "2027-01-06", status: "Planned", next_episode_to_air: { season_number: 0, episode_number: 1, air_date: "2027-01-06" }, seasons: [{ season_number: 0, episode_count: 1, air_date: "2027-01-06" }] }
+        };
+        const r2Box = createVirtualClockSandbox(bundleJs, {
+          startMs: jan05Ms, storage: null, tmdbDelayMs: 1,
+          onTmdbGet: recHandler({ futureTvs: [r2Tvs[4], r2Tvs[8]], recentTvs: r2Tvs.slice(0, 4).concat(r2Tvs.slice(5, 8)), tvDetails: r2Dets }),
+          onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost
+        });
+        const r2P = r2Box.ctx[entryFn](extraPrm);
+        await r2Box.runUntilIdle(10000);
+        const r2Out = await r2P;
+        const expPrefix = extraPrm.media_type === "all" ? "tv." : "";
+        assert.deepEqual(Array.from(r2Out, (x) => String(x.id)), [90505, 90501, 90502, 90504, 90507, 90506, 90508].map((id) => `${expPrefix}${id}`));
+        assert.equal(r2Out[0].releaseDate, "2027-01-06");
+        assert.equal(r2Out[0].genreTitle, "明日开播 · 剧情");
+        assert.equal(r2Out[4].releaseDate, "2027-01-05");
+        assert.equal(r2Out[4].genreTitle, "今日已开播 · 剧情");
+        assert.equal(r2Out[5].releaseDate, "2027-01-04");
+        assert.equal(r2Out[5].genreTitle, "01.04已开播 · 剧情");
+        assert.equal(r2Out[6].releaseDate, "2027-01-04");
+        assert.equal(r2Out[6].genreTitle, "01.04已开播 · 剧情");
+      }
+    }
   }
 
   // latest_update today-updated pulling past pre-slice 20, stale det.airDate tier downgrade, doc wider 455d track, & wider-track 503 recovery
@@ -4254,7 +4735,7 @@ function runStandardPosterCheck(item, opts = {}) {
     assert.equal(crossBox.evalInSandbox("CATEGORY_FLIGHT_STATE.size"), 0);
   }
 
-  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, Storage-v3, HTML-template, CN-platform-charts, upcoming-split, CN-douban-first, and .fwd distribution v1.5.0 tests passed");
+  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, Storage-v3, HTML-template, CN-platform-charts, upcoming-split, CN-douban-first, and .fwd distribution v1.5.1 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);

@@ -25,6 +25,21 @@ function detectCnOrigin(originCountries, prodCountries) {
   return originCountries.includes("CN") || (!originCountries.length && prodCountries.length > 0 && prodCountries.every((c) => c === "CN"));
 }
 
+function parseStrictPosInt(v) {
+  if (typeof v === "number") return (Number.isSafeInteger(v) && v > 0) ? v : 0;
+  if (typeof v === "string" && /^\d+$/.test(v.trim())) {
+    const n = Number(v.trim());
+    return (Number.isSafeInteger(n) && n > 0) ? n : 0;
+  }
+  return 0;
+}
+
+function isValidDetailResponse(d, reqId) {
+  if (!d || typeof d !== "object" || Array.isArray(d) || d.success === false) return false;
+  const numId = parseStrictPosInt(d.id), expId = parseStrictPosInt(reqId);
+  return numId > 0 && expId > 0 && numId === expId;
+}
+
 async function fetchMovieDetailInfo(movieId, opts) {
   const key = String(movieId), cached = cacheGet(MOVIE_DETAIL_CACHE, key);
   if (cached.hit) return cached.value;
@@ -38,7 +53,7 @@ async function fetchMovieDetailInfo(movieId, opts) {
       readFlightPriority(innerKey, 10),
       innerKey
     );
-    if (!d) return null;
+    if (!isValidDetailResponse(d, movieId)) return null;
     const originCountries = Array.isArray(d.origin_country) ? d.origin_country : [];
     const prodCountries = Array.isArray(d.production_countries) ? d.production_countries.map((c) => c && c.iso_3166_1).filter(Boolean) : [];
     const out = {
@@ -57,7 +72,7 @@ async function fetchMovieDetailInfo(movieId, opts) {
 }
 
 async function fetchTvDetailInfo(tvId, opts) {
-  const key = String(tvId), skipSeasonScan = !!(opts && opts.skipSeasonScan), today = todayISO(), cacheKey = `${key}:${today}`;
+  const key = String(tvId), skipSeasonScan = !!(opts && opts.skipSeasonScan), today = (opts && normalizeValidISODate(opts.today)) || todayISO(), cacheKey = `${key}:${today}`;
   const cached = cacheGet(TV_DETAIL_CACHE, cacheKey);
   if (cached.hit) return cached.value;
 
@@ -71,7 +86,7 @@ async function fetchTvDetailInfo(tvId, opts) {
       readFlightPriority(flightKey, 10),
       flightKey
     );
-    if (!d) return null;
+    if (!isValidDetailResponse(d, tvId)) return null;
 
     const originCountries = Array.isArray(d.origin_country) ? d.origin_country : [];
     const prodCountries = Array.isArray(d.production_countries) ? d.production_countries.map((c) => c && c.iso_3166_1).filter(Boolean) : [];
@@ -81,17 +96,33 @@ async function fetchTvDetailInfo(tvId, opts) {
     const isEnded = (status === "Ended" || status === "Canceled");
     const lastIsRegular = !!(lastEp && typeof lastEp.season_number === "number" && lastEp.season_number > 0);
     const nextIsRegular = !!(nextEp && typeof nextEp.season_number === "number" && nextEp.season_number > 0);
+    const lastEpNum = (lastEp && lastIsRegular && typeof lastEp.episode_number === "number" && lastEp.episode_number > 0) ? lastEp.episode_number : null;
+    const nextEpNum = (nextEp && nextIsRegular && typeof nextEp.episode_number === "number" && nextEp.episode_number > 0) ? nextEp.episode_number : null;
     const lastEpDate = normalizeValidISODate(lastEp && lastEp.air_date), nextEpDate = normalizeValidISODate(nextEp && nextEp.air_date);
     const firstAirDate = normalizeValidISODate(d.first_air_date);
+    const lastAiredRegular = (lastIsRegular && lastEpDate && lastEpDate <= today)
+      ? { season: lastEp.season_number, episode: lastEpNum, airDate: lastEpDate }
+      : null;
+    const nextAiredRegular = (nextIsRegular && nextEpDate && nextEpDate <= today)
+      ? { season: nextEp.season_number, episode: nextEpNum, airDate: nextEpDate }
+      : null;
+    const confirmedAiredEp = (nextAiredRegular && (!lastAiredRegular || nextAiredRegular.airDate >= lastAiredRegular.airDate))
+      ? nextAiredRegular
+      : lastAiredRegular;
+    const airedRegularEps = [];
+    if (lastAiredRegular) airedRegularEps.push(lastAiredRegular);
+    if (nextAiredRegular) airedRegularEps.push(nextAiredRegular);
     let activeEp = lastEp, activeEpDate = lastEpDate;
-    if (nextEp && nextEpDate && nextEpDate <= today && nextIsRegular && (!lastIsRegular || !activeEpDate || nextEpDate >= activeEpDate)) {
+    if (nextEp && nextEpDate && nextEpDate <= today && nextIsRegular && (!lastIsRegular || !activeEpDate || activeEpDate > today || nextEpDate >= activeEpDate)) {
       activeEp = nextEp; activeEpDate = nextEpDate;
     }
 
     const regularActive = (activeEp && typeof activeEp.season_number === "number" && activeEp.season_number > 0) ? activeEp : null;
-    let airDate = (regularActive ? normalizeValidISODate(regularActive.air_date) : "") || firstAirDate;
+    const regActiveEpNum = (regularActive && typeof regularActive.episode_number === "number" && regularActive.episode_number > 0) ? regularActive.episode_number : null;
+    const regActiveDate = regularActive ? normalizeValidISODate(regularActive.air_date) : "";
+    let airDate = (regularActive ? regActiveDate : "") || firstAirDate;
     let seasonNum = regularActive ? regularActive.season_number : null;
-    let epNum = (regularActive && typeof regularActive.episode_number === "number" && regularActive.episode_number > 0) ? regularActive.episode_number : null;
+    let epNum = regActiveEpNum;
     let activeSeasonAired = !!regularActive, seasonTotal = null, forceScanSeason = false;
     const scannedFutureSeasonDates = new Map();
     const allRegularSeasons = Array.isArray(d.seasons)
@@ -199,31 +230,44 @@ async function fetchTvDetailInfo(tvId, opts) {
 
     const hasFutureNextEp = !!(nextEp && nextEpDate && nextEpDate > today && seasonNum && nextEp.season_number === seasonNum);
     const totalEps = (typeof d.number_of_episodes === "number" && d.number_of_episodes > 0) ? d.number_of_episodes : null;
-    const nextEpNum = (nextEp && nextIsRegular && typeof nextEp.episode_number === "number" && nextEp.episode_number > 0) ? nextEp.episode_number : null;
-    let upcomingPremiereDate = "";
+    let rawUpcomingPremiereDate = "";
     if (status !== "Canceled") {
-      if (firstAirDate && firstAirDate > today) upcomingPremiereDate = firstAirDate;
-      else if (nextEp && nextIsRegular && nextEpDate && nextEpDate > today && nextEpNum === 1) upcomingPremiereDate = nextEpDate;
-      else if (allRegularSeasons.length > 0) {
-        const minPremiereSeason = Math.max(lastIsRegular ? lastEp.season_number : 0, (nextEp && nextIsRegular && nextEpNum && nextEpNum > 1) ? nextEp.season_number : 0);
+      if (firstAirDate && firstAirDate > today) rawUpcomingPremiereDate = firstAirDate;
+      else if (nextEp && nextIsRegular && nextEpDate && nextEpDate > today && nextEpNum === 1) rawUpcomingPremiereDate = nextEpDate;
+      else if (lastIsRegular && lastEpDate && lastEpDate > today && lastEpNum === 1 && !(nextAiredRegular && nextAiredRegular.season >= lastEp.season_number)) {
+        rawUpcomingPremiereDate = lastEpDate;
+      } else if (allRegularSeasons.length > 0) {
+        const lastBlocksSeason = !!(lastIsRegular && (!lastEpDate || lastEpDate <= today || (lastEpNum && lastEpNum > 1)));
+        const minPremiereSeason = Math.max(
+          lastBlocksSeason ? lastEp.season_number : 0,
+          (nextEp && nextIsRegular && nextEpNum && nextEpNum > 1) ? nextEp.season_number : 0
+        );
         for (const rs of allRegularSeasons) {
           const rsAir = normalizeValidISODate(rs.air_date);
-          if (rsAir && rsAir > today && rs.season_number > minPremiereSeason) { upcomingPremiereDate = rsAir; break; }
+          if (rsAir && rsAir > today && rs.season_number > minPremiereSeason) { rawUpcomingPremiereDate = rsAir; break; }
         }
       }
-      if (!upcomingPremiereDate && scannedFutureSeasonDates.size > 0) {
-        for (const fDate of scannedFutureSeasonDates.values()) {
-          if (fDate && fDate > today && (!upcomingPremiereDate || fDate < upcomingPremiereDate)) upcomingPremiereDate = fDate;
-        }
+    }
+    let upcomingPremiereDate = rawUpcomingPremiereDate;
+    if (status !== "Canceled" && !upcomingPremiereDate && scannedFutureSeasonDates.size > 0) {
+      for (const fDate of scannedFutureSeasonDates.values()) {
+        if (fDate && fDate > today && (!upcomingPremiereDate || fDate < upcomingPremiereDate)) upcomingPremiereDate = fDate;
       }
     }
 
     const hasEpSchedule = (ep) => !!(ep && (normalizeValidISODate(ep.air_date) || (Number.isInteger(ep.season_number) && ep.season_number >= 0) || (Number.isInteger(ep.episode_number) && ep.episode_number > 0)));
     const hasAnySeasonAir = Array.isArray(d.seasons) && d.seasons.some((s) => s && !!normalizeValidISODate(s.air_date));
+    const hasSpecialEvidence = (Array.isArray(d.seasons) && d.seasons.some((s) => s && s.season_number === 0))
+      || !!(lastEp && lastEp.season_number === 0)
+      || !!(nextEp && nextEp.season_number === 0);
+    const hasSubstantiveRegularSeason = allRegularSeasons.some((s) => (s.episode_count || 0) > 0 || !!normalizeValidISODate(s.air_date));
+    const hasSpecialOnly = hasSpecialEvidence && !hasSubstantiveRegularSeason && !lastIsRegular && !nextIsRegular;
     const info = {
       imdbId, isCN, originCountries: normalizeCountryCodes(originCountries), productionCountries: normalizeCountryCodes(prodCountries),
       genreIds: extractGenreIds(d.genres),
       hasDetailScheduleEvidence: !!(firstAirDate || upcomingPremiereDate || hasEpSchedule(nextEp) || hasEpSchedule(lastEp) || hasAnySeasonAir),
+      rawHasDetailScheduleEvidence: !!(firstAirDate || rawUpcomingPremiereDate || hasEpSchedule(nextEp) || hasEpSchedule(lastEp) || hasAnySeasonAir),
+      hasSpecialOnly,
       isCanceled: status === "Canceled",
       networkIds: Array.isArray(d.networks) ? d.networks.map((n) => (n && n.id != null ? String(n.id) : "")).filter(Boolean) : [],
       firstAirDate, airDate, season: seasonNum || undefined, episode: epNum || undefined,
@@ -231,12 +275,21 @@ async function fetchTvDetailInfo(tvId, opts) {
       isEnded: isEnded && !hasFutureNextEp, hasFutureNextEp, activeSeasonAired,
       nextAirDate: (nextEp && nextIsRegular && nextEpDate) ? nextEpDate : "",
       nextSeason: (nextEp && nextIsRegular) ? nextEp.season_number : undefined,
-      nextEpisodeNumber: nextEpNum || undefined, upcomingPremiereDate,
-      seasonsMeta: allRegularSeasons.map((s) => ({
-        seasonNumber: s.season_number,
-        airDate: scannedFutureSeasonDates.get(s.season_number) || normalizeValidISODate(s.air_date),
-        episodeCount: (typeof s.episode_count === "number" && isFinite(s.episode_count)) ? s.episode_count : 0
-      })),
+      nextEpisodeNumber: nextEpNum || undefined, upcomingPremiereDate, rawUpcomingPremiereDate,
+      airedEp: confirmedAiredEp,
+      airedRegularEps,
+      futureEpConflict: (lastIsRegular && lastEpDate && lastEpDate > today)
+        ? { season: lastEp.season_number, episode: lastEpNum, airDate: lastEpDate }
+        : null,
+      seasonsMeta: allRegularSeasons.map((s) => {
+        const rawAirDate = normalizeValidISODate(s.air_date);
+        return {
+          seasonNumber: s.season_number,
+          airDate: scannedFutureSeasonDates.get(s.season_number) || rawAirDate,
+          rawAirDate,
+          episodeCount: (typeof s.episode_count === "number" && isFinite(s.episode_count)) ? s.episode_count : 0
+        };
+      }),
       cleanBackdrop: d.images ? pickBestTextlessImage(d.images.backdrops, 1280) : "",
       cleanPoster: d.images ? pickBestTextlessImage(d.images.posters, 500) : ""
     };
@@ -336,9 +389,13 @@ function computeHotRecentScore(item, mediaType, dbInfo, displayDate, today, scor
   return pop + votes + recency + doubanBoost + ageAdj;
 }
 
-function buildDateTagLabel(displayDate, { upcomingMode, isTv, today, yest, tomorrow, todayYear }) {
+function buildDateTagLabel(displayDate, { upcomingMode, recentReleaseMode, isTv, today, yest, tomorrow, todayYear }) {
   if (!displayDate || !/^\d{4}-\d{2}-\d{2}$/.test(displayDate)) return "";
   const shortD = displayDate.slice(0, 4) === todayYear ? displayDate.slice(5, 10).replace("-", ".") : displayDate.replace(/-/g, ".");
+  if (recentReleaseMode) {
+    const s = isTv ? "已开播" : "已上映";
+    return displayDate === today ? `今日${s}` : `${shortD}${s}`;
+  }
   if (upcomingMode) {
     const s = isTv ? "开播" : "上映";
     return displayDate === tomorrow ? `明日${s}` : `${shortD}${s}`;
@@ -351,7 +408,7 @@ function buildDateTagLabel(displayDate, { upcomingMode, isTv, today, yest, tomor
 
 function buildVideoItem(c, mediaType, det, dbInfo, options) {
   const item = c.raw, isTv = mediaType === "tv", isVariety = !!(options && options.isVariety), isMixed = !!(options && options.isMixed);
-  const upcomingMode = !!(options && options.upcomingMode), minReliableVotes = (options && options.minReliableVotes) || (isTv ? 2 : 3);
+  const upcomingMode = !!(options && options.upcomingMode), recentReleaseMode = !!(options && options.recentReleaseMode), minReliableVotes = (options && options.minReliableVotes) || (isTv ? 2 : 3);
   const today = (options && options.today) || todayISO(), yest = (options && options.yest) || yesterdayISO();
   const tomorrow = (options && options.tomorrow) || tomorrowISO(), todayYear = today.slice(0, 4);
   const calibratedTv = (!upcomingMode && isTv) ? buildCalibratedTvStatus(det, dbInfo, isVariety) : null;
@@ -366,7 +423,7 @@ function buildVideoItem(c, mediaType, det, dbInfo, options) {
   const cleanPoster = det ? (isTv ? (det.cleanPoster || "") : (det.posterPath || "")) : "";
   const finalBackdrop = IS_TVOS ? (cleanBackdrop || item.backdrop_path || cleanPoster || item.poster_path || "") : (cleanBackdrop || item.backdrop_path || "");
   const finalPoster = IS_TVOS ? (cleanPoster || item.poster_path || cleanBackdrop || item.backdrop_path || "") : (cleanPoster || item.poster_path || "");
-  const dateTag = buildDateTagLabel(displayDate, { upcomingMode, isTv, today, yest, tomorrow, todayYear });
+  const dateTag = buildDateTagLabel(displayDate, { upcomingMode, recentReleaseMode, isTv, today, yest, tomorrow, todayYear });
 
   const tagParts = [];
   if (IS_TVOS) {

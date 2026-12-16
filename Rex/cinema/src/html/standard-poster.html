@@ -101,7 +101,7 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     if(!item)return out;
     var ratingRank=0, bareYear='';
     var epRe=/^(?:(S\d+\s*)?(?:更至|全|共)\d+(?:集|期))$/;
-    var dateRe=/^(今日更新|昨日更新|今日上映|明日上映|明日开播|\d{2}\.\d{2}(?:更新|上映|开播)|\d{4}\.\d{2}\.\d{2}(?:更新|上映|开播))$/;
+    var dateRe=/^(今日更新|昨日更新|今日上映|今日已上映|今日开播|今日已开播|明日上映|明日开播|\d{2}\.\d{2}(?:更新|上映|开播|已上映|已开播)|\d{4}\.\d{2}\.\d{2}(?:更新|上映|开播|已上映|已开播))$/;
     var dbRe=/^豆瓣\s*(\d+(?:\.\d+)?)$/;
     var tmRe=/^TMDB\s*(\d+(?:\.\d+)?)$/i;
     var rawG=item.genreTitle?String(item.genreTitle):'';
@@ -116,8 +116,8 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
         }
       }else if(dateRe.test(t)){
         if(!out.dateText){
-          out.dateText=t.replace(/(\d)(更新|上映|开播)$/,'$1 $2');
-          if(t==='今日更新' || t==='昨日更新' || t==='今日上映' || t==='明日上映' || t==='明日开播')out.isFresh=true;
+          out.dateText=t.replace(/(\d)(更新|上映|开播|已上映|已开播)$/,'$1 $2');
+          if(t==='今日更新' || t==='昨日更新' || t==='今日上映' || t==='今日已上映' || t==='今日开播' || t==='今日已开播' || t==='明日上映' || t==='明日开播')out.isFresh=true;
         }
       }else if(/^(?:19|20)\d{2}$/.test(t)){
         if(!bareYear)bareYear=t;
@@ -185,7 +185,8 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     }else if(!out.dateText && rawDate){
       out.dateText=rawDate;
     }
-    var upcomingFlag=(item.isUpcoming===true) || !!(out.dateText && !out.ep && (isFutureDate || (isNotPastDate && (/^(?:明日上映|明日开播)$/.test(out.dateText) || /开播$/.test(out.dateText)))));
+    var isFuturePremiereLabel=/^(?:明日上映|明日开播)$/.test(out.dateText) || (/开播$/.test(out.dateText) && out.dateText!=='今日开播' && !/已开播$/.test(out.dateText));
+    var upcomingFlag=(item.isUpcoming===true) || !!(out.dateText && !out.ep && (isFutureDate || (isNotPastDate && isFuturePremiereLabel)));
     if(upcomingFlag){
       out.isUpcoming=true;
       out.ratingScore='';
@@ -230,16 +231,23 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     var d=info.dateText;
     var curYear=dateShiftISO(0).slice(0,4);
     if(w<140){
-      var m=d.match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\s*(更新|上映|开播))?$/);
+      var m=d.match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\s*(更新|上映|开播|已上映|已开播))?$/);
       if(m){
-        if(m[1]<curYear)return m[1];
+        if(m[1]<curYear){
+          var iso=m[1]+'-'+m[2]+'-'+m[3];
+          if(iso>=dateShiftISO(-45)){
+            if(shortFuture)return m[2]+'.'+m[3]+(m[4]?(' '+m[4]):'');
+            return m[1].slice(2)+'.'+m[2]+'.'+m[3]+(m[4]?(' '+m[4]):'');
+          }
+          return m[1];
+        }
         if(m[1]>curYear){
           if(shortFuture)return m[2]+'.'+m[3]+(m[4]?(' '+m[4]):'');
           return m[1].slice(2)+'.'+m[2]+'.'+m[3]+(m[4]?(' '+m[4]):'');
         }
       }
     }
-    d=d.replace(/(\d)\s*(更新|上映|开播)$/,'$1 $2');
+    d=d.replace(/(\d)\s*(更新|上映|开播|已上映|已开播)$/,'$1 $2');
     return d;
   }
   function syncMetaText(){

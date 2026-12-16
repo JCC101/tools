@@ -24,7 +24,7 @@ try:
 except ImportError:
     fcntl = None
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -385,6 +385,11 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
         {"title": "未来 30 天", "value": "30"},
         {"title": "未来 45 天（推荐）", "value": "45"},
         {"title": "未来 90 天", "value": "90"},
+    ]
+    upcoming_recent_days_options = [
+        {"title": "不追加已上映/开播", "value": "0"},
+        {"title": "追加近 15 天（推荐）", "value": "15"},
+        {"title": "追加近 30 天", "value": "30"},
     ]
 
     def std_sort_param(is_movie: bool) -> dict:
@@ -792,7 +797,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
             {
                 "id": "upcomingReleases",
                 "title": "即将上线 · 近期定档",
-                "description": "未来 30~90 天即将上映的电影与定档开播/回归剧集（严格按定档日期升序排列，支持 media_type=all/movie/tv 向后兼容）",
+                "description": "未来 30~90 天即将上映电影与开播/回归剧集（按定档日升序），末尾可选追加近 15/30 天已上映/已开播作品（默认近 15 天，支持 media_type=all/movie/tv）",
                 "requiresWebView": False,
                 "cacheDuration": 1800,
                 "functionName": "upcomingReleases",
@@ -812,12 +817,19 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                         "value": "45",
                         "enumOptions": upcoming_days_ahead_options,
                     },
+                    {
+                        "name": "recent_days",
+                        "title": "末尾追加已播",
+                        "type": "enumeration",
+                        "value": "15",
+                        "enumOptions": upcoming_recent_days_options,
+                    },
                 ],
             },
             {
                 "id": "upcomingCnDrama",
                 "title": "即将开播 · 国产剧",
-                "description": "未来 30~90 天即将定档开播或新季回归的国产剧（含中国大陆及港澳台与合拍，按定档日期升序）",
+                "description": "未来 30~90 天即将定档开播或新季回归的国产剧（含中国大陆及港澳台与合拍），末尾可选追加近 15/30 天新开播/新季回归国产剧（默认近 15 天）",
                 "requiresWebView": False,
                 "cacheDuration": 1800,
                 "functionName": "upcomingCnDrama",
@@ -830,12 +842,19 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                         "value": "45",
                         "enumOptions": upcoming_days_ahead_options,
                     },
+                    {
+                        "name": "recent_days",
+                        "title": "末尾追加已播",
+                        "type": "enumeration",
+                        "value": "15",
+                        "enumOptions": upcoming_recent_days_options,
+                    },
                 ],
             },
             {
                 "id": "upcomingOverseasDrama",
                 "title": "即将开播 · 外国剧",
-                "description": "未来 30~90 天即将定档开播或新季回归的海外剧集（排除华语及合拍地区，按定档日期升序）",
+                "description": "未来 30~90 天即将定档开播或新季回归的海外剧集（排除华语及合拍地区），末尾可选追加近 15/30 天新开播/新季回归海外剧（默认近 15 天）",
                 "requiresWebView": False,
                 "cacheDuration": 1800,
                 "functionName": "upcomingOverseasDrama",
@@ -847,6 +866,13 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                         "type": "enumeration",
                         "value": "45",
                         "enumOptions": upcoming_days_ahead_options,
+                    },
+                    {
+                        "name": "recent_days",
+                        "title": "末尾追加已播",
+                        "type": "enumeration",
+                        "value": "15",
+                        "enumOptions": upcoming_recent_days_options,
                     },
                 ],
             },
@@ -1240,9 +1266,9 @@ def validate_rex_package(
         up_params = {p.get("name"): p for p in up_plist}
         _require(
             isinstance(up_plist, list)
-            and len(up_plist) == 3
-            and set(up_params.keys()) == {"page", "media_type", "days_ahead"},
-            f"{expected_script_name}: upcomingReleases must declare exact params ['page', 'media_type', 'days_ahead']",
+            and len(up_plist) == 4
+            and set(up_params.keys()) == {"page", "media_type", "days_ahead", "recent_days"},
+            f"{expected_script_name}: upcomingReleases must declare exact params ['page', 'media_type', 'days_ahead', 'recent_days']",
         )
         _require(up_params["page"].get("type") == "page", f"{expected_script_name}: upcomingReleases.page must have type 'page'")
         _require(
@@ -1255,14 +1281,20 @@ def validate_rex_package(
             and [o.get("value") for o in up_params.get("days_ahead", {}).get("enumOptions", [])] == ["30", "45", "90"],
             f"{expected_script_name}: upcomingReleases.days_ahead params mismatch",
         )
+        _require(
+            up_params.get("recent_days", {}).get("type") == "enumeration"
+            and up_params.get("recent_days", {}).get("value") == "15"
+            and [o.get("value") for o in up_params.get("recent_days", {}).get("enumOptions", [])] == ["0", "15", "30"],
+            f"{expected_script_name}: upcomingReleases.recent_days params mismatch",
+        )
         for up_fn in ("upcomingCnDrama", "upcomingOverseasDrama"):
             up_mod = modules_by_fn[up_fn]
             _require(up_mod.get("requiresWebView") is False, f"{expected_script_name}: {up_fn}.requiresWebView must be False")
             up_plist = up_mod.get("params", [])
             up_pmap = {p.get("name"): p for p in up_plist}
             _require(
-                isinstance(up_plist, list) and len(up_plist) == 2 and set(up_pmap.keys()) == {"page", "days_ahead"},
-                f"{expected_script_name}: {up_fn} must declare exact params ['page', 'days_ahead']",
+                isinstance(up_plist, list) and len(up_plist) == 3 and set(up_pmap.keys()) == {"page", "days_ahead", "recent_days"},
+                f"{expected_script_name}: {up_fn} must declare exact params ['page', 'days_ahead', 'recent_days']",
             )
             _require(up_pmap["page"].get("type") == "page", f"{expected_script_name}: {up_fn}.page must have type 'page'")
             da_param = up_pmap["days_ahead"]
@@ -1273,6 +1305,15 @@ def validate_rex_package(
             _require(
                 da_param.get("enumOptions") == up_params.get("days_ahead", {}).get("enumOptions"),
                 f"{expected_script_name}: {up_fn}.days_ahead enumOptions mismatch vs upcomingReleases",
+            )
+            rd_param = up_pmap["recent_days"]
+            _require(
+                rd_param.get("type") == "enumeration" and rd_param.get("value") == "15",
+                f"{expected_script_name}: {up_fn}.recent_days must default to '15'",
+            )
+            _require(
+                rd_param.get("enumOptions") == up_params.get("recent_days", {}).get("enumOptions"),
+                f"{expected_script_name}: {up_fn}.recent_days enumOptions mismatch vs upcomingReleases",
             )
         banner_conditional_specs = [
             ("platform", "tencent", {"paramName": "category", "value": ["cnPlatformCharts"]}, cn_params.get("platform", {}).get("enumOptions"), "cnPlatformCharts"),
