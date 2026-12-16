@@ -1,6 +1,6 @@
 # 私人影院 · Rex 双端首页配置包（iOS & tvOS）
 
-基于仓库内 [SKILL.md](../SKILL.md) 规范及参考首页包结构定制的个人片单方案，提供 3 套完整版 `.rex` 整合包——**iOS 暗夜鎏金大卡版**（自定义 HTML 2:3 / 16:9 / 4:3 大卡，20 个区块）、**iOS 鎏金常规小卡版**（自定义 HTML 常规 3 列竖版海报卡，25 个区块：18 大分类 + 国内五大流媒体平台热榜）与 **tvOS 原生巨幕版**（大屏横卡，20 个区块），并额外提供对应的 3 套**精简自主版（Lite）** `.rex` 首页包——`jcc-private-cinema-iOS-lite.rex`（iOS 暗夜鎏金精简版，7 区块）、`jcc-private-cinema-iOS-standard-lite.rex`（iOS 鎏金常规精简版，7 区块）与 `jcc-private-cinema-tvOS-lite.rex`（tvOS 巨幕精简版，7 区块），默认仅保留 7 个核心区块并完整内置全部 20 个导出模块脚本供按需自加。6 套首页包共用同一套 TMDB + 防 403 豆瓣双源片单引擎（`v1.4.3` 起新增 `cnPlatformCharts` 国内五大平台实时热榜直连与 TMDB `with_networks` 自动兜底，`v1.4.5` 将定档专区拆分为电影/国产剧/外国剧三轨并采用严格定档日期升序与无状态分片），零配置开箱即用，并支持固定 `.rex` 链接、远端 GitHub Raw `widgetURL` 及 `cinema.fwd` 模块订阅在线更新。
+基于仓库内 [SKILL.md](../SKILL.md) 规范及参考首页包结构定制的个人片单方案，提供 3 套完整版 `.rex` 整合包——**iOS 暗夜鎏金大卡版**（自定义 HTML 2:3 / 16:9 / 4:3 大卡，20 个区块）、**iOS 鎏金常规小卡版**（自定义 HTML 常规 3 列竖版海报卡，25 个区块：18 大分类 + 国内五大流媒体平台热榜）与 **tvOS 原生巨幕版**（大屏横卡，20 个区块），并额外提供对应的 3 套**精简自主版（Lite）** `.rex` 首页包——`jcc-private-cinema-iOS-lite.rex`（iOS 暗夜鎏金精简版，7 区块）、`jcc-private-cinema-iOS-standard-lite.rex`（iOS 鎏金常规精简版，7 区块）与 `jcc-private-cinema-tvOS-lite.rex`（tvOS 巨幕精简版，7 区块），默认仅保留 7 个核心区块并完整内置全部 20 个导出模块脚本供按需自加。6 套首页包共用同一套 TMDB + 防 403 豆瓣双源片单引擎（`v1.4.3` 起新增 `cnPlatformCharts` 国内五大平台实时热榜直连与 TMDB `with_networks` 自动兜底，`v1.4.5` 将定档专区拆分为电影/国产剧/外国剧三轨并采用严格定档日期升序与无状态分片，`v1.4.6` 起升级国产 4 榜豆瓣热榜优先与四重防污染守卫，`v1.5.0` 完成 KISS 八模块重构与 Storage v3 轻量单键缓存，零额外功能阉割并降低 40% 维护体积），零配置开箱即用，并支持固定 `.rex` 链接、远端 GitHub Raw `widgetURL` 及 `cinema.fwd` 模块订阅在线更新。
 
 ## 1. 目录结构
 
@@ -10,7 +10,15 @@ Rex/cinema/
 ├── build.py                         # 双端打包与结构校验脚本（生成 JS、.rex、.fwd 与 icon.png）
 ├── test-cinema.js                   # 本地离线回测脚本（Node 沙盒并发、豆瓣校准、模板与 .fwd 测试）
 ├── src/
-│   ├── engine-core.js               # 双端共享核心引擎（近3月热门+最新+追更+高分+定档+国内5大平台热榜 + 防403豆瓣高命中 + TMDB无字剧照）
+│   ├── engine/                      # 双端共享 8 模块化核心引擎（构建时按固定顺序确定性拼装为单文件 dist/*.js）
+│   │   ├── 01-core-infra.js             # 常量、缓存容器、全局并发闸门、动态提权与 HTTP/日期工具
+│   │   ├── 02-title-and-pool.js         # 多形态标题归一化、片名清洗/消歧、公共匹配与豆瓣评分池
+│   │   ├── 03-douban-precision.js       # 豆瓣三通道精查与 Storage v3 轻量单键持久化缓存（300 条容量治理）
+│   │   ├── 04-tmdb-and-card.js          # 无字封面、TMDB 详情（含季元数据）、综合打分与 iOS/tvOS 卡片构造
+│   │   ├── 05-catalog-pipelines.js      # 跨 VM 分页账本、公共详情/精查/提交原语与常规/混合/经典/定档流水线
+│   │   ├── 06-cn-douban-hot.js          # 国内 4 榜豆瓣优先 + 四重防污染守卫 + TMDB 智能兜底与续页
+│   │   ├── 07-cn-platform-charts.js     # 国内五大流媒体平台实时热榜 + TMDB with_networks 自动兜底
+│   │   └── 08-module-entries.js         # runEntry 统一异常包装、1 + 19 导出模块入口与 homeBanner 轮播
 │   ├── icon.png                     # 自定义 256×256 首页与模块图标（Rex 播放器图标）
 │   ├── layout-ios.json              # iOS 暗夜大卡首页布局（manifest v2 + HTML 模板映射，共 20 个区块；常规小卡版在其后追加 5 个国内平台热榜共 25 个区块）
 │   ├── layout-tvos.json             # tvOS 首页布局（manifest v1 + 原生巨幕横卡，共 20 个区块）
@@ -73,13 +81,13 @@ Rex/cinema/
 | 第 3 排 | 海外电影 · 近期热门 | `overseasMovieLatest` | 全球排除中国大陆电影；`min_votes`、`sort_mode`（综合 / 最新上映） |
 | 第 4 排 | 欧美剧 · 近期热门 | `overseasDramaLatest` | 首页布局默认 `region="western"`（美/英/加/澳/欧）；模块本身兼容 `all` 全部 / `western` / `jpkr` / `jp` / `kr`、`min_votes`、`sort_mode` |
 | 第 5 排 | 日韩剧 · 近期热门 | `jpKrDramaLatest` | 日本与韩国电视剧独立榜单；`region`（默认 `jpkr` 综合 / `kr` 韩剧 / `jp` 日剧）、`min_votes`、`sort_mode` |
-| 第 6 排 | 国产剧 · 近期热门 | `cnDramaLatest` | `min_votes`、`sort_mode` |
-| 第 7 排 | 国产电影 · 近期热门 | `cnMovieLatest` | `min_votes`、`sort_mode` |
+| 第 6 排 | 国产剧 · 近期热门 | `cnDramaLatest` | 豆瓣国产剧热榜优先（`tv_domestic` + `华语` 补位），`latest_update` 走时间倒序；`min_votes`、`sort_mode`（`cacheDuration: 300`） |
+| 第 7 排 | 国产电影 · 近期热门 | `cnMovieLatest` | 豆瓣华语电影热榜优先，严格大陆地区与电影 ±1 年（强原名匹配 ±2 年）守卫 + TMDB 兜底；`min_votes`、`sort_mode`（`cacheDuration: 300`） |
 | 第 8 排 | 港台影视 · 近期热门 | `hkTwLatest` | 香港与台湾近半年热门影视；`media_type`（`all` 电影+剧集 / `movie` / `tv`）、`min_votes`、`sort_mode` |
 | 第 9 排 | 海外动漫 · 近期热门 | `overseasAnimeLatest` | `region`（`all` 全部 / `jp` 日本番剧）、`min_votes`、`sort_mode` |
-| 第 10 排 | 国产动漫 · 近期热门 | `cnAnimeLatest` | `min_votes`、`sort_mode` |
+| 第 10 排 | 国产动漫 · 近期热门 | `cnAnimeLatest` | 豆瓣动画华语榜优先，支持连载多年国漫近3月新集放行 + 未播新季防借壳；`min_votes`、`sort_mode`（`cacheDuration: 300`） |
 | 第 11 排 | 纪录片 · 高分精选 | `documentaryLatest` | `doc_type`（`all` 全部 / `tv` 纪录剧集 / `movie` 纪录电影）、`min_votes`、`sort_mode`（默认 `top_rated` 高分优选） |
-| 第 12 排 | 国产综艺 · 近期热门 | `cnVarietyLatest` | `min_votes`、`sort_mode` |
+| 第 12 排 | 国产综艺 · 近期热门 | `cnVarietyLatest` | 豆瓣国产综艺榜优先 + 期数识别与 TMDB 智能补位；`min_votes`、`sort_mode`（`cacheDuration: 300`） |
 | 第 13 排 | 海外综艺 · 近期热门 | `overseasVarietyLatest` | 韩国/欧美/日本高口碑真人秀与访谈节目（`期` 单位）；`region`（`all`/`kr`/`western`/`jp`）、`min_votes`、`sort_mode` |
 | 第 14 排 | 儿童动画 · 近期热门 | `kidsAnimationLatest` | `min_votes`、`sort_mode` |
 | 第 15 排 | 高分经典 · 片荒必看 | `classicMasterpieces` | 严格距今 >1 年的历年高分经典电影/剧集；`media_type`、`genre`（全部/悬疑犯罪/科幻奇幻/剧情/喜剧/动画）、`daily_rotate`（`on` 每日轮换 / `off` 固定高分榜） |
@@ -109,6 +117,15 @@ node --check Rex/cinema/dist/jcc.private.cinema.tv.js
 python3 -BO Rex/cinema/build.py --base-url https://mirror.example.com/rex/dist --out-dir /tmp/rex-mirror
 REX_DIST_DIR=/tmp/rex-mirror REX_BASE_URL=https://mirror.example.com/rex/dist node Rex/cinema/test-cinema.js
 ```
+
+### `v1.5.0` 八模块 KISS 精简架构与 Storage v3 轻量单键缓存
+- **引擎八模块精简与公共管线抽象**：将核心引擎由 10 个模块（`10,021` 行）收敛为 `src/engine/01..08*.js` 共 **8 个高内聚模块（约 `6,000` 行）**——合并标题消歧/评分池 (`02`)、TMDB 详情与卡片构造 (`04`)、四大主榜单流水线 (`05`)，抽取公共匹配 (`evalBaseTmdbCandidateMatch`)、详情校验 (`validateDoubanSubjectCandidate`)、管线三原语 (`fetchDetailsForCandidates` / `hydrateDoubanPrecision` / `commitCategoryPageCache`) 及入口统一异常包装 (`runEntry`)；保留全部 20 个导出模块、`homeBanner` 参数白名单、双端排版及并发上限。
+- **Storage v3 轻量单键持久化与受限 Ch3 兜底**：以约 150 行单键缓存 (`jcc_cinema_db_v3:` + 24h TTL + `Widget.storage.keys()` / 有界 `jcc_cinema_db_v3_idx` 双模 300 条容量治理) 替代旧版 1,000+ 行 4 槽位自愈墓碑队列；保留 Ch1 IMDb 30m 熔断、Ch2 Rexxar 搜索与 Ch3 Suggest 兜底（收口至 `maxQueries = 2` / `MAX_CH3_DETAILS = 2`）；跨 VM 分页采用单 32-bit FNV-1a 链式签名与写入前后重叠复核。
+
+### `v1.4.6` 核心引擎模块化拆分与国内 4 榜豆瓣优先（+ TMDB 兜底）
+- **引擎模块化拆分与共享外部榜单基础设施**：将原 8,584 行单文件 `engine-core.js` 按职责拆分为 `src/engine/01..10*.js` 10 个独立模块，通过 `build.py` 确定性拼装为单文件 `dist/jcc.private.cinema(.tv).js`（零额外构建依赖）；抽取 `07-cn-chart-shared.js` 沉淀片名清洗、续作/番外校验、`makeMediaUid` / `mergePriorSeenUids` 统一 UID 账本及 `mergePrecisionDoubanResults` 等共享能力，消除与五大平台榜的重复逻辑。
+- **国产剧 / 国产电影 / 国产动漫 / 国产综艺升级豆瓣热榜优先**：首页（第 1 页）并行发起豆瓣有序榜单快照（并与 `weeklyOnAir` 共享 `tv_domestic` 请求与快照）及轻量热门 TMDB Discover（本地强匹配零 Search 复用并维持 `homeBanner` 动态提权契约）；有效豆瓣命中严格保持原始豆瓣榜序，未开分/TMDB 默认低票高热国产新片自动放行（用户手动调高 `min_votes` 时严格过滤），切换 `sort_mode="latest_update"`（兼容 `latest` 别名）仍走最新更新时间倒序管线。
+- **四重防污染守卫、智能兜底与快恢复短缓存**：对豆瓣映射与 TMDB 补位执行统一大陆地区（放行含 `CN` 原产地或无原产地且含 `CN` 制作地区的合拍作品，拒纯港台/海外/无地区元数据）、详情优先题材、95/185 天已播窗口（拒绝未来电影、未开播新剧与未播新季借旧季日期，放行连载剧与老牌国漫新集）、电影 ±1 年（强原名匹配 ±2 年）/多季季号校对；主榜遇 403/429 退避期 0ms 跳过豆瓣 GET 与 IMDb POST、2800ms 等待预算自动切换 TMDB 兜底排序补位并写入 180s 短缓存（四栏目宿主 `cacheDuration` 同步设为 `300s`），第 2 页起由 TMDB 正常页码 `page=p` 结合统一 UID 前页账本无重续页；完整版 `20/25/20` 与 Lite `7` 区块布局契约完全不变。
 
 ### `v1.4.5` 定档栏目拆分、严格按定档日期升序与无状态分片（Issue #1）
 - **定档三轨拆分与 `20 · 25 · 20` 全端布局（20 模块 / 19 轮播分类）**：解决 GitHub Issue #1 反馈的「即将上线」混合排序倒挂与华语/海外剧集混杂问题。将原第 16 排定档专区拆分为「即将上映 · 电影」（`upcomingReleases` 布局传入 `media_type="movie"`）、「即将开播 · 国产剧」（新增 `upcomingCnDrama`）与「即将开播 · 外国剧」（新增 `upcomingOverseasDrama`），三端总区块数升级为 **iOS 暗夜大卡 20 区块 / iOS 常规版 25 区块 / tvOS 巨幕版 20 区块**；`upcomingReleases` 在 `WidgetMetadata` 中仍保持 `media_type="all"` 默认值（支持 `all`/`movie`/`tv`）以全面兼容旧版 `.rex` 包与独立调用。

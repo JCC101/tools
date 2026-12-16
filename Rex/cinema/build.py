@@ -24,11 +24,22 @@ try:
 except ImportError:
     fcntl = None
 
-VERSION = "1.4.5"
+VERSION = "1.5.0"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
 SRC_DIR = BASE_DIR / "src"
+ENGINE_DIR = SRC_DIR / "engine"
+ENGINE_PARTS: tuple[str, ...] = (
+    "01-core-infra.js",
+    "02-title-and-pool.js",
+    "03-douban-precision.js",
+    "04-tmdb-and-card.js",
+    "05-catalog-pipelines.js",
+    "06-cn-douban-hot.js",
+    "07-cn-platform-charts.js",
+    "08-module-entries.js",
+)
 HTML_DIR = SRC_DIR / "html"
 HTML_BASE_TEMPLATE = HTML_DIR / "card-template.html"
 HTML_STANDARD_TEMPLATE = HTML_DIR / "standard-poster.html"
@@ -564,9 +575,9 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
             {
                 "id": "cnDramaLatest",
                 "title": "国产剧 · 近期热门",
-                "description": "中国大陆电视剧（近3月热门 + 最新双轨并行，豆瓣高覆盖 + 双源集数校准）",
+                "description": "中国大陆电视剧（豆瓣国产剧热榜优先 + TMDB 智能兜底与续页 + 双源集数校准）",
                 "requiresWebView": False,
-                "cacheDuration": 900,
+                "cacheDuration": 300,
                 "functionName": "cnDramaLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -577,9 +588,9 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
             {
                 "id": "cnMovieLatest",
                 "title": "国产电影 · 近期热门",
-                "description": "中国大陆电影（近3月热门 + 最新上映双轨并行，豆瓣/TMDB明确评分）",
+                "description": "中国大陆电影（豆瓣华语热榜优先 + TMDB 智能兜底与续页 + 豆瓣/TMDB 明确评分）",
                 "requiresWebView": False,
-                "cacheDuration": 900,
+                "cacheDuration": 300,
                 "functionName": "cnMovieLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -637,9 +648,9 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
             {
                 "id": "cnAnimeLatest",
                 "title": "国产动漫 · 近期热门",
-                "description": "中国大陆动画番剧（近3月热门 + 最新双轨并行，多季豆瓣评分 + 双源集数）",
+                "description": "中国大陆动画番剧（豆瓣动画华语榜优先 + TMDB 智能兜底与续页 + 多季豆瓣评分）",
                 "requiresWebView": False,
-                "cacheDuration": 900,
+                "cacheDuration": 300,
                 "functionName": "cnAnimeLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -684,9 +695,9 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
             {
                 "id": "cnVarietyLatest",
                 "title": "国产综艺 · 近期热门",
-                "description": "中国大陆真人秀与脱口秀（近3月热门 + 最新双轨并行，多季豆瓣评分 + 最新期数）",
+                "description": "中国大陆真人秀与脱口秀（豆瓣国产综艺榜优先 + TMDB 智能兜底与续页 + 最新期数）",
                 "requiresWebView": False,
-                "cacheDuration": 900,
+                "cacheDuration": 300,
                 "functionName": "cnVarietyLatest",
                 "params": [
                     {"name": "page", "title": "页码", "type": "page"},
@@ -1815,12 +1826,31 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def load_engine_core() -> str:
+    """Assemble engine parts deterministically in fixed order."""
+    if not ENGINE_DIR.is_dir():
+        raise FileNotFoundError(f"Engine directory not found: {ENGINE_DIR}")
+    actual_files = {p.name for p in ENGINE_DIR.iterdir() if p.is_file() and p.suffix == ".js"}
+    expected_files = set(ENGINE_PARTS)
+    if len(expected_files) != len(ENGINE_PARTS):
+        raise ValueError("ENGINE_PARTS contains duplicate filenames")
+    if actual_files != expected_files:
+        missing = sorted(expected_files - actual_files)
+        extra = sorted(actual_files - expected_files)
+        raise ValueError(f"Engine module mismatch: missing={missing}, extra={extra}")
+    chunks = []
+    for name in ENGINE_PARTS:
+        with (ENGINE_DIR / name).open("r", encoding="utf-8", newline="") as fh:
+            chunks.append(fh.read())
+    return "".join(chunks)
+
+
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     base_url = _normalize_base_url(args.base_url)
     out_dir = Path(args.out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    engine_core = (SRC_DIR / "engine-core.js").read_text(encoding="utf-8")
+    engine_core = load_engine_core()
     base_card_html = HTML_BASE_TEMPLATE.read_text(encoding="utf-8")
     standard_card_html = HTML_STANDARD_TEMPLATE.read_bytes()
     if CUSTOM_ICON_PATH.exists():
