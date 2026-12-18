@@ -394,6 +394,8 @@ function createCatalogSandbox(scriptPath, opts = {}) {
       const pg = Number(p.page || 1);
       let list = [];
       if (p["primary_release_date.gte"] && p["primary_release_date.gte"] >= TODAY) list = pg === 1 ? [C.extraMovies[0]] : [];
+      else if (p["release_date.gte"] && p["release_date.gte"] >= TODAY) list = pg === 1 ? [C.extraMovies[0]] : [];
+      else if (p["release_date.gte"] && p["release_date.lte"]) list = pg === 1 ? [C.mockMoviesPage1[0]] : [];
       else if (!p["primary_release_date.gte"] && p["primary_release_date.lte"] && p["primary_release_date.lte"] < DAYS_120_AGO) list = pg === 1 ? [C.extraMovies[1]] : [];
       else if (p.with_origin_country === "HK|TW") list = pg === 1 ? [C.extraMovies[2]] : [];
       else {
@@ -468,9 +470,18 @@ function createCatalogSandbox(scriptPath, opts = {}) {
         };
       }
       if (m) {
-        return { id, title: m.title, original_title: m.original_title, release_date: m.release_date, overview: m.overview, origin_country: C.cnMovieAllIds.has(id) ? ["CN"] : (id === 1096 ? ["HK"] : ["US"]), genres: (m.genre_ids || []).map((gid) => ({ id: gid })), vote_average: m.vote_average, vote_count: m.vote_count, backdrop_path: m.backdrop_path, poster_path: m.poster_path, imdb_id: id === 1001 ? "tt1001001" : `tt${id}`, images: { backdrops: [{ file_path: `/clean_${id}_b.jpg`, iso_639_1: null, width: 1920, vote_average: 6, vote_count: 10 }], posters: [{ file_path: `/clean_${id}_p.jpg`, iso_639_1: null, width: 1000, vote_average: 6, vote_count: 10 }] } };
+        return {
+          id, title: m.title, original_title: m.original_title, release_date: m.release_date, overview: m.overview,
+          origin_country: C.cnMovieAllIds.has(id) ? ["CN"] : (id === 1096 ? ["HK"] : ["US"]),
+          genres: (m.genre_ids || []).map((gid) => ({ id: gid })), vote_average: m.vote_average, vote_count: m.vote_count,
+          backdrop_path: m.backdrop_path, poster_path: m.poster_path, imdb_id: id === 1001 ? "tt1001001" : `tt${id}`,
+          release_dates: {
+            results: [{ iso_3166_1: "US", release_dates: [{ type: 4, release_date: m.release_date, note: id === 1099 ? "Netflix" : "" }, { type: 5, release_date: m.release_date, note: "" }] }]
+          },
+          images: { backdrops: [{ file_path: `/clean_${id}_b.jpg`, iso_639_1: null, width: 1920, vote_average: 6, vote_count: 10 }], posters: [{ file_path: `/clean_${id}_p.jpg`, iso_639_1: null, width: 1000, vote_average: 6, vote_count: 10 }] }
+        };
       }
-      return { id, title: `Slow Movie ${id}`, original_title: `Slow Movie ${id}`, release_date: DAYS_10_AGO, origin_country: ["US"], vote_average: 7.0, vote_count: 30, imdb_id: "", images: { backdrops: [{ file_path: `/clean_${id}_b.jpg`, iso_639_1: null, width: 1920 }], posters: [] } };
+      return { id, title: `Slow Movie ${id}`, original_title: `Slow Movie ${id}`, release_date: DAYS_10_AGO, origin_country: ["US"], vote_average: 7.0, vote_count: 30, imdb_id: "", release_dates: { results: [] }, images: { backdrops: [{ file_path: `/clean_${id}_b.jpg`, iso_639_1: null, width: 1920 }], posters: [] } };
     }
     if (/^tv\/\d+\/season\/\d+$/.test(apiPath)) {
       const parts = apiPath.split("/"), id = Number(parts[1]), sNum = Number(parts[3]);
@@ -534,7 +545,7 @@ function createCatalogSandbox(scriptPath, opts = {}) {
         images: { backdrops: [], posters: [] }
       };
       const t = C.allTvsById.get(id), isUp2099 = id === 2099 || id === 2098;
-      return { id, name: t ? t.name : `剧集${id}`, original_name: t ? t.original_name : `Show ${id}`, overview: t ? t.overview : "测试剧集", origin_country: (t && t.origin_country) || (C.cnTvIds.has(id) ? ["CN"] : ["US"]), genres: ((t && t.genre_ids) || [99]).map((gid) => ({ id: gid })), vote_average: t ? t.vote_average : 8.5, vote_count: t ? t.vote_count : 50, status: isUp2099 ? (id === 2098 ? "Planned" : "Returning Series") : "Ended", first_air_date: (t && t.first_air_date) || DAYS_10_AGO, last_episode_to_air: isUp2099 ? null : { season_number: 1, episode_number: 5, air_date: (t && t.first_air_date) || DAYS_10_AGO }, next_episode_to_air: isUp2099 ? { season_number: id === 2098 ? 1 : 2, episode_number: 1, air_date: TOMORROW } : null, seasons: [{ season_number: id === 2098 ? 1 : 2, episode_count: isUp2099 ? 16 : 5, air_date: TOMORROW }], number_of_episodes: 5, external_ids: { imdb_id: `tt${id}` }, images: { backdrops: [{ file_path: `/clean_${id}_b.jpg`, iso_639_1: null, width: 1920, vote_average: 8, vote_count: 15 }], posters: [{ file_path: `/clean_${id}_p.jpg`, iso_639_1: null, width: 1000, vote_average: 8, vote_count: 15 }] } };
+      return { id, name: t ? t.name : `剧集${id}`, original_name: t ? t.original_name : `Show ${id}`, overview: t ? t.overview : "测试剧集", origin_country: (t && t.origin_country) || (C.cnTvIds.has(id) ? ["CN"] : ["US"]), genres: ((t && t.genre_ids) || [99]).map((gid) => ({ id: gid })), vote_average: t ? t.vote_average : 8.5, vote_count: t ? t.vote_count : 50, networks: id === 2099 ? [{ id: 213, name: "Netflix" }] : (id === 2098 ? [{ id: 1605, name: "bilibili" }] : []), status: isUp2099 ? (id === 2098 ? "Planned" : "Returning Series") : "Ended", first_air_date: (t && t.first_air_date) || DAYS_10_AGO, last_episode_to_air: isUp2099 ? null : { season_number: 1, episode_number: 5, air_date: (t && t.first_air_date) || DAYS_10_AGO }, next_episode_to_air: isUp2099 ? { season_number: id === 2098 ? 1 : 2, episode_number: 1, air_date: TOMORROW } : null, seasons: [{ season_number: id === 2098 ? 1 : 2, episode_count: isUp2099 ? 16 : 5, air_date: TOMORROW }], number_of_episodes: 5, external_ids: { imdb_id: `tt${id}` }, images: { backdrops: [{ file_path: `/clean_${id}_b.jpg`, iso_639_1: null, width: 1920, vote_average: 8, vote_count: 15 }], posters: [{ file_path: `/clean_${id}_p.jpg`, iso_639_1: null, width: 1000, vote_average: 8, vote_count: 15 }] } };
     }
     return { results: [] };
   };
@@ -899,14 +910,14 @@ function runStandardPosterCheck(item, opts = {}) {
 
 (async () => {
   // --------------------------------------------------------------------------
-  // Section 1: Full 20-Module Contract Sweep (iOS & tvOS) + Concurrency & Params
+  // Section 1: Full 21-Module Contract Sweep (iOS & tvOS) + Concurrency & Params
   // --------------------------------------------------------------------------
   const ios = createCatalogSandbox(IOS_JS);
   const metaIos = ios.ctx.WidgetMetadata;
   assert.equal(metaIos.id, "jcc.private.cinema");
-  assert.equal(metaIos.version, "1.5.1");
+  assert.equal(metaIos.version, "1.6.0");
   assert.ok(!metaIos.globalParams, "globalParams must be omitted");
-  assert.equal(metaIos.modules.length, 20);
+  assert.equal(metaIos.modules.length, 21);
   for (const mod of metaIos.modules) {
     assert.equal(typeof ios.ctx[mod.functionName], "function", `missing iOS global fn ${mod.functionName}`);
     assert.ok(Number.isInteger(mod.cacheDuration) && mod.cacheDuration >= 60 && mod.cacheDuration <= 7200, `bad cacheDuration on ${mod.functionName}`);
@@ -931,7 +942,8 @@ function runStandardPosterCheck(item, opts = {}) {
     ["classicMasterpieces", {}, true],
     ["upcomingReleases", {}, true],
     ["upcomingCnDrama", {}, false],
-    ["upcomingOverseasDrama", {}, false]
+    ["upcomingOverseasDrama", {}, false],
+    ["streamingReleases", {}, true]
   ];
   const iosSweepResults = await Promise.all(iosSweepCalls.map(([fn, prm]) => ios.ctx[fn](prm)));
   for (let i = 0; i < iosSweepCalls.length; i++) {
@@ -951,12 +963,12 @@ function runStandardPosterCheck(item, opts = {}) {
   assert.equal(changAnIos.rating, 7.8);
   assert.ok(changAnIos.genreTitle.includes("更至6集") && changAnIos.genreTitle.includes("TMDB 7.8"));
 
-  // tvOS full 20-module contract sweep
+  // tvOS full 21-module contract sweep
   const tvos = createCatalogSandbox(TVOS_JS);
   const metaTv = tvos.ctx.WidgetMetadata;
   assert.equal(metaTv.id, "jcc.private.cinema.tv");
-  assert.equal(metaTv.version, "1.5.1");
-  assert.equal(metaTv.modules.length, 20);
+  assert.equal(metaTv.version, "1.6.0");
+  assert.equal(metaTv.modules.length, 21);
   for (const mod of metaTv.modules) {
     assert.equal(typeof tvos.ctx[mod.functionName], "function");
     assert.ok(Number.isInteger(mod.cacheDuration) && mod.cacheDuration >= 60 && mod.cacheDuration <= 7200);
@@ -1062,13 +1074,13 @@ function runStandardPosterCheck(item, opts = {}) {
     rexFile, expectedScript
   ], { encoding: "utf8" }));
 
-  for (const [rexPathPkg, scriptNm, expSections] of [[iosRexPath, "jcc.private.cinema.js", 20], [iosStandardRexPath, "jcc.private.cinema.js", 25], [tvosRexPath, "jcc.private.cinema.tv.js", 20]]) {
+  for (const [rexPathPkg, scriptNm, expSections] of [[iosRexPath, "jcc.private.cinema.js", 21], [iosStandardRexPath, "jcc.private.cinema.js", 26], [tvosRexPath, "jcc.private.cinema.tv.js", 21]]) {
     const pkg = inspectRex(rexPathPkg, scriptNm);
     assert.equal(pkg.layout.length, expSections);
-    assert.equal(pkg.meta.version, "1.5.1");
-    assert.equal(pkg.meta.modules.length, 20);
+    assert.equal(pkg.meta.version, "1.6.0");
+    assert.equal(pkg.meta.modules.length, 21);
     const hb = pkg.meta.modules.find((m) => m.functionName === "homeBanner");
-    assert.equal(hb.params.find((p) => p.name === "category").enumOptions.length, 19);
+    assert.equal(hb.params.find((p) => p.name === "category").enumOptions.length, 20);
     assert.deepEqual(hb.params.find((p) => p.name === "days_ahead").belongTo, {
       paramName: "category", value: ["upcomingReleases", "upcomingCnDrama", "upcomingOverseasDrama"]
     });
@@ -1080,7 +1092,7 @@ function runStandardPosterCheck(item, opts = {}) {
   }
   const stdPkg = inspectRex(iosStandardRexPath, "jcc.private.cinema.js");
   assert.deepEqual(stdPkg.names.filter((n) => n.startsWith("rex-html/")).sort(), ["rex-html/standard-poster.html"]);
-  assert.deepEqual(stdPkg.layout.slice(20).map((s) => s.items[0].params.find((p) => p.key === "platform").value), ["tencent", "iqiyi", "youku", "mgtv", "bilibili"]);
+  assert.deepEqual(stdPkg.layout.slice(21).map((s) => s.items[0].params.find((p) => p.key === "platform").value), ["tencent", "iqiyi", "youku", "mgtv", "bilibili"]);
   for (const [label, rexPath, scName, scFile, expLen, htmlNames] of [
     ["iOS-lite", iosLiteRexPath, "jcc.private.cinema.js", IOS_JS, 7, ["rex-html/template-1.html", "rex-html/template-3.html"]],
     ["iOS-std-lite", iosStandardLiteRexPath, "jcc.private.cinema.js", IOS_JS, 7, ["rex-html/standard-poster.html"]],
@@ -1089,7 +1101,7 @@ function runStandardPosterCheck(item, opts = {}) {
     const pkg = inspectRex(rexPath, scName);
     assert.equal(pkg.layout.length, expLen, `${label} section count`);
     assert.equal(pkg.scriptText, fs.readFileSync(scFile, "utf8"));
-    assert.equal(pkg.meta.modules.length, 20);
+    assert.equal(pkg.meta.modules.length, 21);
     assert.deepEqual(pkg.names.filter((n) => n.startsWith("rex-html/")).sort(), htmlNames);
   }
 
@@ -1102,7 +1114,7 @@ function runStandardPosterCheck(item, opts = {}) {
       "spec = importlib.util.spec_from_file_location('bmod', sys.argv[1]); bmod = importlib.util.module_from_spec(spec); spec.loader.exec_module(bmod)",
       "ios_full, ios_std, ios_lite, ios_std_lite, tvos_lite = (Path(p) for p in sys.argv[2:7])",
       "base_url, icon_bytes = sys.argv[7], Path(sys.argv[8]).read_bytes()",
-      "for rp, mv, sn, eh, ehn, scnt in [(ios_full,2,'jcc.private.cinema.js',True,{'template-1.html','template-2.html','template-3.html'},20),(ios_std,2,'jcc.private.cinema.js',True,{'standard-poster.html'},25),(ios_lite,2,'jcc.private.cinema.js',True,{'template-1.html','template-3.html'},7),(ios_std_lite,2,'jcc.private.cinema.js',True,{'standard-poster.html'},7),(tvos_lite,1,'jcc.private.cinema.tv.js',False,set(),7)]:",
+      "for rp, mv, sn, eh, ehn, scnt in [(ios_full,2,'jcc.private.cinema.js',True,{'template-1.html','template-2.html','template-3.html'},21),(ios_std,2,'jcc.private.cinema.js',True,{'standard-poster.html'},26),(ios_lite,2,'jcc.private.cinema.js',True,{'template-1.html','template-3.html'},7),(ios_std_lite,2,'jcc.private.cinema.js',True,{'standard-poster.html'},7),(tvos_lite,1,'jcc.private.cinema.tv.js',False,set(),7)]:",
       "  kw = {'expected_section_ids': bmod.LITE_SECTION_IDS, 'expected_referenced_fns': bmod.LITE_REFERENCED_FNS, 'expected_section_fns': bmod.LITE_SECTION_FNS} if scnt == 7 else {}",
       "  bmod.validate_rex_package(rp, mv, sn, expected_icon_bytes=icon_bytes, expect_html=eh, expected_html_names=ehn, expected_base_url=base_url, expected_section_count=scnt, **kw)",
       "def tamper(src, dst, sc_fn=None, lay_fn=None, extra=None):",
@@ -1122,7 +1134,7 @@ function runStandardPosterCheck(item, opts = {}) {
       "  tamper(ios_full, td / 'dup.rex', sc_fn=lambda t: t.replace('\"value\": \"upcomingReleases\"', '\"value\": \"recentTopRated\"', 1))",
       "  expect_err(lambda: bmod.validate_rex_package(td / 'dup.rex', 2, 'jcc.private.cinema.js', expected_base_url=base_url))",
       "  tamper(ios_std, td / 'std.rex', lay_fn=lambda l: (l[-1]['items'][0]['params'][0].update({'value': 'tencent'}) or l))",
-      "  expect_err(lambda: bmod.validate_rex_package(td / 'std.rex', 2, 'jcc.private.cinema.js', expect_html=True, expected_html_names={'standard-poster.html'}, expected_base_url=base_url, expected_section_count=25))",
+      "  expect_err(lambda: bmod.validate_rex_package(td / 'std.rex', 2, 'jcc.private.cinema.js', expect_html=True, expected_html_names={'standard-poster.html'}, expected_base_url=base_url, expected_section_count=26))",
       "  with zipfile.ZipFile(ios_full) as zf: tpl2 = zf.read('rex-html/template-2.html')",
       "  tamper(ios_lite, td / 'exh.rex', extra={'rex-html/template-2.html': tpl2})",
       "  expect_err(lambda: bmod.validate_rex_package(td / 'exh.rex', 2, 'jcc.private.cinema.js', expect_html=True, expected_html_names={'template-1.html','template-3.html'}, expected_base_url=base_url, expected_section_count=7, expected_section_ids=bmod.LITE_SECTION_IDS))",
@@ -2393,7 +2405,7 @@ function runStandardPosterCheck(item, opts = {}) {
   // --------------------------------------------------------------------------
   // Section 4F: Deep Cold-Start Stress, Classic Balance, Upcoming Tie-Breakers & Region Split
   // --------------------------------------------------------------------------
-  // Virtual-clock 19-call iOS cold start (1.5s TMDB / 0.75s Douban) + concurrency peak caps
+  // Virtual-clock 20-call iOS cold start (1.5s TMDB / 0.75s Douban) + concurrency peak caps
   {
     const layoutIos = JSON.parse(fs.readFileSync(path.join(BASE_DIR, "src", "layout-ios.json"), "utf8"));
     let nextId13A = 300000;
@@ -2433,8 +2445,8 @@ function runStandardPosterCheck(item, opts = {}) {
           if (!pool13A.has(key)) {
             const gids = p.with_genres ? String(p.with_genres).split(/[,|]/).map(Number).filter(Boolean).slice(0, 1) : [18];
             const orig = p.with_origin_country ? String(p.with_origin_country).split("|").slice(0, 1) : ["US"];
-            const minGte = p["primary_release_date.gte"] || p["first_air_date.gte"] || p["air_date.gte"] || "";
-            const maxLte = p["primary_release_date.lte"] || p["first_air_date.lte"] || "";
+            const minGte = p["primary_release_date.gte"] || p["release_date.gte"] || p["first_air_date.gte"] || p["air_date.gte"] || "";
+            const maxLte = p["primary_release_date.lte"] || p["release_date.lte"] || p["first_air_date.lte"] || "";
             const role = minGte > "2026-12-05" ? "upcoming" : ((maxLte && maxLte < "2025-01-01") ? "classic" : "recent");
             pool13A.set(key, Array.from({ length: 6 }, () => mkItem13A(isTv ? "tv" : "movie", role, { genre_ids: gids, origin_country: orig })));
           }
@@ -2452,6 +2464,7 @@ function runStandardPosterCheck(item, opts = {}) {
                 release_date: dStr,
                 genres: m.genre_ids.map((g) => ({ id: g })),
                 imdb_id: `tt${id}`,
+                release_dates: { results: [{ iso_3166_1: "US", release_dates: [{ type: 4, release_date: dStr, note: "Netflix" }] }] },
                 images: { backdrops: [], posters: [{ file_path: `/s_${id}.jpg`, width: 1000 }] }
               }
             : {
@@ -2459,6 +2472,7 @@ function runStandardPosterCheck(item, opts = {}) {
                 origin_country: m.origin_country,
                 genres: m.genre_ids.map((g) => ({ id: g })),
                 first_air_date: dStr,
+                networks: [{ id: 213, name: "Netflix" }],
                 status: isUp ? "Planned" : (isCl ? "Ended" : "Returning Series"),
                 last_episode_to_air: isUp ? null : { season_number: 1, episode_number: 5, air_date: dStr },
                 next_episode_to_air: isUp ? { season_number: 1, episode_number: 1, air_date: vFuture } : null,
@@ -2490,7 +2504,7 @@ function runStandardPosterCheck(item, opts = {}) {
       layoutCalls.push(vBox.ctx[it.functionId](arg));
     }
     await vBox.runUntilIdle(180000);
-    assert.equal(layoutCalls.length, 19, "iOS layout must invoke all 19 widget modules");
+    assert.equal(layoutCalls.length, 20, "iOS layout must invoke all 20 widget modules");
     const layoutOuts = await Promise.all(layoutCalls);
     layoutOuts.forEach((arr, idx) => {
       assert.ok(Array.isArray(arr) && arr.length > 0, `cold-start ${layoutNames[idx]} must resolve non-empty array`);
@@ -4735,7 +4749,1303 @@ function runStandardPosterCheck(item, opts = {}) {
     assert.equal(crossBox.evalInSandbox("CATEGORY_FLIGHT_STATE.size"), 0);
   }
 
-  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, Storage-v3, HTML-template, CN-platform-charts, upcoming-split, CN-douban-first, and .fwd distribution v1.5.1 tests passed");
+  // --------------------------------------------------------------------------
+  // Section 5: streamingReleases (v1.6.0) — Per-Event release_dates, Key Isolation,
+  // Bilibili Timeline + TMDB 1605 Fallback, Param Isolation, Pagination & HTML Cards
+  // --------------------------------------------------------------------------
+  {
+    const baseMs = Date.UTC(2026, 11, 18, 12, 0, 0); // 2026-12-18 Beijing
+    const BILI_TL_URL = "https://api.bilibili.com/pgc/web/timeline";
+    const mkRd = (iso, type, note = "") => ({ type, release_date: `${iso}T00:00:00.000Z`, note });
+
+    // 5A. Unit checks: parseReleaseNotePlatform (no bare IT, multi-platform conflict) & extractCompactMovieReleaseEvents
+    assert.equal(ios.ctx.parseReleaseNotePlatform("Netflix"), "NF");
+    assert.equal(ios.ctx.parseReleaseNotePlatform("Apple TV+"), "IT");
+    assert.equal(ios.ctx.parseReleaseNotePlatform("iTunes Digital"), "IT");
+    assert.equal(ios.ctx.parseReleaseNotePlatform("Amazon Prime Video"), "AMZ");
+    assert.equal(ios.ctx.parseReleaseNotePlatform("bilibili"), "B站");
+    assert.equal(ios.ctx.parseReleaseNotePlatform("IT Premiere"), "");
+    assert.equal(ios.ctx.parseReleaseNotePlatform("Netflix / Apple TV+"), "");
+    const rdRes = ios.ctx.extractCompactMovieReleaseEvents({
+      results: [
+        { iso_3166_1: "FR", release_dates: [mkRd("2026-12-20", 4, "Netflix")] },
+        { iso_3166_1: "US", release_dates: [mkRd("2026-12-22", 4, "Netflix"), mkRd("2026-12-20", 4, "Apple TV+"), mkRd("2026-12-20", 4, "Amazon")] },
+        { iso_3166_1: "US", release_dates: [mkRd("2026-12-28", 5, "Netflix 4K Blu-ray"), mkRd("2026-12-19", 3, "Netflix")] }
+      ]
+    });
+    assert.equal(rdRes.valid, true);
+    assert.equal(rdRes.events.FR, undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(rdRes.events.US.d)), [
+      { date: "2026-12-20", plat: "" },
+      { date: "2026-12-22", plat: "NF" }
+    ]);
+    assert.deepEqual(JSON.parse(JSON.stringify(rdRes.events.US.p)), [{ date: "2026-12-28", plat: "" }]);
+    assert.equal(ios.ctx.extractCompactMovieReleaseEvents(null).valid, false);
+    assert.equal(ios.ctx.extractCompactMovieReleaseEvents([]).valid, false);
+    assert.equal(ios.ctx.extractCompactMovieReleaseEvents({ results: [] }).valid, true);
+    // P1-3 + P2-4 unit assertions
+    assert.equal(ios.ctx.extractCompactMovieReleaseEvents({ results: [null] }).valid, false);
+    assert.equal(ios.ctx.extractCompactMovieReleaseEvents({ results: [{ iso_3166_1: "US", release_dates: null }] }).valid, false);
+    assert.equal(ios.ctx.extractCompactMovieReleaseEvents({ results: [{ iso_3166_1: "US", release_dates: [null] }] }).valid, false);
+    const conflictA = ios.ctx.extractCompactMovieReleaseEvents({
+      results: [{ iso_3166_1: "US", release_dates: [mkRd("2026-12-20", 4, "Netflix / Apple TV+"), mkRd("2026-12-20", 4, "Netflix")] }]
+    });
+    assert.equal(conflictA.events.US.d[0].plat, "");
+    const conflictB = ios.ctx.extractCompactMovieReleaseEvents({
+      results: [{ iso_3166_1: "US", release_dates: [mkRd("2026-12-20", 4, "Apple TV+"), mkRd("2026-12-20", 4, "Netflix / Apple TV+")] }]
+    });
+    assert.equal(conflictB.events.US.d[0].plat, "");
+    const mergeSingle = ios.ctx.extractCompactMovieReleaseEvents({
+      results: [{ iso_3166_1: "US", release_dates: [mkRd("2026-12-20", 4, "Netflix"), mkRd("2026-12-20", 4, "")] }]
+    });
+    assert.equal(mergeSingle.events.US.d[0].plat, "NF");
+    // P2-5 unit assertions
+    assert.equal(ios.ctx.isBilibiliFirstEpisodeIndex("第1话"), true);
+    assert.equal(ios.ctx.isBilibiliFirstEpisodeIndex("第1-2话"), true);
+    assert.equal(ios.ctx.isBilibiliFirstEpisodeIndex("第1话~第2话"), true);
+    assert.equal(ios.ctx.isBilibiliFirstEpisodeIndex("全12话"), true);
+    assert.equal(ios.ctx.isBilibiliFirstEpisodeIndex("EP01"), true);
+    assert.equal(ios.ctx.isBilibiliFirstEpisodeIndex("01-02"), true);
+    assert.equal(ios.ctx.isBilibiliFirstEpisodeIndex("全0话"), false);
+    assert.equal(ios.ctx.isBilibiliFirstEpisodeIndex("共0集"), false);
+    assert.equal(ios.ctx.isBilibiliFirstEpisodeIndex("第1话-第0话"), false);
+    assert.equal(ios.ctx.isBilibiliFirstEpisodeIndex("EP1-0"), false);
+    assert.equal(ios.ctx.isBilibiliFirstEpisodeIndex("01-00"), false);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海奇航（中配版）"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海奇航（中文配音版）"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海（普通话 配音版）"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海（简体中文配音版）"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海（粵語版）"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海（國語）"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海國語"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海国语"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海粵語"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海普通话"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海 中文配音"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海·普通话 配音版"), true);
+    assert.equal(ios.ctx.isBilibiliDubTitle("星海（第一季）"), false);
+    assert.equal(ios.ctx.isBilibiliDubTitle("中国奇谭"), false);
+    assert.equal(ios.ctx.isBilibiliDubTitle("NOVA 新星"), false);
+    assert.equal(ios.ctx.isBilibiliDubTitle("国语课堂"), false);
+    assert.equal(ios.ctx.isBilibiliDubTitle("学中文"), false);
+    const redosT0 = Date.now();
+    assert.equal(ios.ctx.isBilibiliDubTitle("(".repeat(20000) + "星海"), false);
+    assert.ok(Date.now() - redosT0 < 200);
+    assert.equal(ios.ctx.extractExtraMarkerSig(["星海（特别篇）"]), "tb");
+    assert.equal(ios.ctx.extractExtraMarkerSig(["星海（2026 [特别篇]）"]), "tb");
+    assert.equal(ios.ctx.extractExtraMarkerSig(["星海（特别篇 [2026]）"]), "tb");
+    assert.equal(ios.ctx.extractExtraMarkerSig(["星海（特別篇 [2026]）"]), "tb");
+    assert.equal(ios.ctx.extractExtraMarkerSig(["星海（特典 [2026]）"]), "bonus");
+    assert.equal(ios.ctx.extractExtraMarkerSig(["星海（特别篇（2026））"]), "tb");
+    assert.equal(ios.ctx.extractExtraMarkerSig(["星海（（2026）特别篇）"]), "tb");
+    assert.equal(ios.ctx.extractExtraMarkerSig(["星海（第一季 [2026]）"]), "");
+
+    // 5B. Movie per-event binding, physical labeling, updisc:v2 isolation, and malformed release_dates recovery
+    let returnMalformedRd = false;
+    const keyIsoBox = createVirtualClockSandbox(IOS_JS, {
+      startMs: baseMs,
+      tmdbDelayMs: 1,
+      onHttpGet: () => { throw new Error("streamingReleases must make 0 Douban calls"); },
+      onHttpPost: emptyImdbPost,
+      onTmdbGet(p, prm) {
+        if (p === "discover/movie") {
+          if (prm["release_date.gte"] && prm.region === "HK" && String(prm.with_release_type) === "4") {
+            return {
+              page: 1, total_pages: 1,
+              results: [{ id: 88101, title: "港区数字片", release_date: "2026-12-21", popularity: 80, genre_ids: [18], poster_path: "/m88101.jpg" }]
+            };
+          }
+          if (prm["release_date.gte"] && prm.region === "US" && String(prm.with_release_type) === "5") {
+            return {
+              page: 1, total_pages: 1,
+              results: [{ id: 88102, title: "北美实体片", release_date: "2026-12-23", popularity: 75, genre_ids: [28], poster_path: "/m88102.jpg" }]
+            };
+          }
+          if (prm["release_date.gte"] && prm.region === "US" && String(prm.with_release_type) === "4") {
+            return {
+              page: 1, total_pages: 1,
+              results: [
+                { id: 88101, title: "北美数字片A", release_date: "2026-12-24", popularity: 95, genre_ids: [878], poster_path: "/m88101u.jpg" },
+                { id: 88103, title: "空结果电影", release_date: "2026-12-25", popularity: 60, genre_ids: [18], poster_path: "/m88103.jpg" },
+                { id: 88104, title: "裸IT误标片", release_date: "2026-12-26", popularity: 55, genre_ids: [18], poster_path: "/m88104.jpg" }
+              ]
+            };
+          }
+          if (prm["primary_release_date.gte"]) {
+            return { page: 1, total_pages: 1, results: [{ id: 88105, title: "普通院线片", release_date: "2026-12-20", popularity: 90, genre_ids: [18], poster_path: "/m88105.jpg" }] };
+          }
+          return { page: 1, total_pages: 1, results: [] };
+        }
+        if (p === "discover/tv") {
+          const isNew = !!prm["first_air_date.gte"];
+          if (!isNew) return { page: 1, total_pages: 1, results: [] };
+          if (prm.with_networks === "2552") {
+            return {
+              page: 1, total_pages: 1,
+              results: [{ id: 88201, name: "果台动画番剧", origin_country: ["US"], genre_ids: [16], first_air_date: "2026-12-22", popularity: 85, poster_path: "/t88201.jpg" }]
+            };
+          }
+          return {
+            page: 1, total_pages: 1,
+            results: [{ id: 88202, name: "网飞新剧", origin_country: ["US"], genre_ids: [18], first_air_date: "2026-12-19", popularity: 90, poster_path: "/t88202.jpg" }]
+          };
+        }
+        if (p === "movie/88101") {
+          if (returnMalformedRd) return { id: 88101, release_date: "2026-12-24", origin_country: ["US"] };
+          return {
+            id: 88101, origin_country: ["US"], release_date: "2026-12-24",
+            release_dates: {
+              results: [
+                { iso_3166_1: "US", release_dates: [mkRd("2026-12-24", 4, "Apple TV+"), mkRd("2026-12-30", 5, "Netflix")] },
+                { iso_3166_1: "HK", release_dates: [mkRd("2026-12-21", 4, "Netflix")] }
+              ]
+            }
+          };
+        }
+        if (p === "movie/88102") return {
+          id: 88102, origin_country: ["US"], release_date: "2026-12-23",
+          release_dates: { results: [{ iso_3166_1: "US", release_dates: [mkRd("2026-12-23", 5, "Netflix")] }] }
+        };
+        if (p === "movie/88103") return { id: 88103, origin_country: ["US"], release_date: "2026-12-25", release_dates: { results: [] } };
+        if (p === "movie/88104") return {
+          id: 88104, origin_country: ["US"], release_date: "2026-12-26",
+          release_dates: { results: [{ iso_3166_1: "US", release_dates: [mkRd("2026-12-26", 4, "IT release")] }] }
+        };
+        if (p === "movie/88105") return { id: 88105, origin_country: ["US"], release_date: "2026-12-20", release_dates: { results: [] } };
+        if (p === "tv/88201") return {
+          id: 88201, origin_country: ["US"], genres: [{ id: 16 }], networks: [{ id: 2552, name: "Apple TV+" }],
+          first_air_date: "2026-12-22", status: "Planned", seasons: [{ season_number: 1, episode_count: 8, air_date: "2026-12-22" }]
+        };
+        if (p === "tv/88202") return {
+          id: 88202, origin_country: ["US"], genres: [{ id: 18 }], networks: [{ id: 213, name: "Netflix" }],
+          first_air_date: "2026-12-19", status: "Planned", seasons: [{ season_number: 1, episode_count: 8, air_date: "2026-12-19" }]
+        };
+        return { results: [] };
+      }
+    });
+    const hkP = keyIsoBox.ctx.streamingReleases({ media_type: "movie", region: "HK", recent_days: "0" });
+    const usP = keyIsoBox.ctx.streamingReleases({ media_type: "movie", region: "US", recent_days: "0" });
+    const physP = keyIsoBox.ctx.streamingReleases({ media_type: "physical", region: "US", recent_days: "0" });
+    const itTvP = keyIsoBox.ctx.streamingReleases({ media_type: "tv", platform: "it", recent_days: "0" });
+    const upMovP = keyIsoBox.ctx.upcomingReleases({ media_type: "movie", days_ahead: "30", recent_days: "0" });
+    const upTvP = keyIsoBox.ctx.upcomingOverseasDrama({ days_ahead: "30", recent_days: "0" });
+    await keyIsoBox.runUntilIdle(15000);
+    const [hkR, usR, physR, itTvR, upMovR, upTvR] = await Promise.all([hkP, usP, physP, itTvP, upMovP, upTvP]);
+    assert.equal(hkR.length, 1);
+    assert.ok(hkR[0].genreTitle.includes("NF") && hkR[0].genreTitle.includes("12.21上线"));
+    assert.equal(usR.length, 2);
+    assert.ok(usR[0].genreTitle.includes("IT") && usR[0].genreTitle.includes("12.24上线"));
+    assert.ok(usR[1].genreTitle.includes("数字版") && !usR[1].genreTitle.includes("IT") && usR[1].genreTitle.includes("12.26上线"));
+    assert.equal(physR.length, 1);
+    assert.ok(physR[0].genreTitle.includes("实体版") && physR[0].genreTitle.includes("12.23发行") && !physR[0].genreTitle.includes("NF"));
+    assert.equal(itTvR.length, 1);
+    assert.ok(itTvR[0].id === 88201 && itTvR[0].genreTitle.includes("IT") && itTvR[0].genreTitle.includes("12.22开播"));
+    assert.equal(upMovR.length, 1);
+    assert.equal(upMovR[0].genreTitle, "12.20上映 · 剧情"); // theatrical movie card stays clean
+    assert.ok(upTvR.length === 1 && upTvR[0].genreTitle.includes("NF") && upTvR[0].genreTitle.includes("明日开播"));
+
+    // Malformed release_dates from an earlier non-streaming movie detail cache must be upgraded or fail-fast cleanly
+    returnMalformedRd = true;
+    const malBox = createVirtualClockSandbox(IOS_JS, {
+      startMs: baseMs,
+      tmdbDelayMs: 1,
+      onHttpGet: emptyDoubanGet,
+      onHttpPost: emptyImdbPost,
+      onTmdbGet(p) {
+        if (p === "discover/movie") return {
+          page: 1, total_pages: 1,
+          results: [{ id: 88101, title: "坏数据电影", release_date: "2026-12-24", popularity: 95, poster_path: "/m.jpg" }]
+        };
+        if (p === "movie/88101") return returnMalformedRd
+          ? { id: 88101, release_date: "2026-12-24", origin_country: ["US"] }
+          : { id: 88101, release_date: "2026-12-24", origin_country: ["US"], release_dates: { results: [{ iso_3166_1: "US", release_dates: [mkRd("2026-12-24", 4, "Netflix")] }] } };
+        return { results: [] };
+      }
+    });
+    const warmNormalP = malBox.ctx.fetchMovieDetailInfo(88101);
+    await malBox.runUntilIdle(5000);
+    assert.equal((await warmNormalP).releaseDatesValid, false);
+    const malFailP = malBox.ctx.streamingReleases({ media_type: "movie", region: "US", recent_days: "0" });
+    await malBox.runUntilIdle(5000);
+    await assert.rejects(() => malFailP);
+    returnMalformedRd = false;
+    const malRecoverP = malBox.ctx.streamingReleases({ media_type: "movie", region: "US", recent_days: "0" });
+    await malBox.runUntilIdle(5000);
+    const malRec = await malRecoverP;
+    assert.ok(malRec.length === 1 && malRec[0].genreTitle.includes("NF"));
+
+    // 5C. Bilibili pgc/web/timeline direct integration + hard cap 6 + TMDB 1605 fallback & short TTL recovery
+    const tsBili = (iso) => Math.floor((Date.parse(`${iso}T16:00:00Z`) - 8 * 3600 * 1000) / 1000);
+    let biliFailMode = false;
+    let biliCalls = 0;
+    let tmdbBiliSearchCalls = 0;
+    const mkBiliBox = () => createVirtualClockSandbox(IOS_JS, {
+      startMs: Date.UTC(2026, 11, 30, 12, 0, 0), // 2026-12-30 (tests year boundary -> 2027-01-01)
+      tmdbDelayMs: 1,
+      httpDelayMs: 1,
+      onHttpPost: emptyImdbPost,
+      onHttpGet(url, opts) {
+        if (!url.startsWith(BILI_TL_URL)) throw new Error("unexpected non-bilibili http get: " + url);
+        biliCalls++;
+        if (biliFailMode) return { status: 412, data: { code: -412 } };
+        const t = opts && opts.params && String(opts.params.types);
+        if (t === "1") {
+          return {
+            status: 200,
+            data: {
+              code: 0,
+              result: [{
+                date: "01-01",
+                episodes: [
+                  { title: "跨年新番A", pub_index: "第1话", pub_ts: tsBili("2027-01-01"), delay: 0 },
+                  { title: "跨年新番A（中配）", pub_index: "第1话", pub_ts: tsBili("2027-01-01"), delay: 0 },
+                  { title: "延迟新番", pub_index: "第1话", pub_ts: tsBili("2027-01-02"), delay: 1 },
+                  { title: "老番第5话", pub_index: "第5话", pub_ts: tsBili("2027-01-01"), delay: 0 },
+                  { title: "新番预告PV", pub_index: "第1话", pub_ts: tsBili("2027-01-02"), delay: 0 },
+                  { title: "跨年新番（特别篇）", pub_index: "第1话", pub_ts: tsBili("2027-01-02"), delay: 0 },
+                  { title: "多集完结番", pub_index: "全12话", pub_ts: tsBili("2027-01-03"), delay: 0 },
+                  { title: "新番B", pub_index: "EP1", pub_ts: tsBili("2027-01-04"), delay: 0 },
+                  { title: "新番C", pub_index: "第1话", pub_ts: tsBili("2027-01-05"), delay: 0 },
+                  { title: "新番D", pub_index: "第1话", pub_ts: tsBili("2027-01-06"), delay: 0 },
+                  { title: "新番E", pub_index: "第1话", pub_ts: tsBili("2027-01-07"), delay: 0 }
+                ]
+              }]
+            }
+          };
+        }
+        return {
+          status: 200,
+          data: {
+            code: 0,
+            result: [{
+              date: "01-02",
+              episodes: [
+                { title: "重播老国创", pub_index: "第1话", pub_ts: tsBili("2027-01-02"), delay: 0 },
+                { title: "国创超额7号", pub_index: "第1话", pub_ts: tsBili("2027-01-12"), delay: 0 }
+              ]
+            }]
+          }
+        };
+      },
+      onTmdbGet(p, prm) {
+        if (p === "discover/tv") {
+          return {
+            page: 1, total_pages: 1,
+            results: prm["first_air_date.gte"]
+              ? [
+                { id: 89101, name: "跨年新番A", genre_ids: [16], origin_country: ["JP"], first_air_date: "2027-01-05", popularity: 70, poster_path: "/b1.jpg" },
+                { id: 89199, name: "TMDB原生B站剧", genre_ids: [16], origin_country: ["CN"], first_air_date: "2027-01-08", popularity: 90, poster_path: "/b99.jpg" }
+              ]
+              : []
+          };
+        }
+        if (p === "search/tv") {
+          tmdbBiliSearchCalls++;
+          const q = prm.query;
+          const mapQ = {
+            "跨年新番A": { id: 89101, name: "跨年新番A", genre_ids: [16], first_air_date: "2027-01-01", poster_path: "/b1.jpg", popularity: 70 },
+            "多集完结番": { id: 89102, name: "多集完结番", genre_ids: [16], first_air_date: "2027-01-03", poster_path: "/b2.jpg", popularity: 65 },
+            "新番B": { id: 89103, name: "新番B", genre_ids: [16], first_air_date: "2027-01-04", poster_path: "/b3.jpg", popularity: 60 },
+            "新番C": { id: 89104, name: "新番C", genre_ids: [16], first_air_date: "2027-01-05", poster_path: "/b4.jpg", popularity: 55 },
+            "新番D": { id: 89105, name: "新番D", genre_ids: [16], first_air_date: "2027-01-06", poster_path: "/b5.jpg", popularity: 50 },
+            "重播老国创": { id: 89106, name: "重播老国创", genre_ids: [16], first_air_date: "2020-01-01", poster_path: "/b6.jpg", popularity: 80 },
+            "新番E": { id: 89107, name: "新番E", genre_ids: [16], first_air_date: "2027-01-07", poster_path: "/b7.jpg", popularity: 45 },
+            "国创超额7号": { id: 89108, name: "国创超额7号", genre_ids: [16], first_air_date: "2027-01-12", poster_path: "/b8.jpg", popularity: 40 }
+          };
+          return { results: mapQ[q] ? [mapQ[q]] : [] };
+        }
+        if (/^tv\/\d+$/.test(p)) {
+          const id = Number(p.split("/")[1]);
+          if (id === 89106) return {
+            id, origin_country: ["CN"], genres: [{ id: 16 }], status: "Ended",
+            first_air_date: "2020-01-01", last_episode_to_air: { season_number: 1, episode_number: 12, air_date: "2020-03-20" },
+            seasons: [{ season_number: 1, episode_count: 12, air_date: "2020-01-01" }]
+          };
+          if (id === 89199) return {
+            id, origin_country: ["CN"], genres: [{ id: 16 }], networks: [{ id: 1605 }], status: "Planned",
+            first_air_date: "2027-01-08", seasons: [{ season_number: 1, episode_count: 12, air_date: "2027-01-08" }]
+          };
+          return {
+            id, origin_country: ["JP"], genres: [{ id: 16 }], networks: [], // does not require 1605 on Bili direct timeline match
+            status: "Planned", first_air_date: "2027-01-01", seasons: [{ season_number: 1, episode_count: 12, air_date: "2027-01-01" }]
+          };
+        }
+        return { results: [] };
+      }
+    });
+    const biliBox = mkBiliBox();
+    // Non-bilibili calls must invoke 0 Bilibili HTTP requests
+    const nonBiliP = biliBox.ctx.streamingReleases({ media_type: "tv", platform: "nf", recent_days: "0" });
+    await biliBox.runUntilIdle(5000);
+    await nonBiliP;
+    assert.equal(biliCalls, 0);
+
+    // Bilibili TV mode merges timeline (strictly <= 6 search/tv calls) + TMDB 1605, Bilibili date wins on deduped ID
+    const biliP = biliBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "0" });
+    await biliBox.runUntilIdle(5000);
+    const biliOut = await biliP;
+    assert.equal(biliCalls, 2); // types=1 & types=4
+    assert.equal(tmdbBiliSearchCalls, 6); // strictly capped at 6 despite 7+ valid candidates
+    const dupA = biliOut.filter((x) => x.id === 89101);
+    assert.equal(dupA.length, 1);
+    assert.equal(dupA[0].releaseDate, "2027-01-01"); // Bilibili timeline date overrides discover 01-05
+    assert.ok(!biliOut.some((x) => x.id === 89106)); // back-catalog ended rerun rejected
+    assert.ok(biliOut.some((x) => x.id === 89199)); // TMDB 1605 item retained
+
+    // Bilibili 412 falls back to TMDB 1605 with 3-min short TTL, then recovers after 181s
+    biliFailMode = true;
+    const degBox = mkBiliBox();
+    const degP = degBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "0" });
+    await degBox.runUntilIdle(5000);
+    const degOut = await degP;
+    assert.ok(degOut.length >= 1 && degOut.some((x) => x.id === 89199));
+    biliFailMode = false;
+    degBox.setNow(degBox.getNow() + 181000);
+    const recP = degBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "0" });
+    await degBox.runUntilIdle(5000);
+    const recOut = await recP;
+    assert.ok(recOut.some((x) => x.id === 89102));
+
+    // 5D. Param sanitization, homeBanner prefixed params & forced recent_days="0", stateless 4-page & reverse-order 4-VM pagination
+    const normTmdbHandler = (p, prm) => {
+      if (p === "discover/movie") {
+        const isRecent = prm["release_date.lte"] <= "2026-12-18";
+        const count = isRecent ? 18 : 22;
+        return {
+          page: 1, total_pages: 1,
+          results: Array.from({ length: count }, (_, i) => ({
+            id: (isRecent ? 93000 : 92000) + i,
+            title: `${isRecent ? "近上" : "将上"}片${i}`,
+            release_date: isRecent ? shiftIsoDate("2026-12-18", -i) : shiftIsoDate("2026-12-19", i),
+            popularity: 100 - i, poster_path: `/st${i}.jpg`
+          }))
+        };
+      }
+      if (p === "discover/tv") {
+        const isRecent = (prm["first_air_date.lte"] || prm["air_date.lte"]) <= "2026-12-18";
+        if (prm["air_date.gte"]) return { page: 1, total_pages: 1, results: [] };
+        const count = isRecent ? 10 : 22;
+        return {
+          page: 1, total_pages: 1,
+          results: Array.from({ length: count }, (_, i) => ({
+            id: (isRecent ? 95000 : 94000) + i,
+            name: `${isRecent ? "近播" : "将播"}剧${i}`,
+            origin_country: ["US"],
+            first_air_date: isRecent ? shiftIsoDate("2026-12-18", -i) : shiftIsoDate("2026-12-19", i),
+            popularity: 100 - i, poster_path: `/stv${i}.jpg`
+          }))
+        };
+      }
+      if (p.startsWith("movie/")) {
+        const id = Number(p.split("/")[1]);
+        const isRec = id >= 93000;
+        const d = isRec ? shiftIsoDate("2026-12-18", -(id - 93000)) : shiftIsoDate("2026-12-19", id - 92000);
+        return { id, origin_country: ["US"], release_date: d, release_dates: { results: [{ iso_3166_1: "US", release_dates: [mkRd(d, 4, "Netflix")] }] } };
+      }
+      if (p.startsWith("tv/")) {
+        const id = Number(p.split("/")[1]);
+        const isRec = id >= 95000;
+        const d = isRec ? shiftIsoDate("2026-12-18", -(id - 95000)) : shiftIsoDate("2026-12-19", id - 94000);
+        return {
+          id, origin_country: ["US"], networks: [{ id: 213 }], status: isRec ? "Ended" : "Planned",
+          first_air_date: d, last_episode_to_air: isRec ? { season_number: 1, episode_number: 8, air_date: d } : null,
+          seasons: [{ season_number: 1, episode_count: 8, air_date: d }]
+        };
+      }
+      return { results: [] };
+    };
+    const normBox = createVirtualClockSandbox(IOS_JS, {
+      startMs: baseMs, tmdbDelayMs: 1, onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost,
+      onTmdbGet: normTmdbHandler
+    });
+    // homeBanner forces recent_days="0" and honors streaming_* params cleanly
+    const hbStP = normBox.ctx.homeBanner({
+      category: "streamingReleases", streaming_media_type: "movie", streaming_region: "HK",
+      streaming_days_ahead: "60", recent_days: "30", media_type: "tv", platform: "bilibili"
+    });
+    await normBox.runUntilIdle(10000);
+    await hbStP;
+    assert.ok(normBox.tmdbCalls.some((c) => c.path === "discover/movie" && c.params.region === "HK"));
+    assert.ok(!normBox.tmdbCalls.some((c) => c.path === "discover/movie" && c.params["release_date.lte"] <= "2026-12-18"));
+    // Hidden platform param on movie mode is ignored cleanly (shares single pool, no 404/network error)
+    const movIgnP = normBox.ctx.streamingReleases({ media_type: "movie", region: "US", platform: "bilibili", recent_days: "0" });
+    await normBox.runUntilIdle(10000);
+    assert.equal((await movIgnP).length, 16);
+
+    // Mixed 4-page stateless pagination (40 future + 16 recent = 56) & independent 4-VM reverse-order check
+    const m3Box = normBox;
+    const p1 = m3Box.ctx.streamingReleases({ media_type: "all", days_ahead: "30", recent_days: "15", page: 1 });
+    const p2 = m3Box.ctx.streamingReleases({ media_type: "all", days_ahead: "30", recent_days: "15", page: 2 });
+    const p3 = m3Box.ctx.streamingReleases({ media_type: "all", days_ahead: "30", recent_days: "15", page: 3 });
+    const p4 = m3Box.ctx.streamingReleases({ media_type: "all", days_ahead: "30", recent_days: "15", page: 4 });
+    const p5 = m3Box.ctx.streamingReleases({ media_type: "all", days_ahead: "30", recent_days: "15", page: 5 });
+    await m3Box.runUntilIdle(10000);
+    const [m1, m2, m3, m4, m5] = await Promise.all([p1, p2, p3, p4, p5]);
+    const allMixIds = m1.concat(m2, m3, m4).map((x) => x.id);
+    assert.equal(m1.length, 16);
+    assert.equal(m2.length, 16);
+    assert.equal(m3.length, 16);
+    assert.equal(m4.length, 8);
+    assert.equal(allMixIds.length, 56);
+    assert.equal(new Set(allMixIds).size, 56);
+    assert.deepEqual(Array.from(m5), []);
+
+    const revPages = [];
+    for (const revPg of [4, 3, 2, 1]) {
+      const vmBox = createVirtualClockSandbox(IOS_JS, {
+        startMs: baseMs, tmdbDelayMs: 1, onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost,
+        onTmdbGet: normTmdbHandler
+      });
+      const rp = vmBox.ctx.streamingReleases({ media_type: "all", days_ahead: "30", recent_days: "15", page: revPg });
+      await vmBox.runUntilIdle(10000);
+      revPages[revPg - 1] = await rp;
+    }
+    assert.deepEqual(revPages.map((pg) => pg.map((x) => x.id)), [m1, m2, m3, m4].map((pg) => pg.map((x) => x.id)));
+
+    // 5F. R1 Regression Suite: P1-1 (<=6 search/tv across both windows + singleQuery no 2nd search & no neg-cache poison),
+    // P1-2 (cross-window Bili real premiere date overrides future TMDB date), P1-3 (malformed block recovery), P2-6 (412 cooldown across empty/non-empty repeated calls)
+    {
+      const r1NowMs = Date.UTC(2026, 11, 30, 12, 0, 0); // 2026-12-30 Beijing
+      const mkTs = (iso) => Math.floor((Date.parse(`${iso}T16:00:00Z`) - 8 * 3600 * 1000) / 1000);
+      let r1SearchCount = 0;
+      const r1CapBox = createVirtualClockSandbox(IOS_JS, {
+        startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+        onHttpGet(u, opts) {
+          if (!u.startsWith(BILI_TL_URL)) throw new Error("unexpected http get: " + u);
+          if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+          return {
+            status: 200,
+            data: {
+              code: 0,
+              result: [{
+                date: "12-30",
+                episodes: [
+                  { title: "跨窗实播番", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                  { title: "近期番A", pub_index: "第1话", pub_ts: mkTs("2026-12-28"), delay: 0 },
+                  { title: "近期番B", pub_index: "第1话", pub_ts: mkTs("2026-12-27"), delay: 0 },
+                  { title: "近期番C", pub_index: "第1话", pub_ts: mkTs("2026-12-26"), delay: 0 },
+                  { title: "近期番D", pub_index: "第1话", pub_ts: mkTs("2026-12-25"), delay: 0 },
+                  { title: "近期番E", pub_index: "第1话", pub_ts: mkTs("2026-12-24"), delay: 0 },
+                  { title: "星海奇航（中配版）", pub_index: "第1话", pub_ts: mkTs("2026-12-31"), delay: 0 },
+                  { title: "零集番", pub_index: "全0话", pub_ts: mkTs("2026-12-31"), delay: 0 },
+                  { title: "零区间番", pub_index: "第1话-第0话", pub_ts: mkTs("2026-12-31"), delay: 0 },
+                  { title: "未来番A", pub_index: "第1话", pub_ts: mkTs("2026-12-31"), delay: 0 },
+                  { title: "未来番B", pub_index: "第1话", pub_ts: mkTs("2027-01-01"), delay: 0 },
+                  { title: "未来番C", pub_index: "第1话", pub_ts: mkTs("2027-01-02"), delay: 0 },
+                  { title: "未来番D", pub_index: "第1话", pub_ts: mkTs("2027-01-03"), delay: 0 },
+                  { title: "未来番E", pub_index: "第1话", pub_ts: mkTs("2027-01-04"), delay: 0 },
+                  { title: "未来番F", pub_index: "第1话", pub_ts: mkTs("2027-01-05"), delay: 0 }
+                ]
+              }]
+            }
+          };
+        },
+        onTmdbGet(p, prm) {
+          if (p === "discover/tv") {
+            return prm["first_air_date.gte"] && prm["first_air_date.gte"] >= "2026-12-31"
+              ? { page: 1, total_pages: 1, results: [{ id: 97001, name: "跨窗实播番", genre_ids: [16], first_air_date: "2027-01-01", popularity: 95, poster_path: "/x97001.jpg" }] }
+              : { page: 1, total_pages: 1, results: [] };
+          }
+          if (p === "search/tv") {
+            r1SearchCount++;
+            const ids = { "跨窗实播番": 97001, "近期番A": 97002, "近期番B": 97003, "未来番A": 97004, "未来番B": 97005, "未来番C": 97006 };
+            const hitId = ids[prm.query];
+            return { results: hitId ? [{ id: hitId, name: prm.query, genre_ids: [16], first_air_date: "2026-12-28", poster_path: `/x${hitId}.jpg`, popularity: 80 }] : [] };
+          }
+          if (/^tv\/\d+$/.test(p)) {
+            const id = Number(p.split("/")[1]);
+            const d = id === 97001 ? "2026-12-29" : "2026-12-31";
+            return {
+              id, origin_country: ["JP"], genres: [{ id: 16 }], networks: [{ id: 1605 }],
+              status: id <= 97003 ? "Returning Series" : "Planned", first_air_date: d,
+              seasons: [{ season_number: 1, episode_count: 12, air_date: d }]
+            };
+          }
+          return { results: [] };
+        }
+      });
+      const r1CapP = r1CapBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15" });
+      await r1CapBox.runUntilIdle(10000);
+      const r1CapOut = await r1CapP;
+      assert.ok(r1SearchCount <= 6, `expected <=6 total search/tv calls across future+recent, got ${r1SearchCount}`);
+      const crossShowHits = r1CapOut.filter((x) => x.id === 97001);
+      assert.equal(crossShowHits.length, 1);
+      assert.equal(crossShowHits[0].releaseDate, "2026-12-29");
+      assert.ok(crossShowHits[0].genreTitle.includes("12.29已开播"));
+
+      // Under recent_days="0", discover 2027-01-01 must STILL be suppressed by Bili real premiere 2026-12-29 via local title match
+      const r1FutOnlyP = r1CapBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "0" });
+      await r1CapBox.runUntilIdle(10000);
+      const r1FutOnlyOut = await r1FutOnlyP;
+      assert.ok(!r1FutOnlyOut.some((x) => x.id === 97001));
+
+      // P1-1b: 6 subtitle titles with recent_days="0" -> strictly 6 search/tv calls (no 2nd prefix query) and no neg-cache poisoning
+      let subSearchCount = 0;
+      const subTitles = ["星云传说：第一章", "星云传说：第二章", "星云传说：第三章", "星云传说：第四章", "星云传说：第五章", "星云传说：第六章"];
+      const subBox = createVirtualClockSandbox(IOS_JS, {
+        startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+        onHttpGet(u, opts) {
+          if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+          return {
+            status: 200,
+            data: { code: 0, result: [{ date: "12-31", episodes: subTitles.map((t, i) => ({ title: t, pub_index: "第1话", pub_ts: mkTs(`2027-01-0${i + 1}`), delay: 0 })) }] }
+          };
+        },
+        onTmdbGet(p, prm) {
+          if (p === "discover/tv") return { page: 1, total_pages: 1, results: [] };
+          if (p === "search/tv") {
+            subSearchCount++;
+            return prm.query === "星云传说"
+              ? { results: [{ id: 97100, name: "星云传说", genre_ids: [16], first_air_date: "2027-01-01", poster_path: "/x97100.jpg" }] }
+              : { results: [] };
+          }
+          return { results: [] };
+        }
+      });
+      const subP = subBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "0" });
+      await subBox.runUntilIdle(10000);
+      await subP;
+      assert.equal(subSearchCount, 6);
+      const chartMatchP = subBox.ctx.resolvePlatformEntryTracked({ title: "星云传说：第一章", year: "2027", mediaTypeHint: "tv", isAnime: true, isVariety: false }, 50);
+      await subBox.runUntilIdle(5000);
+      const chartMatch = await chartMatchP;
+      assert.equal(chartMatch.match.raw.id, 97100);
+
+      // P1-3: Nested + inner malformed release_dates ({results:[null]}, release_dates:null, [null], {}, bad date, string type) pre-warmed fail fast and recover cleanly
+      let badIdx = 0;
+      for (const badPayload of [
+        { results: [null] },
+        { results: [{ iso_3166_1: "US", release_dates: null }] },
+        { results: [{ iso_3166_1: "US", release_dates: [null] }] },
+        { results: [{ iso_3166_1: "US", release_dates: [{}] }] },
+        { results: [{ iso_3166_1: "US", release_dates: [{ type: 4, release_date: null }] }] },
+        { results: [{ iso_3166_1: "US", release_dates: [{ type: 4, release_date: "2027-02-30" }] }] },
+        { results: [{ iso_3166_1: "US", release_dates: [{ type: "4", release_date: "2027-01-01" }] }] }
+      ]) {
+        const curId = 97200 + (++badIdx);
+        let badNestedNow = true;
+        const malRecBox = createVirtualClockSandbox(IOS_JS, {
+          startMs: baseMs, tmdbDelayMs: 1, onHttpGet: emptyDoubanGet, onHttpPost: emptyImdbPost,
+          onTmdbGet(p) {
+            if (p === "discover/movie") return {
+              page: 1, total_pages: 1,
+              results: [{ id: curId, title: "坏区块恢复", release_date: "2026-12-24", popularity: 90, poster_path: "/m.jpg" }]
+            };
+            if (p === `movie/${curId}`) return badNestedNow
+              ? { id: curId, release_date: "2026-12-24", origin_country: ["US"], release_dates: badPayload }
+              : { id: curId, release_date: "2026-12-24", origin_country: ["US"], release_dates: { results: [{ iso_3166_1: "US", release_dates: [mkRd("2026-12-24", 4, "Netflix")] }] } };
+            return { results: [] };
+          }
+        });
+        const preBadP = malRecBox.ctx.fetchMovieDetailInfo(curId);
+        await malRecBox.runUntilIdle(5000);
+        assert.equal((await preBadP).releaseDatesValid, false);
+        const failBadP = malRecBox.ctx.streamingReleases({ media_type: "movie", region: "US", recent_days: "0" });
+        await malRecBox.runUntilIdle(5000);
+        await assert.rejects(() => failBadP);
+        badNestedNow = false;
+        const recGoodP = malRecBox.ctx.streamingReleases({ media_type: "movie", region: "US", recent_days: "0" });
+        await malRecBox.runUntilIdle(5000);
+        const recGood = await recGoodP;
+        assert.ok(recGood.length === 1 && recGood[0].id === curId && recGood[0].genreTitle.includes("NF"));
+      }
+
+      // P2-6: Persistent 412 with both future & recent empty pools only hits Bili twice (types=1,4), repeats 0 hits within 180s, then recovers at 181s
+      let p26Calls = 0, p26Fail = true;
+      const p26Box = createVirtualClockSandbox(IOS_JS, {
+        startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+        onHttpGet(u, opts) {
+          p26Calls++;
+          if (p26Fail) return { status: 412, data: { code: -412 } };
+          if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+          return { status: 200, data: { code: 0, result: [{ date: "01-01", episodes: [{ title: "恢复新番", pub_index: "第1话", pub_ts: mkTs("2027-01-01"), delay: 0 }] }] } };
+        },
+        onTmdbGet(p) {
+          if (p === "discover/tv") return { page: 1, total_pages: 1, results: [] };
+          if (p === "search/tv") return { results: [{ id: 97301, name: "恢复新番", genre_ids: [16], first_air_date: "2027-01-01", poster_path: "/r.jpg" }] };
+          if (p === "tv/97301") return { id: 97301, origin_country: ["JP"], genres: [{ id: 16 }], status: "Planned", first_air_date: "2027-01-01", seasons: [{ season_number: 1, episode_count: 12, air_date: "2027-01-01" }] };
+          return { results: [] };
+        }
+      });
+      const c1 = p26Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15" });
+      await p26Box.runUntilIdle(5000);
+      assert.deepEqual(Array.from(await c1), []);
+      assert.equal(p26Calls, 2);
+      const c2 = p26Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15" });
+      await p26Box.runUntilIdle(5000);
+      assert.deepEqual(Array.from(await c2), []);
+      assert.equal(p26Calls, 2);
+      p26Fail = false;
+      p26Box.setNow(p26Box.getNow() + 181000);
+      const c3 = p26Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15" });
+      await p26Box.runUntilIdle(5000);
+      assert.ok((await c3).some((x) => x.id === 97301));
+
+      // R2 Regression Suite: P1-1 (singleQuery no shared neg-cache even without mainPrefix),
+      // P1-2 (exceed-quota bidirectional re-homing), P2-5 (普通话配音版/粤语/国语/delay:"1"),
+      // P2-6 (degraded pool inherits remaining timeline TTL across days_ahead switches), R2-8 (NOVA/ROAD allowed, PV1/OVA rejected)
+      {
+        // R2-P1-1: singleQuery miss without colon must NOT write negative cache blocking colon-bearing chart title
+        const sqNegBox = createVirtualClockSandbox(IOS_JS, {
+          startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+          onHttpGet(u, opts) {
+            if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+            return { status: 200, data: { code: 0, result: [{ date: "01-01", episodes: [{ title: "星云传说终章", pub_index: "第1话", pub_ts: mkTs("2027-01-01"), delay: 0 }] }] } };
+          },
+          onTmdbGet(p, prm) {
+            if (p === "discover/tv") return { page: 1, total_pages: 1, results: [] };
+            if (p === "search/tv") {
+              return prm.query === "星云传说"
+                ? { results: [{ id: 97001, name: "星云传说", genre_ids: [16], first_air_date: "2026-01-01", poster_path: "/x97001.jpg" }] }
+                : { results: [] };
+            }
+            return { results: [] };
+          }
+        });
+        const sqP = sqNegBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "0" });
+        await sqNegBox.runUntilIdle(5000);
+        await sqP;
+        const chartP = sqNegBox.ctx.resolvePlatformEntryTracked({ title: "星云传说：终章", year: "2027", mediaTypeHint: "tv", isAnime: true, isVariety: false }, 50);
+        await sqNegBox.runUntilIdle(5000);
+        assert.equal((await chartP).match.raw.id, 97001);
+
+        // R2-P1-2 + R2-P2-5 + R2-8: exceed-quota bidirectional re-homing + NOVA/ROAD pass + PV1/OVA/dubs/delay:"1" rejected
+        const rehomeBox = createVirtualClockSandbox(IOS_JS, {
+          startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+          onHttpGet(u, opts) {
+            if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: [{
+                  date: "12-30",
+                  episodes: [
+                    { title: "当日番1", pub_index: "第1话", pub_ts: mkTs("2026-12-30"), delay: 0 },
+                    { title: "当日番2", pub_index: "第1话", pub_ts: mkTs("2026-12-30"), delay: 0 },
+                    { title: "当日番3", pub_index: "第1话", pub_ts: mkTs("2026-12-30"), delay: 0 },
+                    { title: "NOVA 新星", pub_index: "第1话", pub_ts: mkTs("2026-12-31"), delay: 0 },
+                    { title: "ROAD 远行", pub_index: "第1话", pub_ts: mkTs("2027-01-01"), delay: 0 },
+                    { title: "NOVA 新星（普通话配音版）", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                    { title: "NOVA 新星（粤语）", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                    { title: "NOVA 新星（国语）", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                    { title: "延播String", pub_index: "第1话", pub_ts: mkTs("2027-01-01"), delay: "1" },
+                    { title: "新番 PV1", pub_index: "第1话", pub_ts: mkTs("2027-01-01"), delay: 0 },
+                    { title: "新番（OVA）", pub_index: "第1话", pub_ts: mkTs("2027-01-01"), delay: 0 },
+                    { title: "未来占位4", pub_index: "第1话", pub_ts: mkTs("2027-01-03"), delay: 0 },
+                    { title: "超额跨窗A", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                    { title: "超额跨窗B", pub_index: "第1话", pub_ts: mkTs("2027-01-02"), delay: 0 }
+                  ]
+                }]
+              }
+            };
+          },
+          onTmdbGet(p, prm) {
+            if (p === "discover/tv") {
+              if (prm["first_air_date.gte"] === "2026-12-31") {
+                return { page: 1, total_pages: 1, results: [{ id: 97401, name: "超额跨窗A", genre_ids: [16], first_air_date: "2027-01-01", popularity: 90, poster_path: "/ra.jpg" }] };
+              }
+              if (prm["first_air_date.lte"] === "2026-12-30") {
+                return { page: 1, total_pages: 1, results: [{ id: 97402, name: "超额跨窗B", genre_ids: [16], first_air_date: "2026-12-29", popularity: 85, poster_path: "/rb.jpg" }] };
+              }
+              return { page: 1, total_pages: 1, results: [] };
+            }
+            if (p === "search/tv") {
+              const m = { "NOVA 新星": 97403, "ROAD 远行": 97404, "延播String": 97405, "新番 PV1": 97406, "新番（OVA）": 97407 };
+              const hid = m[prm.query];
+              return { results: hid ? [{ id: hid, name: prm.query, genre_ids: [16], first_air_date: "2026-12-31", poster_path: `/rh${hid}.jpg`, popularity: 70 }] : [] };
+            }
+            if (/^tv\/\d+$/.test(p)) {
+              const id = Number(p.split("/")[1]);
+              const d = id === 97401 ? "2027-01-01" : (id === 97402 ? "2026-12-29" : "2026-12-31");
+              return {
+                id, origin_country: ["JP"], genres: [{ id: 16 }], networks: [{ id: 1605 }],
+                status: id === 97402 ? "Returning Series" : "Planned", first_air_date: d,
+                seasons: [{ season_number: 1, episode_count: 12, air_date: d }]
+              };
+            }
+            return { results: [] };
+          }
+        });
+        const rhP = rehomeBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15" });
+        await rehomeBox.runUntilIdle(10000);
+        const rhOut = await rhP;
+        const rhA = rhOut.find((x) => x.id === 97401), rhB = rhOut.find((x) => x.id === 97402);
+        const rhNova = rhOut.find((x) => x.id === 97403), rhRoad = rhOut.find((x) => x.id === 97404);
+        assert.ok(rhA && rhA.releaseDate === "2026-12-29" && rhA.genreTitle.includes("12.29已开播"), "Direction A overflow re-home failed");
+        assert.ok(rhB && rhB.releaseDate === "2027-01-02" && rhB.genreTitle.includes("2027.01.02开播"), "Direction B overflow re-home failed");
+        assert.ok(rhNova && rhNova.releaseDate === "2026-12-31" && rhNova.genreTitle.includes("明日开播"), "NOVA false promo or dub override");
+        assert.ok(rhRoad && rhRoad.releaseDate === "2027-01-01", "ROAD false promo");
+        assert.ok(!rhOut.some((x) => x.id === 97405 || x.id === 97406 || x.id === 97407));
+
+        // R2-P2-6: degraded classification pool inherits remaining timeline TTL across days_ahead switches
+        let p26bCalls = 0, p26bFail = true;
+        const p26bBox = createVirtualClockSandbox(IOS_JS, {
+          startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+          onHttpGet(u, opts) {
+            p26bCalls++;
+            if (p26bFail) return { status: 412, data: { code: -412 } };
+            if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+            return { status: 200, data: { code: 0, result: [{ date: "01-01", episodes: [{ title: "跨窗恢复番", pub_index: "第1话", pub_ts: mkTs("2027-01-01"), delay: 0 }] }] } };
+          },
+          onTmdbGet(p) {
+            if (p === "discover/tv") return {
+              page: 1, total_pages: 1,
+              results: [{ id: 97501, name: "TMDB兜底番", genre_ids: [16], first_air_date: "2027-01-05", popularity: 80, poster_path: "/d97501.jpg" }]
+            };
+            if (p === "search/tv") return { results: [{ id: 97502, name: "跨窗恢复番", genre_ids: [16], first_air_date: "2027-01-01", poster_path: "/d97502.jpg" }] };
+            if (/^tv\/\d+$/.test(p)) {
+              const id = Number(p.split("/")[1]);
+              const d = id === 97502 ? "2027-01-01" : "2027-01-05";
+              return { id, origin_country: ["JP"], genres: [{ id: 16 }], networks: [{ id: 1605 }], status: "Planned", first_air_date: d, seasons: [{ season_number: 1, episode_count: 12, air_date: d }] };
+            }
+            return { results: [] };
+          }
+        });
+        const d14p = p26bBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "14", recent_days: "0" });
+        await p26bBox.runUntilIdle(5000);
+        assert.ok((await d14p).some((x) => x.id === 97501));
+        assert.equal(p26bCalls, 2);
+        p26bFail = false;
+        p26bBox.setNow(p26bBox.getNow() + 179000);
+        const d30aP = p26bBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "0" });
+        await p26bBox.runUntilIdle(5000);
+        assert.equal(p26bCalls, 2); // still within 180s backoff
+        assert.ok(!(await d30aP).some((x) => x.id === 97502));
+        p26bBox.setNow(p26bBox.getNow() + 2000); // now at t=181s -> days_ahead=30 must refresh cleanly (NOT extend to 359s)
+        const d30bP = p26bBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "0" });
+        await p26bBox.runUntilIdle(5000);
+        assert.equal(p26bCalls, 4);
+        assert.ok((await d30bP).some((x) => x.id === 97502));
+      }
+
+      // R3 Regression Suite:
+      // R3-P1: full future page 1 (16 items) must still run parallel recent pool for Bilibili re-homing (cross-page parity & 0 dupes),
+      // R3-P2-1: future recovery after 180s degraded TTL surfaces futureRes.rehomed even while recent pool (600s TTL) hits cache,
+      // R3-P2-2: spaced/Simplified/Traditional Chinese dub titles filtered end-to-end
+      {
+        // R3-P1: Page 1 (forward) vs Page 2->1 (cold VM) consistency when future=16 items & recent re-homes 97402 ahead of 81001
+        const mkR3P1Sandbox = () => createVirtualClockSandbox(IOS_JS, {
+          startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+          onHttpGet(u, opts) {
+            if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: [{
+                  date: "12-30",
+                  episodes: [
+                    { title: "占定番1", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番2", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番3", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番4", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番5", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番6", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "跨窗回流前置番", pub_index: "第1话", pub_ts: mkTs("2026-12-31"), delay: 0 }
+                  ]
+                }]
+              }
+            };
+          },
+          onTmdbGet(p, prm) {
+            if (p === "discover/tv") {
+              if (prm["first_air_date.gte"] === "2026-12-31") {
+                const results = [];
+                for (let k = 1; k <= 16; k++) {
+                  const day = String(k + 2).padStart(2, "0");
+                  results.push({ id: 81000 + k, name: `未来番${k}`, genre_ids: [16], first_air_date: `2027-01-${day}`, popularity: 200 - k, poster_path: `/f${k}.jpg` });
+                }
+                return { page: 1, total_pages: 1, results };
+              }
+              if (prm["first_air_date.lte"] === "2026-12-30") {
+                return {
+                  page: 1, total_pages: 1,
+                  results: [
+                    { id: 97402, name: "跨窗回流前置番", genre_ids: [16], first_air_date: "2026-12-28", popularity: 95, poster_path: "/r97402.jpg" },
+                    { id: 97401, name: "近期普通番", genre_ids: [16], first_air_date: "2026-12-27", popularity: 90, poster_path: "/r97401.jpg" }
+                  ]
+                };
+              }
+              return { page: 1, total_pages: 1, results: [] };
+            }
+            if (p === "search/tv") return { results: [] };
+            if (/^tv\/\d+$/.test(p)) {
+              const id = Number(p.split("/")[1]);
+              let d = "2027-01-03";
+              if (id >= 81001 && id <= 81016) d = `2027-01-${String((id - 81000) + 2).padStart(2, "0")}`;
+              else if (id === 97402) d = "2026-12-28";
+              else if (id === 97401) d = "2026-12-27";
+              return {
+                id, origin_country: ["JP"], genres: [{ id: 16 }], networks: [{ id: 1605 }],
+                status: id === 97402 ? "Returning Series" : "Planned", first_air_date: d,
+                seasons: [{ season_number: 1, episode_count: 12, air_date: d }]
+              };
+            }
+            return { results: [] };
+          }
+        });
+        const fwdBox = mkR3P1Sandbox();
+        const fp1P = fwdBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15", page: 1 });
+        await fwdBox.runUntilIdle(10000);
+        const fp1 = await fp1P;
+        const fp2P = fwdBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15", page: 2 });
+        await fwdBox.runUntilIdle(10000);
+        const fp2 = await fp2P;
+
+        const revBox = mkR3P1Sandbox();
+        const rp2P = revBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15", page: 2 });
+        await revBox.runUntilIdle(10000);
+        const rp2 = await rp2P;
+        const rp1P = revBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15", page: 1 });
+        await revBox.runUntilIdle(10000);
+        const rp1 = await rp1P;
+
+        const expectedP1Ids = [97402];
+        for (let k = 1; k <= 15; k++) expectedP1Ids.push(81000 + k);
+        assert.deepEqual(fp1.map((x) => x.id), expectedP1Ids);
+        assert.deepEqual(fp2.map((x) => x.id), [81016, 97401]);
+        assert.deepEqual(rp1.map((x) => x.id), fp1.map((x) => x.id));
+        assert.deepEqual(rp2.map((x) => x.id), fp2.map((x) => x.id));
+        assert.equal(new Set([...fp1, ...fp2].map((x) => x.id)).size, 18);
+
+        // R3-P2-1: future degrades (180s TTL) while recent caches cleanly (600s TTL without 97401, with non-empty 97902);
+        // at t=181s future recovers and re-homes 97401 (2026-12-29) so stitchPools surfaces 97401 immediately while recent hits cache
+        let failFuturePage2 = true;
+        let recentDiscoverCalls = 0;
+        const p21Box = createVirtualClockSandbox(IOS_JS, {
+          startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+          onHttpGet(u, opts) {
+            if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: [{
+                  date: "12-30",
+                  episodes: [
+                    { title: "占定番1", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番2", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番3", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番4", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番5", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番6", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "滞后回流近期番", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 }
+                  ]
+                }]
+              }
+            };
+          },
+          onTmdbGet(p, prm) {
+            if (p === "discover/tv") {
+              if (prm["first_air_date.gte"] === "2026-12-31") {
+                if (Number(prm.page) === 2) {
+                  if (failFuturePage2) throw new Error("Simulated transient TMDB page-2 error");
+                  return { page: 2, total_pages: 2, results: [{ id: 97401, name: "滞后回流近期番", genre_ids: [16], first_air_date: "2027-01-03", popularity: 95, poster_path: "/r97401b.jpg" }] };
+                }
+                return { page: 1, total_pages: 2, results: [{ id: 97901, name: "未来正常番", genre_ids: [16], first_air_date: "2027-01-05", popularity: 100, poster_path: "/f97901.jpg" }] };
+              }
+              if (prm["first_air_date.lte"] === "2026-12-30" || prm["air_date.lte"] === "2026-12-30") {
+                recentDiscoverCalls++;
+                if (prm["first_air_date.lte"] === "2026-12-30") {
+                  return { page: 1, total_pages: 1, results: [{ id: 97902, name: "近期常驻番", genre_ids: [16], first_air_date: "2026-12-28", popularity: 88, poster_path: "/r97902.jpg" }] };
+                }
+              }
+              return { page: 1, total_pages: 1, results: [] };
+            }
+            if (p === "search/tv") {
+              if (prm.query === "占定番1") {
+                return { results: [{ id: 97900, name: "占定番1", genre_ids: [16], first_air_date: "2027-01-20", popularity: 80, poster_path: "/f97900.jpg" }] };
+              }
+              return { results: [] };
+            }
+            if (/^tv\/\d+$/.test(p)) {
+              const id = Number(p.split("/")[1]);
+              const d = id === 97401 ? "2027-01-03" : (id === 97900 ? "2027-01-20" : (id === 97902 ? "2026-12-28" : "2027-01-05"));
+              return {
+                id, origin_country: ["JP"], genres: [{ id: 16 }], networks: [{ id: 1605 }],
+                status: id === 97902 ? "Returning Series" : "Planned", first_air_date: d,
+                seasons: [{ season_number: 1, episode_count: 12, air_date: d }]
+              };
+            }
+            return { results: [] };
+          }
+        });
+        const t0P = p21Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15", page: 1 });
+        await p21Box.runUntilIdle(10000);
+        const t0Out = await t0P;
+        assert.ok(t0Out.some((x) => x.id === 97901) && t0Out.some((x) => x.id === 97902));
+        assert.ok(!t0Out.some((x) => x.id === 97401));
+        const recentCallsAtT0 = recentDiscoverCalls;
+        assert.ok(recentCallsAtT0 > 0);
+        const recentCacheKey = "streaming:recent:v1:tv:bilibili:US:r15:d30:2026-12-30";
+        const recentEntryT0 = p21Box.evalInSandbox(`CATEGORY_CACHE.get(${JSON.stringify(recentCacheKey)})`);
+        assert.ok(recentEntryT0 && recentEntryT0.ttl === 600000, "recent pool must cache with 600000ms TTL");
+        const recentValT0 = recentEntryT0.value;
+        failFuturePage2 = false;
+        p21Box.setNow(p21Box.getNow() + 181000); // future (180s) expired; recent (600s) genuinely hits cache!
+        const t181P = p21Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15", page: 1 });
+        await p21Box.runUntilIdle(10000);
+        const t181Out = await t181P;
+        assert.equal(recentDiscoverCalls, recentCallsAtT0, "recent pool must hit 600s CATEGORY_CACHE at t=181s");
+        const recentEntryT181 = p21Box.evalInSandbox(`CATEGORY_CACHE.get(${JSON.stringify(recentCacheKey)})`);
+        assert.ok(recentEntryT181 === recentEntryT0 && recentEntryT181.value === recentValT0, "t=181s must reuse exact CATEGORY_CACHE entry reference");
+        assert.ok(t181Out.some((x) => x.id === 97901) && t181Out.some((x) => x.id === 97902));
+        const hit97401 = t181Out.find((x) => x.id === 97401);
+        assert.ok(hit97401 && hit97401.releaseDate === "2026-12-29" && hit97401.genreTitle.includes("12.29已开播"));
+
+        // R3-P2-2: End-to-end dub filter handles spaced/Simplified/Traditional Chinese dub titles
+        const dubFilterBox = createVirtualClockSandbox(IOS_JS, {
+          startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+          onHttpGet(u, opts) {
+            if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: [{
+                  date: "12-30",
+                  episodes: [
+                    { title: "星海（普通话 配音版）", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                    { title: "星海（简体中文配音版）", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                    { title: "星海（粵語版）", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                    { title: "星海（國語）", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                    { title: "星海", pub_index: "第1话", pub_ts: mkTs("2027-01-02"), delay: 0 }
+                  ]
+                }]
+              }
+            };
+          },
+          onTmdbGet(p, prm) {
+            if (p === "discover/tv") return { page: 1, total_pages: 1, results: [] };
+            if (p === "search/tv" && prm.query === "星海") {
+              return { results: [{ id: 97450, name: "星海", genre_ids: [16], first_air_date: "2027-01-02", poster_path: "/x97450.jpg" }] };
+            }
+            if (p === "tv/97450") {
+              return {
+                id: 97450, origin_country: ["JP"], genres: [{ id: 16 }], networks: [{ id: 1605 }],
+                status: "Planned", first_air_date: "2027-01-02",
+                seasons: [{ season_number: 1, episode_count: 12, air_date: "2027-01-02" }]
+              };
+            }
+            return { results: [] };
+          }
+        });
+        const dubP = dubFilterBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15" });
+        await dubFilterBox.runUntilIdle(10000);
+        const dubOut = await dubP;
+        const xinghai = dubOut.find((x) => x.id === 97450);
+        assert.ok(xinghai && xinghai.releaseDate === "2027-01-02", "Dub versions must be filtered out leaving original 2027-01-02");
+      }
+
+      // R4 Regression Suite:
+      // R4-P1 (iOS + tvOS): recent failure degradation keeps consistent page boundaries across recovery until 180s TTL expires
+      // R4-P2-1: cross-window cache isolation between d14/d30 and r7/r15
+      {
+        const all16Ids = [];
+        for (let k = 1; k <= 16; k++) all16Ids.push(81000 + k);
+        const expectedRecoveredP1 = [97402, ...all16Ids.slice(0, 15)];
+
+        for (const [bundleLabel, scriptSrc] of [["iOS", IOS_JS], ["tvOS", TVOS_JS]]) {
+          let failRecent = true;
+          const r4p1Box = createVirtualClockSandbox(scriptSrc, {
+            startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+            onHttpGet(u, opts) {
+              if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+              return {
+                status: 200,
+                data: {
+                  code: 0,
+                  result: [{
+                    date: "12-30",
+                    episodes: [
+                      { title: "占定番1", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                      { title: "占定番2", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                      { title: "占定番3", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                      { title: "占定番4", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                      { title: "占定番5", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                      { title: "占定番6", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                      { title: "跨窗回流前置番", pub_index: "第1话", pub_ts: mkTs("2026-12-31"), delay: 0 }
+                    ]
+                  }]
+                }
+              };
+            },
+            onTmdbGet(p, prm) {
+              if (p === "discover/tv") {
+                if (prm["first_air_date.gte"] === "2026-12-31") {
+                  const results = [];
+                  for (let k = 1; k <= 16; k++) {
+                    const day = String(k + 2).padStart(2, "0");
+                    results.push({ id: 81000 + k, name: `未来番${k}`, genre_ids: [16], first_air_date: `2027-01-${day}`, popularity: 200 - k, poster_path: `/f${k}.jpg` });
+                  }
+                  return { page: 1, total_pages: 1, results };
+                }
+                if (prm["first_air_date.lte"] === "2026-12-30" || prm["air_date.lte"] === "2026-12-30") {
+                  if (failRecent) throw new Error("Simulated recent discover failure");
+                  if (prm["first_air_date.lte"] === "2026-12-30") {
+                    return {
+                      page: 1, total_pages: 1,
+                      results: [
+                        { id: 97402, name: "跨窗回流前置番", genre_ids: [16], first_air_date: "2026-12-28", popularity: 95, poster_path: "/r97402.jpg" },
+                        { id: 97401, name: "近期普通番", genre_ids: [16], first_air_date: "2026-12-27", popularity: 90, poster_path: "/r97401.jpg" }
+                      ]
+                    };
+                  }
+                }
+                return { page: 1, total_pages: 1, results: [] };
+              }
+              if (p === "search/tv") return { results: [] };
+              if (/^tv\/\d+$/.test(p)) {
+                const id = Number(p.split("/")[1]);
+                let d = "2027-01-03";
+                if (id >= 81001 && id <= 81016) d = `2027-01-${String((id - 81000) + 2).padStart(2, "0")}`;
+                else if (id === 97402) d = "2026-12-28";
+                else if (id === 97401) d = "2026-12-27";
+                return {
+                  id, origin_country: ["JP"], genres: [{ id: 16 }], networks: [{ id: 1605 }],
+                  status: id === 97402 ? "Returning Series" : "Planned", first_air_date: d,
+                  seasons: [{ season_number: 1, episode_count: 12, air_date: d }]
+                };
+              }
+              return { results: [] };
+            }
+          });
+
+          const stepAP = r4p1Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15", page: 1 });
+          await r4p1Box.runUntilIdle(10000);
+          const stepA = await stepAP;
+          assert.deepEqual(stepA.map((x) => x.id), all16Ids, `${bundleLabel} Step A`);
+
+          failRecent = false;
+          r4p1Box.setNow(r4p1Box.getNow() + 1000);
+          const stepBP = r4p1Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15", page: 2 });
+          await r4p1Box.runUntilIdle(10000);
+          const stepB = await stepBP;
+          assert.deepEqual(stepB.map((x) => x.id), [97402, 97401], `${bundleLabel} Step B`);
+
+          r4p1Box.setNow(r4p1Box.getNow() + 1000);
+          const stepCP = r4p1Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15", page: 1 });
+          await r4p1Box.runUntilIdle(10000);
+          const stepC = await stepCP;
+          assert.deepEqual(stepC.map((x) => x.id), all16Ids, `${bundleLabel} Step C`);
+
+          r4p1Box.setNow(r4p1Box.getNow() + 180000); // t=182s: degraded 180s future cache expired
+          const stepD1P = r4p1Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15", page: 1 });
+          await r4p1Box.runUntilIdle(10000);
+          const stepD1 = await stepD1P;
+          const stepD2P = r4p1Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15", page: 2 });
+          await r4p1Box.runUntilIdle(10000);
+          const stepD2 = await stepD2P;
+          assert.deepEqual(stepD1.map((x) => x.id), expectedRecoveredP1, `${bundleLabel} Step D p1`);
+          assert.deepEqual(stepD2.map((x) => x.id), [81016, 97401], `${bundleLabel} Step D p2`);
+        }
+
+        // R4-P2-1: Cross-window cache isolation (d14 -> d30 and r7 -> r15)
+        const mkCrossWinSandbox = () => createVirtualClockSandbox(IOS_JS, {
+          startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+          onHttpGet(u, opts) {
+            if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+            return {
+              status: 200,
+              data: {
+                code: 0,
+                result: [{
+                  date: "12-30",
+                  episodes: [
+                    { title: "占定番1", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番2", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番3", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番4", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番5", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "占定番6", pub_index: "第1话", pub_ts: mkTs("2027-01-20"), delay: 0 },
+                    { title: "远期跨窗番", pub_index: "第1话", pub_ts: mkTs("2027-01-15"), delay: 0 },
+                    { title: "近期回溯番", pub_index: "第1话", pub_ts: mkTs("2026-12-10"), delay: 0 }
+                  ]
+                }]
+              }
+            };
+          },
+          onTmdbGet(p, prm) {
+            if (p === "discover/tv") {
+              if (prm["first_air_date.gte"] === "2026-12-31") {
+                return { page: 1, total_pages: 1, results: [{ id: 97403, name: "近期回溯番", genre_ids: [16], first_air_date: "2027-01-03", popularity: 92, poster_path: "/r97403.jpg" }] };
+              }
+              if (prm["first_air_date.lte"] === "2026-12-30") {
+                return { page: 1, total_pages: 1, results: [{ id: 97402, name: "远期跨窗番", genre_ids: [16], first_air_date: "2026-12-28", popularity: 94, poster_path: "/r97402w.jpg" }] };
+              }
+              return { page: 1, total_pages: 1, results: [] };
+            }
+            if (p === "search/tv") return { results: [] };
+            if (/^tv\/\d+$/.test(p)) {
+              const id = Number(p.split("/")[1]);
+              const d = id === 97402 ? "2026-12-28" : "2027-01-03";
+              return {
+                id, origin_country: ["JP"], genres: [{ id: 16 }], networks: [{ id: 1605 }],
+                status: id === 97402 ? "Returning Series" : "Planned", first_air_date: d,
+                seasons: [{ season_number: 1, episode_count: 12, air_date: d }]
+              };
+            }
+            return { results: [] };
+          }
+        });
+
+        const winFutureBox = mkCrossWinSandbox();
+        const d14OutP = winFutureBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "14", recent_days: "15" });
+        await winFutureBox.runUntilIdle(10000);
+        const d14Out = await d14OutP;
+        assert.ok(!d14Out.some((x) => x.id === 97402), "Day +16 item must not appear in d14");
+
+        const d30WarmP = winFutureBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15" });
+        await winFutureBox.runUntilIdle(10000);
+        const d30Warm = await d30WarmP;
+        const hit97402 = d30Warm.find((x) => x.id === 97402);
+        assert.ok(hit97402 && hit97402.releaseDate === "2027-01-15", "d30 after d14 must surface day +16 item 97402");
+
+        const coldD30Box = mkCrossWinSandbox();
+        const coldD30P = coldD30Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15" });
+        await coldD30Box.runUntilIdle(10000);
+        const coldD30 = await coldD30P;
+        assert.deepEqual(d30Warm.map((x) => x.id), coldD30.map((x) => x.id), "warm d14->d30 must match cold d30");
+
+        const winRecentBox = mkCrossWinSandbox();
+        const r15OutP = winRecentBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15" });
+        await winRecentBox.runUntilIdle(10000);
+        const r15Out = await r15OutP;
+        assert.ok(!r15Out.some((x) => x.id === 97403), "Day -20 item must not appear in r15");
+
+        const r30WarmP = winRecentBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "30" });
+        await winRecentBox.runUntilIdle(10000);
+        const r30Warm = await r30WarmP;
+        const hit97403 = r30Warm.find((x) => x.id === 97403);
+        assert.ok(hit97403 && hit97403.releaseDate === "2026-12-10", "r30 after r15 must surface day -20 item 97403");
+
+        const coldR30Box = mkCrossWinSandbox();
+        const coldR30P = coldR30Box.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "30" });
+        await coldR30Box.runUntilIdle(10000);
+        const coldR30 = await coldR30P;
+        assert.deepEqual(r30Warm.map((x) => x.id), coldR30.map((x) => x.id), "warm r15->r30 must match cold r30");
+
+        // R5-P2-1 & R6-P2: Full fetchBilibiliTimelineType() linear-time regression across all 4 unclosed bracket types (iOS + tvOS)
+        // + nested outer/inner extra marker exclusion (星海（特別篇 [2026]） must not override 2027-01-03 main premiere)
+        for (const [bundleLabel, scriptSrc] of [["iOS", IOS_JS], ["tvOS", TVOS_JS]]) {
+          const tlBox = createVirtualClockSandbox(scriptSrc, {
+            startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+            onHttpGet() {
+              return {
+                status: 200,
+                data: {
+                  code: 0,
+                  result: [{
+                    date: "12-30",
+                    episodes: [
+                      { title: "(".repeat(20000) + "星海", pub_index: "第1话", pub_ts: mkTs("2027-01-02"), delay: 0 },
+                      { title: "（".repeat(20000) + "星海", pub_index: "第1话", pub_ts: mkTs("2027-01-02"), delay: 0 },
+                      { title: "[".repeat(20000) + "星海", pub_index: "第1话", pub_ts: mkTs("2027-01-02"), delay: 0 },
+                      { title: "【".repeat(20000) + "星海", pub_index: "第1话", pub_ts: mkTs("2027-01-02"), delay: 0 },
+                      { title: "星海", pub_index: "第1话", pub_ts: mkTs("2027-01-02"), delay: 0 }
+                    ]
+                  }]
+                }
+              };
+            }
+          });
+          const t0Tl = Date.now();
+          const tlP = tlBox.ctx.fetchBilibiliTimelineType(1, 50, null);
+          await tlBox.runUntilIdle(10000);
+          const tlRes = await tlP;
+          const tlElapsed = Date.now() - t0Tl;
+          assert.equal(tlRes.ok, true, `${bundleLabel} timeline ok`);
+          assert.equal(tlRes.items.length, 5, `${bundleLabel} unclosed bracket titles processed`);
+          assert.ok(tlElapsed < 100, `${bundleLabel} fetchBilibiliTimelineType unclosed brackets took ${tlElapsed}ms (>= 100ms)`);
+
+          const nestedBox = createVirtualClockSandbox(scriptSrc, {
+            startMs: r1NowMs, tmdbDelayMs: 1, httpDelayMs: 1, onHttpPost: emptyImdbPost,
+            onHttpGet(u, opts) {
+              if (opts && opts.params && String(opts.params.types) === "4") return { status: 200, data: { code: 0, result: [] } };
+              return {
+                status: 200,
+                data: {
+                  code: 0,
+                  result: [{
+                    date: "12-30",
+                    episodes: [
+                      { title: "星海（特別篇 [2026]）", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                      { title: "星海（特别篇 [2026]）", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                      { title: "星海（特典 [2026]）", pub_index: "第1话", pub_ts: mkTs("2026-12-29"), delay: 0 },
+                      { title: "星海", pub_index: "第1话", pub_ts: mkTs("2027-01-03"), delay: 0 }
+                    ]
+                  }]
+                }
+              };
+            },
+            onTmdbGet(p, prm) {
+              if (p === "discover/tv") {
+                if (prm["first_air_date.gte"] === "2026-12-31") {
+                  return { page: 1, total_pages: 1, results: [{ id: 97450, name: "星海", genre_ids: [16], first_air_date: "2027-01-03", popularity: 95, poster_path: "/x97450.jpg" }] };
+                }
+                return { page: 1, total_pages: 1, results: [] };
+              }
+              if (p === "search/tv" && prm.query === "星海") {
+                return { results: [{ id: 97450, name: "星海", genre_ids: [16], first_air_date: "2027-01-03", popularity: 95, poster_path: "/x97450.jpg" }] };
+              }
+              if (p === "tv/97450") {
+                return {
+                  id: 97450, origin_country: ["JP"], genres: [{ id: 16 }], networks: [{ id: 1605 }],
+                  status: "Planned", first_air_date: "2027-01-03",
+                  seasons: [{ season_number: 1, episode_count: 12, air_date: "2027-01-03" }]
+                };
+              }
+              return { results: [] };
+            }
+          });
+          const nestedP = nestedBox.ctx.streamingReleases({ media_type: "tv", platform: "bilibili", days_ahead: "30", recent_days: "15" });
+          await nestedBox.runUntilIdle(10000);
+          const nestedOut = await nestedP;
+          const nestedStar = nestedOut.find((x) => x.id === 97450);
+          assert.ok(nestedStar && nestedStar.releaseDate === "2027-01-03" && !nestedStar.genreTitle.includes("已开播"), `${bundleLabel} nested extra marker must not override 2027-01-03`);
+        }
+      }
+    }
+
+    // 5E. HTML Templates (card-template.html & standard-poster.html): platform pill, digit/physical labels, tPast120 preservation & re-render reset
+    const cDigToday = runHtmlTemplateCheck("template-3.html", {
+      id: "movie.88", type: "tmdb", mediaType: "movie", title: "流媒体新片", releaseDate: TODAY,
+      posterPath: "/p.jpg", genreTitle: "NF · 今日已上线 · 科幻"
+    });
+    assert.equal(cDigToday.elements.epBadge.textContent, "NF");
+    assert.equal(cDigToday.elements.epBadge.className, "pill pill-ep");
+    assert.equal(cDigToday.elements.meta.textContent, "• 今日已上线 · 科幻");
+    assert.ok(cDigToday.elements.meta.className.includes("is-fresh"));
+    cDigToday.triggerLayout({ width: 160, height: 120 });
+    assert.equal(cDigToday.elements.meta.style.display, "block");
+    // Re-render onto plain movie without ep/plat clears epBadge cleanly
+    cDigToday.triggerContent([{
+      id: 39901, type: "tmdb", mediaType: "movie", title: "今日新片", releaseDate: TODAY,
+      posterPath: "/p1.jpg", genreTitle: "今日上映 · 剧情"
+    }]);
+    assert.equal(cDigToday.elements.epBadge.style.display, "none");
+    assert.equal(cDigToday.elements.epBadge.textContent, "");
+    assert.equal(cDigToday.elements.meta.style.display, "none"); // tPast120 preserved!
+
+    const spPhys = runStandardPosterCheck({
+      id: 98101, type: "tmdb", mediaType: "movie", title: "实体蓝光片", posterPath: "/p.jpg",
+      releaseDate: TOMORROW, genreTitle: "实体版 · 明日发行 · 动作"
+    }, { layout: iosLay });
+    assert.equal(spPhys.elements.epBadge.textContent, "实体版");
+    assert.equal(spPhys.elements.epBadge.className, "pill pill-ep");
+    assert.equal(spPhys.elements.posterShade.style.display, "block");
+    assert.equal(spPhys.elements.meta.textContent, "• 明日发行 · 动作");
+    assertZeroClip(spPhys, iosLay, "iOS 1x physical");
+    spPhys.triggerContent([{
+      id: 98102, type: "tmdb", mediaType: "movie", title: "普通电影", posterPath: "/p2.jpg",
+      releaseDate: DAYS_10_AGO, genreTitle: `${DAYS_10_AGO.slice(5).replace("-", ".")}上映 · 剧情`
+    }]);
+    assert.equal(spPhys.elements.epBadge.style.display, "none");
+    assert.equal(spPhys.elements.posterShade.style.display, "none");
+  }
+
+  console.log("✅ All iOS, tvOS, concurrency, pagination, CN-exclusion, Douban-calibration, Storage-v3, HTML-template, CN-platform-charts, upcoming-split, CN-douban-first, streaming-releases, and .fwd distribution v1.6.0 tests passed");
   console.log("   Concurrency peaks (iOS):", iosStats);
 })().catch((err) => {
   console.error("❌ Test failed:", err);

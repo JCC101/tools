@@ -97,11 +97,12 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate());
   }
   function parseCardMeta(item){
-    var out={ep:'',isDone:false,ratingScore:'',ratingSource:'',genres:[],dateText:'',isFresh:false,isUpcoming:false};
+    var out={ep:'',plat:'',isDone:false,ratingScore:'',ratingSource:'',genres:[],dateText:'',isFresh:false,isUpcoming:false};
     if(!item)return out;
     var ratingRank=0, bareYear='';
     var epRe=/^(?:(S\d+\s*)?(?:更至|全|共)\d+(?:集|期))$/;
-    var dateRe=/^(今日更新|昨日更新|今日上映|今日已上映|今日开播|今日已开播|明日上映|明日开播|\d{2}\.\d{2}(?:更新|上映|开播|已上映|已开播)|\d{4}\.\d{2}\.\d{2}(?:更新|上映|开播|已上映|已开播))$/;
+    var platRe=/^(?:NF|IT|AMZ|B站|数字版|实体版)$/;
+    var dateRe=/^(今日更新|昨日更新|今日上映|今日已上映|今日开播|今日已开播|今日上线|今日已上线|今日发行|今日已发行|明日上映|明日开播|明日上线|明日发行|\d{2}\.\d{2}(?:更新|上映|开播|已上映|已开播|上线|已上线|发行|已发行)|\d{4}\.\d{2}\.\d{2}(?:更新|上映|开播|已上映|已开播|上线|已上线|发行|已发行))$/;
     var dbRe=/^豆瓣\s*(\d+(?:\.\d+)?)$/;
     var tmRe=/^TMDB\s*(\d+(?:\.\d+)?)$/i;
     var rawG=item.genreTitle?String(item.genreTitle):'';
@@ -114,10 +115,12 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
           out.ep=t;
           if(/全\d+(集|期)$/.test(t))out.isDone=true;
         }
+      }else if(platRe.test(t)){
+        if(!out.plat)out.plat=t;
       }else if(dateRe.test(t)){
         if(!out.dateText){
-          out.dateText=t.replace(/(\d)(更新|上映|开播|已上映|已开播)$/,'$1 $2');
-          if(t==='今日更新' || t==='昨日更新' || t==='今日上映' || t==='今日已上映' || t==='今日开播' || t==='今日已开播' || t==='明日上映' || t==='明日开播')out.isFresh=true;
+          out.dateText=t.replace(/(\d)(更新|上映|开播|已上映|已开播|上线|已上线|发行|已发行)$/,'$1 $2');
+          if(/^今日(?:更新|上映|已上映|开播|已开播|上线|已上线|发行|已发行)$|^昨日更新$|^明日(?:上映|开播|上线|发行)$/.test(t))out.isFresh=true;
         }
       }else if(/^(?:19|20)\d{2}$/.test(t)){
         if(!bareYear)bareYear=t;
@@ -185,7 +188,7 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     }else if(!out.dateText && rawDate){
       out.dateText=rawDate;
     }
-    var isFuturePremiereLabel=/^(?:明日上映|明日开播)$/.test(out.dateText) || (/开播$/.test(out.dateText) && out.dateText!=='今日开播' && !/已开播$/.test(out.dateText));
+    var isFuturePremiereLabel=/^明日(?:上映|开播|上线|发行)$/.test(out.dateText) || (/(?:开播|上线|发行)$/.test(out.dateText) && !/^今日(?:开播|上线|发行)$/.test(out.dateText) && !/(?:已开播|已上线|已发行)$/.test(out.dateText));
     var upcomingFlag=(item.isUpcoming===true) || !!(out.dateText && !out.ep && (isFutureDate || (isNotPastDate && isFuturePremiereLabel)));
     if(upcomingFlag){
       out.isUpcoming=true;
@@ -231,7 +234,7 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     var d=info.dateText;
     var curYear=dateShiftISO(0).slice(0,4);
     if(w<140){
-      var m=d.match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\s*(更新|上映|开播|已上映|已开播))?$/);
+      var m=d.match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\s*(更新|上映|开播|已上映|已开播|上线|已上线|发行|已发行))?$/);
       if(m){
         if(m[1]<curYear){
           var iso=m[1]+'-'+m[2]+'-'+m[3];
@@ -247,7 +250,7 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
         }
       }
     }
-    d=d.replace(/(\d)\s*(更新|上映|开播|已上映|已开播)$/,'$1 $2');
+    d=d.replace(/(\d)\s*(更新|上映|开播|已上映|已开播|上线|已上线|发行|已发行)$/,'$1 $2');
     return d;
   }
   function syncMetaText(){
@@ -328,10 +331,10 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
       rateEl.className='pill pill-rate';
     }
 
-    var epText=curInfo.ep || '';
+    var epText=curInfo.ep || curInfo.plat || '';
     var epSz=curBaseBadgeSz;
     if(epText){
-      if(curWidth<130 || estimatePillPx(epText, epSz, curInset)>availW){
+      if(curInfo.ep && (curWidth<130 || estimatePillPx(epText, epSz, curInset)>availW)){
         epText=compactStandardEp(epText);
       }
       while(epSz>8.5 && estimatePillPx(epText, epSz, curInset)>availW){
@@ -341,7 +344,7 @@ html,body{margin:0;padding:0;background:transparent;color:var(--label);font-fami
     epEl.style.fontSize=epSz+'px';
     if(epText){
       epEl.textContent=epText;
-      epEl.className=curInfo.isDone?'pill pill-ep is-done':'pill pill-ep';
+      epEl.className=(curInfo.ep && curInfo.isDone)?'pill pill-ep is-done':'pill pill-ep';
       epEl.style.display='block';
       shadeEl.style.display='block';
     }else{

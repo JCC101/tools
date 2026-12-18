@@ -414,6 +414,101 @@ async function fetchBilibiliChart(mediaType, prio, semTag) {
   return { ok: res.ok, complete: res.ok, items: res.items };
 }
 
+const BILI_TIMELINE_PROMO_RE = /(?:预告|先导|特番|特别篇|番外|总集篇|花絮|幕后|(?:^|[^A-Za-z])(?:PV|CM|OVA|OAD|SP)(?=$|[^A-Za-z]))/i;
+const BILI_DUB_LANG_WITH_DUB_RE = /^(?:(?:简体中文|簡體中文|繁体中文|繁體中文|中文|简中|繁中|台湾|台灣|普通话|普通話|粤语|粵語|国语|國語|台语|台語|国粤|國粵|双语|雙語|中|粤|粵|国|國|台)\s*(?:配音|配)|配音)版?$/i;
+const BILI_DUB_LANG_ONLY_RE = /^(?:(?:简体中文|簡體中文|繁体中文|繁體中文|中文|简中|繁中|台湾|台灣)版|(?:粤语|粵語|国语|國語|普通话|普通話|台语|台語)版?)$/i;
+const BILI_DUB_TAIL_RE = /(?:(?:^|[\s·:：\-—])(?:(?:简体中文|簡體中文|繁体中文|繁體中文|中文|简中|繁中|台湾|台灣|普通话|普通話|粤语|粵語|国语|國語|台语|台語|国粤|國粵|双语|雙語|中|粤|粵|国|國|台)\s*(?:配音|配)|配音)版?|(?:中配|中文配音|粤配|粤语配音|粵配|粵語配音|国配|国语配音|國配|國語配音|普通话配音|普通話配音|台配)版?|(?:粤语|粵語|国语|國語|普通话|普通話|台语|台語)版?|(?:简体中文|簡體中文|繁体中文|繁體中文|中文|简中|繁中|台湾|台灣|国粤|國粵|双语|雙語|配音)版)$/i;
+const BILI_DUB_BRACKET_RE = /\(([^()]+)\)|（([^（）]+)）|\[([^\[\]]+)\]|【([^【】]+)】/g;
+
+function isBilibiliDubTitle(title) {
+  const s = safeTrimString(title);
+  if (!s) return false;
+  BILI_DUB_BRACKET_RE.lastIndex = 0;
+  let m;
+  while ((m = BILI_DUB_BRACKET_RE.exec(s)) !== null) {
+    const inner = safeTrimString(m[1] || m[2] || m[3] || m[4]);
+    if (inner && (BILI_DUB_LANG_WITH_DUB_RE.test(inner) || BILI_DUB_LANG_ONLY_RE.test(inner))) {
+      return true;
+    }
+  }
+  return BILI_DUB_TAIL_RE.test(s);
+}
+
+function isBilibiliFirstEpisodeIndex(pubIndex) {
+  const s = safeTrimString(pubIndex);
+  if (!s || BILI_TIMELINE_PROMO_RE.test(s)) return false;
+  return /^(?:第\s*0*1(?:\s*[话話集期](?:\s*[~～\-—]\s*第?\s*0*(?:[2-9]|[1-9]\d+)\s*[话話集期])?|\s*[~～\-—]\s*第?\s*0*(?:[2-9]|[1-9]\d+)\s*[话話集期])|(?:全|共)\s*0*[1-9]\d*\s*[话話集期]|EP\.?\s*0*1(?:\s*[~～\-—]\s*(?:EP\.?)?\s*0*(?:[2-9]|[1-9]\d+))?|0*1(?:\s*[~～\-—]\s*0*(?:[2-9]|[1-9]\d+))?)$/i.test(s);
+}
+
+function beijingDateFromUnixSec(sec) {
+  const n = typeof sec === "number" ? sec : Number(sec);
+  if (!isFinite(n) || n <= 0) return "";
+  const d = new Date((n + 8 * 3600) * 1000);
+  const iso = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+  return isValidISODate(iso) ? iso : "";
+}
+
+async function fetchBilibiliTimelineType(typeNum, prio, semTag) {
+  const json = await platformHttpGet(
+    "https://api.bilibili.com/pgc/web/timeline",
+    { params: { types: String(typeNum), before: "6", after: "6" }, headers: { Referer: "https://www.bilibili.com/", "User-Agent": MOBILE_UA } },
+    PLATFORM_HTTP_TIMEOUT_MS,
+    prio,
+    semTag
+  );
+  if (!json || typeof json !== "object" || (json.code !== 0 && json.code !== "0") || !Array.isArray(json.result)) return { ok: false, items: [] };
+  const items = [];
+  for (const day of json.result) {
+    if (!day || !Array.isArray(day.episodes)) continue;
+    for (const ep of day.episodes) {
+      if (!ep || ep.delay === true || Number(ep.delay) === 1 || String(ep.delay || "").trim().toLowerCase() === "true") continue;
+      const rawTitle = safeTrimString(ep.title);
+      if (!rawTitle || hasTrailingExtraMarker(rawTitle) || BILI_TIMELINE_PROMO_RE.test(rawTitle) || isBilibiliDubTitle(rawTitle)) continue;
+      if (!isBilibiliFirstEpisodeIndex(ep.pub_index)) continue;
+      const date = beijingDateFromUnixSec(ep.pub_ts);
+      if (!date) continue;
+      const cleanTitle = cleanPlatformTitle(rawTitle, "tv");
+      if (!cleanTitle) continue;
+      items.push({ title: rawTitle, cleanTitle, date, seasonId: ep.season_id || 0 });
+    }
+  }
+  return { ok: true, items };
+}
+
+async function fetchBilibiliPremiereTimeline(today, prioOrGetter, childFlights) {
+  const cacheKey = `bili_tl:v1:${today}`, cached = cacheGet(BILIBILI_TIMELINE_CACHE, cacheKey);
+  if (cached.hit && cached.value && Array.isArray(cached.value.items)) {
+    return {
+      ok: !!cached.value.ok,
+      complete: !!cached.value.complete,
+      items: cached.value.items.slice(),
+      expiresAt: cached.value.expiresAt || 0
+    };
+  }
+  const flightKey = `f_${cacheKey}`;
+  registerFlightCaller(flightKey, prioOrGetter, CN_PLATFORM_SEM, childFlights);
+  return dedupeFlight(flightKey, async () => {
+    const recheck = cacheGet(BILIBILI_TIMELINE_CACHE, cacheKey);
+    if (recheck.hit && recheck.value && Array.isArray(recheck.value.items)) {
+      return {
+        ok: !!recheck.value.ok,
+        complete: !!recheck.value.complete,
+        items: recheck.value.items.slice(),
+        expiresAt: recheck.value.expiresAt || 0
+      };
+    }
+    const prio = () => readFlightPriority(flightKey, 50);
+    const [r1, r4] = await Promise.all([
+      fetchBilibiliTimelineType("1", prio(), flightKey),
+      fetchBilibiliTimelineType("4", prio(), flightKey)
+    ]);
+    const ok = r1.ok || r4.ok, complete = !!(r1.ok && r4.ok), items = r1.items.concat(r4.items);
+    const ttl = complete ? CATEGORY_TTL_MS : DEGRADED_CATEGORY_TTL_MS, expiresAt = Date.now() + ttl;
+    cacheSet(BILIBILI_TIMELINE_CACHE, cacheKey, { ok, complete, items, expiresAt }, ttl);
+    return { ok, complete, items: items.slice(), expiresAt };
+  });
+}
+
 const PLATFORM_CHART_FETCHERS = {
   tencent: fetchTencentChart,
   iqiyi: fetchIqiyiChart,
@@ -500,12 +595,13 @@ async function resolvePlatformEntryTracked(entry, priorityOrGetter, tagOrOpts) {
   const targetType = entry.mediaTypeHint === "movie" ? "movie" : "tv", cleanTitle = cleanPlatformTitle(entryTitle, targetType);
   if (!cleanTitle) return { match: null, failed: false };
 
+  const singleQuery = !!(tagOrOpts && typeof tagOrOpts === "object" && !(tagOrOpts instanceof Set) && tagOrOpts.singleQuery);
   const entryYear = safeTrimString(entry.year), sN = extractFieldSeasonNums([entryTitle]), pN = extractTitlePartNums(entryTitle), eS = extractExtraMarkerSig([entryTitle]), spS = extractSpinoffWordSig([entryTitle]);
   const cacheKey = `${targetType}:${normalizeStrict(cleanTitle)}:${entryYear}:${entry.isAnime ? 1 : 0}:${entry.isVariety ? 1 : 0}${sN.length ? `:s_${sN.join("_")}` : ""}${pN.length ? `:pt_${pN.join("_")}` : ""}${eS ? `:ex_${eS}` : ""}${spS ? `:sp_${spS}` : ""}`;
   const cached = cacheGet(PLATFORM_TMDB_MATCH_CACHE, cacheKey);
   if (cached.hit) return { match: cached.value, failed: false };
 
-  const innerKey = `ptmdb:${cacheKey}`;
+  const innerKey = `${singleQuery ? "ptmdb1" : "ptmdb"}:${cacheKey}`;
   const childSet = (tagOrOpts instanceof Set) ? tagOrOpts : ((tagOrOpts && typeof tagOrOpts === "object" && tagOrOpts.childFlights instanceof Set) ? tagOrOpts.childFlights : null);
   registerFlightCaller(innerKey, priorityOrGetter, TMDB_GATE, childSet);
   return dedupeFlight(innerKey, async () => {
@@ -529,22 +625,22 @@ async function resolvePlatformEntryTracked(entry, priorityOrGetter, tagOrOpts) {
       return best;
     };
     let bestCand = pickBest(resp.results);
-    if (bestCand === null && targetType === "tv") {
-      const mainPrefix = resolveSecondaryMainPrefix(cleanTitle);
-      if (mainPrefix) {
-        const resp2 = await tmdbGetSafe(
-          endpoint,
-          { query: mainPrefix, language: "zh-CN", include_adult: false, page: 1 },
-          6000,
-          readFlightPriority(innerKey, 60),
-          innerKey
-        );
-        if (!resp2 || !Array.isArray(resp2.results)) return { match: null, failed: true };
-        bestCand = pickBest(resp2.results);
-      }
+    const mainPrefix = (bestCand === null && targetType === "tv") ? resolveSecondaryMainPrefix(cleanTitle) : "";
+    if (!singleQuery && bestCand === null && mainPrefix) {
+      const resp2 = await tmdbGetSafe(
+        endpoint,
+        { query: mainPrefix, language: "zh-CN", include_adult: false, page: 1 },
+        6000,
+        readFlightPriority(innerKey, 60),
+        innerKey
+      );
+      if (!resp2 || !Array.isArray(resp2.results)) return { match: null, failed: true };
+      bestCand = pickBest(resp2.results);
     }
     const match = bestCand ? { mediaType: targetType, raw: bestCand } : null;
-    cacheSet(PLATFORM_TMDB_MATCH_CACHE, cacheKey, match, match ? CACHE_TTL_MS : NEG_CACHE_TTL_MS);
+    if (match || !singleQuery) {
+      cacheSet(PLATFORM_TMDB_MATCH_CACHE, cacheKey, match, match ? CACHE_TTL_MS : NEG_CACHE_TTL_MS);
+    }
     return { match, failed: false };
   });
 }

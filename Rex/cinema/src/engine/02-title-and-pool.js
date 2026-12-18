@@ -55,6 +55,28 @@ function stripBracketChunks(str) {
   return out.join("").replace(/\s+/g, " ").trim();
 }
 
+function extractBracketChunks(str) {
+  const s = safeTrimString(str);
+  if (!s || !/[\[\(\uFF08\u3010]/.test(s)) return [];
+  const openToClose = { "[": "]", "(": ")", "（": "）", "【": "】" };
+  const noClose = { "[": false, "(": false, "（": false, "【": false };
+  const chunks = [];
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i], closeCh = openToClose[ch];
+    if (closeCh && !noClose[ch]) {
+      const closeIdx = s.indexOf(closeCh, i + 1);
+      if (closeIdx !== -1) {
+        const inner = s.slice(i + 1, closeIdx).trim();
+        if (inner) chunks.push(inner);
+        i = closeIdx;
+        continue;
+      }
+      noClose[ch] = true;
+    }
+  }
+  return chunks;
+}
+
 const TITLE_PUNCT_RE = /[\s·\-—_:：,，.。!！?？'"“”‘’()（）\[\]【】《》]+/g;
 function normalizeStrict(str) {
   return str ? unifyNumerals(str).toLowerCase().replace(TITLE_PUNCT_RE, "") : "";
@@ -226,15 +248,12 @@ function extractExtraMarkerSig(fields) {
     const raw = safeTrimString(rawField);
     if (!raw) continue;
     const unifiedRaw = unifyNumerals(raw);
-    const bracketRe = /[\[\(\uFF08\u3010]([^\]\)\uFF09\u3011]+)[\]\)\uFF09\u3011]/g;
-    let bm, m;
-    while ((bm = bracketRe.exec(unifiedRaw)) !== null) {
-      const inner = safeTrimString(bm[1]);
-      if (!inner) continue;
+    for (const inner of extractBracketChunks(unifiedRaw)) {
       const cnBracketRe = /(特[别別]篇|番外篇?|[总總]集篇|先[导導]片|特典|花絮|幕[后後])/gi;
       let km;
       while ((km = cnBracketRe.exec(inner)) !== null) addTag(classifyExtraKeyword(km[1]));
     }
+    let m;
     const s0Re = /(第\s*0+\s*[季部])|(?:^|[^A-Za-z0-9])((?:season|part|s)\s*0+)(?=$|[^A-Za-z0-9])/gi;
     const enRe = /(?:^|[^A-Za-z])(ova|oad|sp|specials?|recap)(?=$|[^A-Za-z])/gi;
     while ((m = s0Re.exec(unifiedRaw)) !== null) addTag(classifyExtraKeyword(m[1] || m[2]));

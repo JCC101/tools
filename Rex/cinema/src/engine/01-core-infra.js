@@ -48,13 +48,19 @@ const CLASSIC_CONSUMED_PAGES = new Map();
 const PLATFORM_CHART_CACHE = new Map();
 const PLATFORM_TMDB_MATCH_CACHE = new Map();
 const CN_PLATFORM_NETWORK_IDS = { tencent: "2007", iqiyi: "1330", youku: "1419", mgtv: "1631", bilibili: "1605" };
+const BILIBILI_TIMELINE_CACHE = new Map();
+const STREAMING_TV_NETWORKS = { nf: "213", amz: "1024", it: "2552", bilibili: "1605" };
+const STREAMING_ALL_TV_NETWORKS = "213|1024|2552|1605";
+const STREAMING_NETWORK_LABELS = { "213": "NF", "1024": "AMZ", "2552": "IT", "1605": "B站" };
+const STREAMING_REGIONS = ["US", "HK", "TW", "CN"];
+const STREAMING_REGION_SET = new Set(STREAMING_REGIONS);
 const CATEGORY_PRIORITY_TIER = {
   recentTopRated: 0, weeklyOnAir: 1,
   overseasMovie: 2, overseasDrama: 2, jpKrDrama: 2,
   cnDrama: 3, cnMovie: 3,
   hkTw: 4, overseasAnime: 4, cnAnime: 4,
   documentary: 5, cnVariety: 5, overseasVariety: 5, kidsAnimation: 5,
-  classicMasterpieces: 5, upcoming: 5, upcomingCnDrama: 5, upcomingOverseasDrama: 5, cnPlatformCharts: 5
+  classicMasterpieces: 5, upcoming: 5, upcomingCnDrama: 5, upcomingOverseasDrama: 5, streamingReleases: 5, cnPlatformCharts: 5
 };
 function resolveCategoryTier(catKey, opts) {
   if (opts && typeof opts.priorityTier === "number" && isFinite(opts.priorityTier)) {

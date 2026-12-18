@@ -40,22 +40,101 @@ function isValidDetailResponse(d, reqId) {
   return numId > 0 && expId > 0 && numId === expId;
 }
 
+function parseReleaseNotePlatformDetail(note) {
+  const s = typeof note === "string" ? note.trim() : "";
+  if (!s) return { plat: "", ambiguous: false };
+  const matches = [];
+  if (/(?:^|[^A-Za-z0-9])netflix(?=$|[^A-Za-z0-9])|网飞/i.test(s)) matches.push("NF");
+  if (/(?:^|[^A-Za-z0-9])(?:apple\s*tv\+?|itunes)(?=$|[^A-Za-z0-9])/i.test(s)) matches.push("IT");
+  if (/(?:^|[^A-Za-z0-9])(?:amazon(?:\s+prime)?(?:\s+video)?|prime\s+video|freevee)(?=$|[^A-Za-z0-9])/i.test(s)) matches.push("AMZ");
+  if (/(?:^|[^A-Za-z0-9])(?:bilibili(?=$|[^A-Za-z0-9])|b站)|哔哩哔哩/i.test(s)) matches.push("B站");
+  return matches.length === 1 ? { plat: matches[0], ambiguous: false } : { plat: "", ambiguous: matches.length > 1 };
+}
+
+function parseReleaseNotePlatform(note) {
+  return parseReleaseNotePlatformDetail(note).plat;
+}
+
+function extractCompactMovieReleaseEvents(releaseDatesObj) {
+  const valid = !!(releaseDatesObj && typeof releaseDatesObj === "object" && !Array.isArray(releaseDatesObj) && Array.isArray(releaseDatesObj.results));
+  if (!valid) return { valid: false, events: null };
+  const buckets = new Map();
+  for (const regBlock of releaseDatesObj.results) {
+    if (!regBlock || typeof regBlock !== "object" || Array.isArray(regBlock) || typeof regBlock.iso_3166_1 !== "string" || !regBlock.iso_3166_1.trim() || !Array.isArray(regBlock.release_dates)) {
+      return { valid: false, events: null };
+    }
+    const region = regBlock.iso_3166_1.trim().toUpperCase();
+    const keepRegion = STREAMING_REGION_SET.has(region);
+    let regBucket = keepRegion ? buckets.get(region) : null;
+    if (keepRegion && !regBucket) {
+      regBucket = { d: new Map(), p: new Map() };
+      buckets.set(region, regBucket);
+    }
+    for (const rd of regBlock.release_dates) {
+      if (!rd || typeof rd !== "object" || Array.isArray(rd)) return { valid: false, events: null };
+      if (typeof rd.type !== "number" || !Number.isInteger(rd.type) || rd.type < 1 || rd.type > 6) return { valid: false, events: null };
+      if (typeof rd.release_date !== "string" || !/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(rd.release_date)) return { valid: false, events: null };
+      const date = normalizeValidISODate(rd.release_date);
+      if (!date) return { valid: false, events: null };
+      if (rd.note !== undefined && rd.note !== null && typeof rd.note !== "string") return { valid: false, events: null };
+      if (!keepRegion || (rd.type !== 4 && rd.type !== 5)) continue;
+      const targetMap = rd.type === 5 ? regBucket.p : regBucket.d;
+      const noteRes = rd.type === 5 ? { plat: "", ambiguous: false } : parseReleaseNotePlatformDetail(rd.note);
+      const prev = targetMap.get(date);
+      if (!prev) {
+        targetMap.set(date, { plat: noteRes.ambiguous ? "" : noteRes.plat, conflict: noteRes.ambiguous });
+      } else if (rd.type === 4) {
+        if (noteRes.ambiguous || (noteRes.plat && prev.plat && prev.plat !== noteRes.plat)) {
+          prev.conflict = true;
+          prev.plat = "";
+        } else if (noteRes.plat && !prev.plat && !prev.conflict) {
+          prev.plat = noteRes.plat;
+        }
+      }
+    }
+  }
+  const events = {};
+  for (const [region, regBucket] of buckets.entries()) {
+    const toList = (m) => Array.from(m.entries())
+      .sort((a, b) => (a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0)))
+      .map(([date, info]) => ({ date, plat: info.plat || "" }));
+    const dList = toList(regBucket.d), pList = toList(regBucket.p);
+    if (dList.length || pList.length) events[region] = { d: dList, p: pList };
+  }
+  return { valid: true, events };
+}
+
+function resolveTvStreamingPlatformLabel(det, preferredPlatform) {
+  const ids = det && Array.isArray(det.networkIds) ? det.networkIds : [];
+  if (!ids.length) return "";
+  if (preferredPlatform && Object.prototype.hasOwnProperty.call(STREAMING_TV_NETWORKS, preferredPlatform)) {
+    const prefNet = STREAMING_TV_NETWORKS[preferredPlatform];
+    if (ids.includes(prefNet)) return STREAMING_NETWORK_LABELS[prefNet] || "";
+  }
+  for (const id of ids) {
+    if (Object.prototype.hasOwnProperty.call(STREAMING_NETWORK_LABELS, id)) return STREAMING_NETWORK_LABELS[id];
+  }
+  return "";
+}
+
 async function fetchMovieDetailInfo(movieId, opts) {
-  const key = String(movieId), cached = cacheGet(MOVIE_DETAIL_CACHE, key);
-  if (cached.hit) return cached.value;
-  const innerKey = `mdet:${key}`;
+  const key = String(movieId), requireRd = !!(opts && opts.requireReleaseDates);
+  const cached = cacheGet(MOVIE_DETAIL_CACHE, key);
+  if (cached.hit && (!requireRd || (cached.value && cached.value.releaseDatesValid))) return cached.value;
+  const innerKey = (cached.hit && requireRd) ? `mdet_rd:${key}` : `mdet:${key}`;
   registerFlightCaller(innerKey, opts && opts.priority, TMDB_GATE, opts && opts.childFlights);
   return dedupeFlight(innerKey, async () => {
     const d = await tmdbGetSafe(
       `movie/${movieId}`,
-      { language: "zh-CN", append_to_response: "external_ids,images", include_image_language: "null" },
-      3600,
+      { language: "zh-CN", append_to_response: "external_ids,images,release_dates", include_image_language: "null" },
+      4000,
       readFlightPriority(innerKey, 10),
       innerKey
     );
     if (!isValidDetailResponse(d, movieId)) return null;
     const originCountries = Array.isArray(d.origin_country) ? d.origin_country : [];
     const prodCountries = Array.isArray(d.production_countries) ? d.production_countries.map((c) => c && c.iso_3166_1).filter(Boolean) : [];
+    const rdParsed = extractCompactMovieReleaseEvents(d.release_dates);
     const out = {
       imdbId: d.imdb_id || (d.external_ids && d.external_ids.imdb_id) || "",
       isCN: detectCnOrigin(originCountries, prodCountries),
@@ -63,10 +142,15 @@ async function fetchMovieDetailInfo(movieId, opts) {
       productionCountries: normalizeCountryCodes(prodCountries),
       genreIds: extractGenreIds(d.genres),
       releaseDate: normalizeValidISODate(d.release_date),
+      releaseDatesValid: rdParsed.valid,
+      releaseEvents: rdParsed.events,
       backdropPath: d.images ? pickBestTextlessImage(d.images.backdrops, 1280) : "",
       posterPath: d.images ? pickBestTextlessImage(d.images.posters, 500) : ""
     };
-    cacheSet(MOVIE_DETAIL_CACHE, key, out, CACHE_TTL_MS);
+    const existing = cacheGet(MOVIE_DETAIL_CACHE, key);
+    if (rdParsed.valid || (!requireRd && !(existing.hit && existing.value && existing.value.releaseDatesValid))) {
+      cacheSet(MOVIE_DETAIL_CACHE, key, out, CACHE_TTL_MS);
+    }
     return out;
   });
 }
@@ -389,15 +473,15 @@ function computeHotRecentScore(item, mediaType, dbInfo, displayDate, today, scor
   return pop + votes + recency + doubanBoost + ageAdj;
 }
 
-function buildDateTagLabel(displayDate, { upcomingMode, recentReleaseMode, isTv, today, yest, tomorrow, todayYear }) {
+function buildDateTagLabel(displayDate, { upcomingMode, recentReleaseMode, isTv, streamingKind, today, yest, tomorrow, todayYear }) {
   if (!displayDate || !/^\d{4}-\d{2}-\d{2}$/.test(displayDate)) return "";
   const shortD = displayDate.slice(0, 4) === todayYear ? displayDate.slice(5, 10).replace("-", ".") : displayDate.replace(/-/g, ".");
   if (recentReleaseMode) {
-    const s = isTv ? "已开播" : "已上映";
+    const s = streamingKind === "digital" ? "已上线" : (streamingKind === "physical" ? "已发行" : (isTv ? "已开播" : "已上映"));
     return displayDate === today ? `今日${s}` : `${shortD}${s}`;
   }
   if (upcomingMode) {
-    const s = isTv ? "开播" : "上映";
+    const s = streamingKind === "digital" ? "上线" : (streamingKind === "physical" ? "发行" : (isTv ? "开播" : "上映"));
     return displayDate === tomorrow ? `明日${s}` : `${shortD}${s}`;
   }
   if (!isTv) return displayDate === today ? "今日上映" : `${shortD}上映`;
@@ -409,6 +493,8 @@ function buildDateTagLabel(displayDate, { upcomingMode, recentReleaseMode, isTv,
 function buildVideoItem(c, mediaType, det, dbInfo, options) {
   const item = c.raw, isTv = mediaType === "tv", isVariety = !!(options && options.isVariety), isMixed = !!(options && options.isMixed);
   const upcomingMode = !!(options && options.upcomingMode), recentReleaseMode = !!(options && options.recentReleaseMode), minReliableVotes = (options && options.minReliableVotes) || (isTv ? 2 : 3);
+  const platformTag = (options && typeof options.platformTag === "string") ? options.platformTag.trim() : "";
+  const streamingKind = (options && options.streamingKind) || "";
   const today = (options && options.today) || todayISO(), yest = (options && options.yest) || yesterdayISO();
   const tomorrow = (options && options.tomorrow) || tomorrowISO(), todayYear = today.slice(0, 4);
   const calibratedTv = (!upcomingMode && isTv) ? buildCalibratedTvStatus(det, dbInfo, isVariety) : null;
@@ -423,12 +509,13 @@ function buildVideoItem(c, mediaType, det, dbInfo, options) {
   const cleanPoster = det ? (isTv ? (det.cleanPoster || "") : (det.posterPath || "")) : "";
   const finalBackdrop = IS_TVOS ? (cleanBackdrop || item.backdrop_path || cleanPoster || item.poster_path || "") : (cleanBackdrop || item.backdrop_path || "");
   const finalPoster = IS_TVOS ? (cleanPoster || item.poster_path || cleanBackdrop || item.backdrop_path || "") : (cleanPoster || item.poster_path || "");
-  const dateTag = buildDateTagLabel(displayDate, { upcomingMode, recentReleaseMode, isTv, today, yest, tomorrow, todayYear });
+  const dateTag = buildDateTagLabel(displayDate, { upcomingMode, recentReleaseMode, isTv, streamingKind, today, yest, tomorrow, todayYear });
 
   const tagParts = [];
   if (IS_TVOS) {
     const primaryGenre = baseGenres ? baseGenres.split("/")[0] : "";
     if (upcomingMode) {
+      if (platformTag) tagParts.push(platformTag);
       if (dateTag) tagParts.push(dateTag);
       if (primaryGenre) tagParts.push(primaryGenre);
     }
@@ -445,6 +532,7 @@ function buildVideoItem(c, mediaType, det, dbInfo, options) {
     }
   } else {
     if (epLabel) tagParts.push(epLabel);
+    if (platformTag) tagParts.push(platformTag);
     if (dateTag) tagParts.push(dateTag);
     if (reliable.tag) tagParts.push(reliable.tag);
     if (baseGenres) tagParts.push(baseGenres);

@@ -281,6 +281,21 @@ function upcomingReleases(params = {}) {
   });
 }
 
+function streamingReleases(params = {}) {
+  return runEntry("streamingReleases", () => {
+    const p = safeParamsObj(params);
+    return queryStreamingReleases({
+      page: p.page,
+      mediaType: p.media_type,
+      platform: p.platform,
+      region: p.region,
+      daysAhead: p.days_ahead,
+      recentDays: p.recent_days,
+      priorityTier: p._priorityTier
+    });
+  });
+}
+
 function cnPlatformCharts(params = {}) {
   return runEntry("cnPlatformCharts", () => {
     const p = safeParamsObj(params);
@@ -307,6 +322,7 @@ const BANNER_PARAM_WHITELIST = {
   upcomingCnDrama: ["days_ahead"],
   upcomingOverseasDrama: ["days_ahead"],
   upcomingReleases: ["days_ahead"],
+  streamingReleases: [],
   cnPlatformCharts: ["platform", "media_type"]
 };
 
@@ -329,6 +345,7 @@ const BANNER_HANDLERS = {
   upcomingCnDrama,
   upcomingOverseasDrama,
   upcomingReleases,
+  streamingReleases,
   cnPlatformCharts
 };
 
@@ -351,6 +368,13 @@ function homeBanner(params = {}) {
       forwardParams.media_type = p.upcoming_media_type;
     }
     if (category === "upcomingReleases" || category === "upcomingCnDrama" || category === "upcomingOverseasDrama") {
+      forwardParams.recent_days = "0";
+    }
+    if (category === "streamingReleases") {
+      if (p.streaming_media_type !== undefined) forwardParams.media_type = p.streaming_media_type;
+      if (p.streaming_platform !== undefined) forwardParams.platform = p.streaming_platform;
+      if (p.streaming_region !== undefined) forwardParams.region = p.streaming_region;
+      if (p.streaming_days_ahead !== undefined) forwardParams.days_ahead = p.streaming_days_ahead;
       forwardParams.recent_days = "0";
     }
     const items = await BANNER_HANDLERS[category](forwardParams);

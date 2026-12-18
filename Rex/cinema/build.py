@@ -24,7 +24,7 @@ try:
 except ImportError:
     fcntl = None
 
-VERSION = "1.5.1"
+VERSION = "1.6.0"
 AUTHOR = "JCC101"
 RAW_DIST_BASE = "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist"
 BASE_DIR = Path(__file__).resolve().parent
@@ -337,7 +337,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
     description = (
         f"作者：{AUTHOR}｜v{VERSION} "
         + ("Apple TV 原生巨幕版" if is_tvos else "iOS 暗夜极简版")
-        + "：18大精品分类 + 国内五大流媒体平台热榜 + 全局防403豆瓣高命中引擎"
+        + "：19大精品分类 + 国内五大流媒体平台热榜 + 全局防403豆瓣高命中引擎"
     )
 
     banner_options = [
@@ -359,6 +359,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
         {"title": "即将上线 · 近期定档", "value": "upcomingReleases"},
         {"title": "即将开播 · 国产剧", "value": "upcomingCnDrama"},
         {"title": "即将开播 · 外国剧", "value": "upcomingOverseasDrama"},
+        {"title": "数字发行 · 流媒体开播", "value": "streamingReleases"},
         {"title": "国内流媒体 · 平台热榜", "value": "cnPlatformCharts"},
     ]
 
@@ -391,6 +392,35 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
         {"title": "追加近 15 天（推荐）", "value": "15"},
         {"title": "追加近 30 天", "value": "30"},
     ]
+    streaming_media_type_options = [
+        {"title": "数字电影 + 流媒体剧（默认）", "value": "all"},
+        {"title": "数字电影（上线流媒体）", "value": "movie"},
+        {"title": "流媒体剧集/番剧", "value": "tv"},
+        {"title": "实体碟版（Physical）", "value": "physical"},
+    ]
+    streaming_platform_options = [
+        {"title": "全部流媒体（NF/IT/AMZ/B站）", "value": "all"},
+        {"title": "Netflix (NF)", "value": "nf"},
+        {"title": "Apple TV+ (IT)", "value": "it"},
+        {"title": "Prime Video (AMZ)", "value": "amz"},
+        {"title": "哔哩哔哩（番剧/国创直连+兜底）", "value": "bilibili"},
+    ]
+    streaming_region_options = [
+        {"title": "北美（US，数字覆盖最全）", "value": "US"},
+        {"title": "中国香港（HK）", "value": "HK"},
+        {"title": "中国台湾（TW）", "value": "TW"},
+        {"title": "中国大陆（CN）", "value": "CN"},
+    ]
+    streaming_days_ahead_options = [
+        {"title": "未来 14 天", "value": "14"},
+        {"title": "未来 30 天（推荐）", "value": "30"},
+        {"title": "未来 60 天", "value": "60"},
+    ]
+    streaming_recent_days_options = [
+        {"title": "不追加近期已上线", "value": "0"},
+        {"title": "追加近 15 天（推荐）", "value": "15"},
+        {"title": "追加近 30 天", "value": "30"},
+    ]
 
     def std_sort_param(is_movie: bool) -> dict:
         latest_label = "最新上映日倒序" if is_movie else "最新更新日倒序"
@@ -418,7 +448,7 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
             {
                 "id": "homeBanner",
                 "title": "首页轮播 · 自选分类",
-                "description": "自由选择 19 大片单栏目中的任意一个作为首页顶部轮播图",
+                "description": "自由选择 20 大片单栏目中的任意一个作为首页顶部轮播图",
                 "requiresWebView": False,
                 "cacheDuration": 600,
                 "functionName": "homeBanner",
@@ -465,6 +495,38 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                             "value": ["upcomingReleases", "upcomingCnDrama", "upcomingOverseasDrama"],
                         },
                         "enumOptions": upcoming_days_ahead_options,
+                    },
+                    {
+                        "name": "streaming_media_type",
+                        "title": "发行类型",
+                        "type": "enumeration",
+                        "value": "all",
+                        "belongTo": {"paramName": "category", "value": ["streamingReleases"]},
+                        "enumOptions": streaming_media_type_options,
+                    },
+                    {
+                        "name": "streaming_platform",
+                        "title": "流媒体平台（仅剧集）",
+                        "type": "enumeration",
+                        "value": "all",
+                        "belongTo": {"paramName": "category", "value": ["streamingReleases"]},
+                        "enumOptions": streaming_platform_options,
+                    },
+                    {
+                        "name": "streaming_region",
+                        "title": "发行地区（电影/实体）",
+                        "type": "enumeration",
+                        "value": "US",
+                        "belongTo": {"paramName": "category", "value": ["streamingReleases"]},
+                        "enumOptions": streaming_region_options,
+                    },
+                    {
+                        "name": "streaming_days_ahead",
+                        "title": "发行窗口",
+                        "type": "enumeration",
+                        "value": "30",
+                        "belongTo": {"paramName": "category", "value": ["streamingReleases"]},
+                        "enumOptions": streaming_days_ahead_options,
                     },
                 ],
             },
@@ -877,6 +939,54 @@ def build_widget_metadata(platform: str, base_url: str = RAW_DIST_BASE) -> dict:
                 ],
             },
             {
+                "id": "streamingReleases",
+                "title": "数字发行 · 流媒体开播",
+                "description": "数字电影（Digital type=4）/ 实体碟（Physical type=5）与 NF/IT/AMZ/B站 流媒体剧集上线日历（含 B站番剧时间线直连 + TMDB 兜底，末尾可选追加近 15/30 天已上线）",
+                "requiresWebView": False,
+                "cacheDuration": 1800,
+                "functionName": "streamingReleases",
+                "params": [
+                    {"name": "page", "title": "页码", "type": "page"},
+                    {
+                        "name": "media_type",
+                        "title": "发行类型",
+                        "type": "enumeration",
+                        "value": "all",
+                        "enumOptions": streaming_media_type_options,
+                    },
+                    {
+                        "name": "platform",
+                        "title": "流媒体平台（仅剧集）",
+                        "type": "enumeration",
+                        "value": "all",
+                        "belongTo": {"paramName": "media_type", "value": ["tv"]},
+                        "enumOptions": streaming_platform_options,
+                    },
+                    {
+                        "name": "region",
+                        "title": "发行地区（电影/实体）",
+                        "type": "enumeration",
+                        "value": "US",
+                        "belongTo": {"paramName": "media_type", "value": ["all", "movie", "physical"]},
+                        "enumOptions": streaming_region_options,
+                    },
+                    {
+                        "name": "days_ahead",
+                        "title": "上线窗口",
+                        "type": "enumeration",
+                        "value": "30",
+                        "enumOptions": streaming_days_ahead_options,
+                    },
+                    {
+                        "name": "recent_days",
+                        "title": "末尾追加已上线",
+                        "type": "enumeration",
+                        "value": "15",
+                        "enumOptions": streaming_recent_days_options,
+                    },
+                ],
+            },
+            {
                 "id": "cnPlatformCharts",
                 "title": "国内流媒体 · 平台热榜",
                 "description": "腾讯视频 / 爱奇艺 / 优酷 / 芒果 TV / 哔哩哔哩实时平台热榜（直连零 Cookie 榜单 + TMDB 同平台热播自动兜底）",
@@ -1094,7 +1204,7 @@ def validate_rex_package(
     expect_html: bool | None = None,
     expected_html_names: set[str] | None = None,
     expected_base_url: str = RAW_DIST_BASE,
-    expected_section_count: int = 20,
+    expected_section_count: int = 21,
     expected_section_ids: list[str] | tuple[str, ...] | None = None,
     expected_referenced_fns: set[str] | None = None,
     expected_section_fns: dict[str, str | None] | None = None,
@@ -1133,7 +1243,7 @@ def validate_rex_package(
         )
         expected_id_list = None
         _require(
-            expected_section_count in (20, 25),
+            expected_section_count in (21, 26),
             f"{rex_path.name}: unsupported expected_section_count={expected_section_count!r}",
         )
     expected_base = _normalize_base_url(expected_base_url)
@@ -1210,8 +1320,8 @@ def validate_rex_package(
         _require(not meta_obj.get("globalParams"), f"{expected_script_name}: unexpected globalParams")
         modules = meta_obj.get("modules")
         _require(
-            isinstance(modules, list) and len(modules) == 20,
-            f"{expected_script_name}: expected 20 modules, got {len(modules) if isinstance(modules, list) else type(modules).__name__}",
+            isinstance(modules, list) and len(modules) == 21,
+            f"{expected_script_name}: expected 21 modules, got {len(modules) if isinstance(modules, list) else type(modules).__name__}",
         )
 
         modules_by_fn = {}
@@ -1245,7 +1355,7 @@ def validate_rex_package(
         banner_params = {p.get("name"): p for p in modules_by_fn.get("homeBanner", {}).get("params", [])}
         banner_cat = banner_params.get("category", {})
         banner_opts = banner_cat.get("enumOptions", [])
-        _require(isinstance(banner_opts, list) and len(banner_opts) == 19, f"{expected_script_name}: invalid homeBanner enumOptions")
+        _require(isinstance(banner_opts, list) and len(banner_opts) == 20, f"{expected_script_name}: invalid homeBanner enumOptions")
         banner_vals: list[str] = []
         for opt in banner_opts:
             oval = opt.get("value")
@@ -1315,11 +1425,54 @@ def validate_rex_package(
                 rd_param.get("enumOptions") == up_params.get("recent_days", {}).get("enumOptions"),
                 f"{expected_script_name}: {up_fn}.recent_days enumOptions mismatch vs upcomingReleases",
             )
+        st_mod = modules_by_fn.get("streamingReleases", {})
+        _require(st_mod.get("requiresWebView") is False, f"{expected_script_name}: streamingReleases.requiresWebView must be False")
+        _require(st_mod.get("cacheDuration") == 1800, f"{expected_script_name}: streamingReleases.cacheDuration must be 1800")
+        st_plist = st_mod.get("params", [])
+        st_params = {p.get("name"): p for p in st_plist}
+        _require(
+            isinstance(st_plist, list)
+            and len(st_plist) == 6
+            and set(st_params.keys()) == {"page", "media_type", "platform", "region", "days_ahead", "recent_days"},
+            f"{expected_script_name}: streamingReleases must declare exact 6 params",
+        )
+        _require(st_params["page"].get("type") == "page", f"{expected_script_name}: streamingReleases.page must have type 'page'")
+        _require(
+            st_params["media_type"].get("value") == "all"
+            and [o.get("value") for o in st_params["media_type"].get("enumOptions", [])] == ["all", "movie", "tv", "physical"],
+            f"{expected_script_name}: streamingReleases.media_type mismatch",
+        )
+        _require(
+            st_params["platform"].get("value") == "all"
+            and st_params["platform"].get("belongTo") == {"paramName": "media_type", "value": ["tv"]}
+            and [o.get("value") for o in st_params["platform"].get("enumOptions", [])] == ["all", "nf", "it", "amz", "bilibili"],
+            f"{expected_script_name}: streamingReleases.platform mismatch",
+        )
+        _require(
+            st_params["region"].get("value") == "US"
+            and st_params["region"].get("belongTo") == {"paramName": "media_type", "value": ["all", "movie", "physical"]}
+            and [o.get("value") for o in st_params["region"].get("enumOptions", [])] == ["US", "HK", "TW", "CN"],
+            f"{expected_script_name}: streamingReleases.region mismatch",
+        )
+        _require(
+            st_params["days_ahead"].get("value") == "30"
+            and [o.get("value") for o in st_params["days_ahead"].get("enumOptions", [])] == ["14", "30", "60"],
+            f"{expected_script_name}: streamingReleases.days_ahead mismatch",
+        )
+        _require(
+            st_params["recent_days"].get("value") == "15"
+            and [o.get("value") for o in st_params["recent_days"].get("enumOptions", [])] == ["0", "15", "30"],
+            f"{expected_script_name}: streamingReleases.recent_days mismatch",
+        )
         banner_conditional_specs = [
             ("platform", "tencent", {"paramName": "category", "value": ["cnPlatformCharts"]}, cn_params.get("platform", {}).get("enumOptions"), "cnPlatformCharts"),
             ("media_type", "all", {"paramName": "category", "value": ["cnPlatformCharts"]}, cn_params.get("media_type", {}).get("enumOptions"), "cnPlatformCharts"),
             ("upcoming_media_type", "all", {"paramName": "category", "value": ["upcomingReleases"]}, up_params.get("media_type", {}).get("enumOptions"), "upcomingReleases"),
             ("days_ahead", "45", {"paramName": "category", "value": ["upcomingReleases", "upcomingCnDrama", "upcomingOverseasDrama"]}, up_params.get("days_ahead", {}).get("enumOptions"), "upcomingReleases"),
+            ("streaming_media_type", "all", {"paramName": "category", "value": ["streamingReleases"]}, st_params.get("media_type", {}).get("enumOptions"), "streamingReleases"),
+            ("streaming_platform", "all", {"paramName": "category", "value": ["streamingReleases"]}, st_params.get("platform", {}).get("enumOptions"), "streamingReleases"),
+            ("streaming_region", "US", {"paramName": "category", "value": ["streamingReleases"]}, st_params.get("region", {}).get("enumOptions"), "streamingReleases"),
+            ("streaming_days_ahead", "30", {"paramName": "category", "value": ["streamingReleases"]}, st_params.get("days_ahead", {}).get("enumOptions"), "streamingReleases"),
         ]
         for bp_name, exp_default, exp_belong, exp_opts, src_mod in banner_conditional_specs:
             bp = banner_params.get(bp_name)
@@ -1502,6 +1655,7 @@ def validate_rex_package(
                 ("row-16-upcoming", "row-16-upcoming-card", "upcomingReleases", "即将上映 · 电影", {"media_type": "movie", "days_ahead": "45"}),
                 ("row-17-upcoming-cn-drama", "row-17-upcoming-cn-drama-card", "upcomingCnDrama", "即将开播 · 国产剧", {"days_ahead": "45"}),
                 ("row-18-upcoming-overseas-drama", "row-18-upcoming-overseas-drama-card", "upcomingOverseasDrama", "即将开播 · 外国剧", {"days_ahead": "45"}),
+                ("row-19-streaming-releases", "row-19-streaming-releases-card", "streamingReleases", "数字发行 · 流媒体开播", {"media_type": "movie", "region": "US", "days_ahead": "30", "recent_days": "15"}),
             ]
             for req_sec_id, req_item_id, req_fn, req_title, req_params in upcoming_row_specs:
                 sec = sections_by_id.get(req_sec_id)
@@ -1532,25 +1686,25 @@ def validate_rex_package(
                     f"{rex_path.name}: {req_sec_id} params mismatch: expected {req_params!r}, got {param_map!r}",
                 )
 
-            if expected_section_count == 20:
+            if expected_section_count == 21:
                 expected_fns = set(modules_by_fn.keys()) - {"cnPlatformCharts"}
                 _require(
                     referenced_fns == expected_fns,
-                    f"{rex_path.name}: 20-section layout must cover {sorted(expected_fns)}, missing={expected_fns - referenced_fns}, extra={referenced_fns - expected_fns}",
+                    f"{rex_path.name}: 21-section layout must cover {sorted(expected_fns)}, missing={expected_fns - referenced_fns}, extra={referenced_fns - expected_fns}",
                 )
                 _require(
-                    [sec.get("id") for sec in layout[-3:]] == [s[0] for s in upcoming_row_specs],
-                    f"{rex_path.name}: last 3 sections must be {[s[0] for s in upcoming_row_specs]}",
+                    [sec.get("id") for sec in layout[-4:]] == [s[0] for s in upcoming_row_specs],
+                    f"{rex_path.name}: last 4 sections must be {[s[0] for s in upcoming_row_specs]}",
                 )
             else:
                 expected_fns = set(modules_by_fn.keys())
                 _require(
                     referenced_fns == expected_fns,
-                    f"{rex_path.name}: 25-section layout must cover all 20 modules, missing={expected_fns - referenced_fns}",
+                    f"{rex_path.name}: 26-section layout must cover all 21 modules, missing={expected_fns - referenced_fns}",
                 )
                 _require(
-                    [sec.get("id") for sec in layout[-8:-5]] == [s[0] for s in upcoming_row_specs],
-                    f"{rex_path.name}: sections 18-20 must be {[s[0] for s in upcoming_row_specs]}",
+                    [sec.get("id") for sec in layout[-9:-5]] == [s[0] for s in upcoming_row_specs],
+                    f"{rex_path.name}: sections 18-21 must be {[s[0] for s in upcoming_row_specs]}",
                 )
                 appended_rows = layout[-5:]
                 expected_row_ids = [
@@ -1777,7 +1931,7 @@ def _apply_standard_poster_cards(layout_obj: list) -> list:
 
 
 def _make_ios_standard_layout(layout_obj: list) -> list:
-    """Derive standard-size vertical-poster HTML card iOS layout (25 sections with 5 appended CN platform rows) from layout-ios.json."""
+    """Derive standard-size vertical-poster HTML card iOS layout (26 sections with 5 appended CN platform rows) from layout-ios.json."""
     _apply_standard_poster_cards(layout_obj)
 
     cn_platform_rows = [
@@ -1908,9 +2062,9 @@ def main(argv: list[str] | None = None) -> None:
             "script_name": "jcc.private.cinema.js",
             "rex_name": "jcc-private-cinema-iOS.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
-            "expected_section_count": 20,
+            "expected_section_count": 21,
             "home_title": "私人影院 (iOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜鎏金版：18大精品分类 + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜鎏金版：19大精品分类 + 防403豆瓣高命中 + 双源全集判定",
             "expect_html": True,
             "expected_html_names": set(HTML_TEMPLATE_SPECS.keys()),
             "html_files": {
@@ -1925,9 +2079,9 @@ def main(argv: list[str] | None = None) -> None:
             "rex_name": "jcc-private-cinema-iOS-standard.rex",
             "layout_file": SRC_DIR / "layout-ios.json",
             "layout_transform": _make_ios_standard_layout,
-            "expected_section_count": 25,
+            "expected_section_count": 26,
             "home_title": "私人影院 (iOS 常规版)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 鎏金标准卡版：常规3列竖版海报 + 豆瓣/TMDB评分、集数与日期题材 + 18大精品分类 + 国内五大流媒体平台热榜",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 鎏金标准卡版：常规3列竖版海报 + 豆瓣/TMDB评分、集数与日期题材 + 19大精品分类 + 国内五大流媒体平台热榜",
             "expect_html": True,
             "expected_html_names": {"standard-poster.html"},
             "html_files": {"standard-poster.html": standard_card_html},
@@ -1938,9 +2092,9 @@ def main(argv: list[str] | None = None) -> None:
             "script_name": "jcc.private.cinema.tv.js",
             "rex_name": "jcc-private-cinema-tvOS.rex",
             "layout_file": SRC_DIR / "layout-tvos.json",
-            "expected_section_count": 20,
+            "expected_section_count": 21,
             "home_title": "私人影院 (tvOS)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：18大精品分类 + 防403豆瓣高命中 + 双源全集判定",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕版：19大精品分类 + 防403豆瓣高命中 + 双源全集判定",
             "expect_html": False,
             "expected_html_names": set(),
             "html_files": {},
@@ -1957,7 +2111,7 @@ def main(argv: list[str] | None = None) -> None:
             "expected_referenced_fns": LITE_REFERENCED_FNS,
             "expected_section_fns": LITE_SECTION_FNS,
             "home_title": "私人影院 (iOS 精简版)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜鎏金精简版：默认7排核心片单，内置全量20模块按需自由添加",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 暗夜鎏金精简版：默认7排核心片单，内置全量21模块按需自由添加",
             "expect_html": True,
             "expected_html_names": {"template-1.html", "template-3.html"},
             "html_files": {
@@ -1977,7 +2131,7 @@ def main(argv: list[str] | None = None) -> None:
             "expected_referenced_fns": LITE_REFERENCED_FNS,
             "expected_section_fns": LITE_SECTION_FNS,
             "home_title": "私人影院 (iOS 常规精简版)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 鎏金标准卡精简版：默认7排核心片单，内置全量20模块按需自由添加",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} iOS 鎏金标准卡精简版：默认7排核心片单，内置全量21模块按需自由添加",
             "expect_html": True,
             "expected_html_names": {"standard-poster.html"},
             "html_files": {"standard-poster.html": standard_card_html},
@@ -1994,7 +2148,7 @@ def main(argv: list[str] | None = None) -> None:
             "expected_referenced_fns": LITE_REFERENCED_FNS,
             "expected_section_fns": LITE_SECTION_FNS,
             "home_title": "私人影院 (tvOS 精简版)",
-            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕精简版：默认7排核心片单，内置全量20模块按需自由添加",
+            "home_desc": f"作者：{AUTHOR}｜v{VERSION} Apple TV 巨幕精简版：默认7排核心片单，内置全量21模块按需自由添加",
             "expect_html": False,
             "expected_html_names": set(),
             "html_files": {},
@@ -2091,7 +2245,7 @@ def main(argv: list[str] | None = None) -> None:
         fwd_stage = stage_dir / "cinema.fwd"
         fwd_payload = {
             "title": "私人影院 · JCC101",
-            "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：18大精品分类 + 国内五大流媒体平台热榜（TMDB + 豆瓣双源引擎）",
+            "description": "私人影院双端（iOS & tvOS）数据模块订阅合集：19大精品分类 + 国内五大流媒体平台热榜（TMDB + 豆瓣双源引擎）",
             "icon": f"{base_url}/icon.png",
             "widgets": fwd_widgets,
         }

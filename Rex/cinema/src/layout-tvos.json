@@ -686,5 +686,47 @@
       }
     ],
     "isActive": true
+  },
+  {
+    "id": "row-19-streaming-releases",
+    "title": "数字发行 · 流媒体开播",
+    "items": [
+      {
+        "name": "私人影院 (tvOS)",
+        "functionId": "streamingReleases",
+        "widgetId": "jcc.private.cinema.tv",
+        "title": "数字发行 · 流媒体开播",
+        "id": "row-19-streaming-releases-card",
+        "subtitle": "",
+        "gridSize": [
+          -1,
+          2
+        ],
+        "params": [
+          {
+            "key": "media_type",
+            "value": "movie"
+          },
+          {
+            "key": "region",
+            "value": "US"
+          },
+          {
+            "key": "days_ahead",
+            "value": "30"
+          },
+          {
+            "key": "recent_days",
+            "value": "15"
+          }
+        ],
+        "widgetURL": "https://raw.githubusercontent.com/JCC101/tools/main/Rex/cinema/dist/jcc.private.cinema.tv.js",
+        "iconUrl": "",
+        "style": "fullWidthBackdrop",
+        "count": 0,
+        "widgetBundleId": "jcc.private.cinema.tv"
+      }
+    ],
+    "isActive": true
   }
 ]
